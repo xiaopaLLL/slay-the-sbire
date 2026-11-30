@@ -11,7 +11,7 @@ class Rng;
 class Deck {
 public:
     void addCard(std::shared_ptr<Card> card);
-    void draw(int count);
+    void draw(int count, Rng& rng);
     void discardHand();
     void shuffle(Rng& rng);
 

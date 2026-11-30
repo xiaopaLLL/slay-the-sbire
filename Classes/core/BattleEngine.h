@@ -4,6 +4,7 @@
 #include <string>
 
 #include "core/BattleState.h"
+#include "core/Rng.h"
 
 namespace ember {
 
@@ -23,6 +24,7 @@ private:
     void beginPlayerTurn();
 
     BattleState state_;
+    Rng rng_{12345};
     bool started_ = false;
 };
 

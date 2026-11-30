@@ -46,15 +46,15 @@ void BattleEngine::start(std::uint32_t seed) {
                                    TargetType::Enemy,
                                    {std::make_shared<PoisonEffect>(5)}));
 
-    Rng rng(seed);
-    state_.deck().shuffle(rng);
+    rng_ = Rng(seed);
+    state_.deck().shuffle(rng_);
     state_.setPhase(BattlePhase::PlayerTurn);
     beginPlayerTurn();
     state_.addLog("战斗开始：玩家 vs 灰烬狼");
 }
 
 void BattleEngine::beginPlayerTurn() {
-    state_.deck().draw(5);
+    state_.deck().draw(5, rng_);
     state_.setEnergy(3);
 }
 

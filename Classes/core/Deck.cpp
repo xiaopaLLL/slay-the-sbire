@@ -14,7 +14,7 @@ void Deck::addCard(std::shared_ptr<Card> card) {
     }
 }
 
-void Deck::draw(int count) {
+void Deck::draw(int count, Rng& rng) {
     for (int i = 0; i < count; ++i) {
         if (drawPile_.empty()) {
             // 牌堆耗尽：把弃牌堆洗回抽牌堆；两边都空则停止抽牌。
@@ -22,7 +22,7 @@ void Deck::draw(int count) {
                 return;
             }
             drawPile_.swap(discardPile_);
-            // 洗牌由调用方通过 shuffle() 控制，保持随机数可复现。
+            std::shuffle(drawPile_.begin(), drawPile_.end(), rng.engine());
         }
         hand_.push_back(std::move(drawPile_.back()));
         drawPile_.pop_back();
