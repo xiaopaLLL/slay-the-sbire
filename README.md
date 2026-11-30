@@ -97,6 +97,7 @@ build\Release\core_tests.exe                # 规则测试
 ## 6. 协作入口
 
 - 项目说明解读与选题确认：[docs/00-项目说明解读.md](docs/00-项目说明解读.md)
+- 不用 `cocos` 命令创建工程：[docs/09-不用cocos命令创建工程.md](docs/09-不用cocos命令创建工程.md)
 - 第一次使用 Git：先读 [docs/02-Git协作教程.md](docs/02-Git协作教程.md)
 - 分工与里程碑：[docs/03-分工与里程碑.md](docs/03-分工与里程碑.md)
 - 系统设计与答辩要点：[docs/04-系统设计.md](docs/04-系统设计.md)、[docs/05-答辩准备.md](docs/05-答辩准备.md)
