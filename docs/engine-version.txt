@@ -1,0 +1,6 @@
+Cocos2d-x 3.17.2 (official full package)
+Download: https://download.cocos.com/Cocos2D-X/cocos2d-x-3.17.2.zip
+Mirror:   https://cocos2d-x.org/filedown/cocos2d-x-3.17.2
+Local:    D:\dev\cocos2d-x-3.17.2-full\cocos2d-x-3.17.2
+Build:    Visual Studio 18 2026, Win32, Release
+Notes:    Windows prebuilt third-party libs are 32-bit; do not use -A x64.

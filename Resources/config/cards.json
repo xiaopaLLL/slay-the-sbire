@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "strike",
+      "name": "斩击",
+      "cost": 1,
+      "type": "attack",
+      "target": "enemy",
+      "rarity": "basic",
+      "effects": [
+        { "type": "damage", "amount": 6 }
+      ],
+      "description": "造成 6 点伤害。"
+    },
+    {
+      "id": "defend",
+      "name": "防御",
+      "cost": 1,
+      "type": "skill",
+      "target": "self",
+      "rarity": "basic",
+      "effects": [
+        { "type": "block", "amount": 5 }
+      ],
+      "description": "获得 5 点护盾。"
+    },
+    {
+      "id": "poison",
+      "name": "剧毒",
+      "cost": 1,
+      "type": "skill",
+      "target": "enemy",
+      "rarity": "common",
+      "effects": [
+        { "type": "poison", "stacks": 5 }
+      ],
+      "description": "施加 5 层中毒。"
+    }
+  ]
+}

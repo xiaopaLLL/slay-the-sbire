@@ -1,0 +1,74 @@
+# ---- Visual Studio ----
+.vs/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.user
+*.suo
+*.db
+*.opendb
+*.ipch
+*.aps
+*.ncb
+*.sdf
+Debug/
+Release/
+x64/
+Win32/
+
+# ---- CMake / build output ----
+build/
+out/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+!scripts/*.exe
+
+# ---- Cocos2d-x generated ----
+bin/
+proj.win32/Debug.win32/
+proj.win32/Release.win32/
+Resources/**.meta
+*.ccbproj
+*.cocosproject
+
+# ---- Engine / dependencies (not part of the game repo) ----
+cocos2d/
+cocos2d-x/
+external/
+third_party/build/
+
+# ---- Logs / temp ----
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# ---- Local secrets ----
+.env
+.env.*
+secrets/
+*.pem
+*.key

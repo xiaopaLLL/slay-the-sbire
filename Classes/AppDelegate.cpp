@@ -1,0 +1,46 @@
+#include "AppDelegate.h"
+
+#include "scenes/MainMenuScene.h"
+
+USING_NS_CC;
+
+namespace {
+constexpr float kDesignWidth = 1280.0f;
+constexpr float kDesignHeight = 720.0f;
+}  // namespace
+
+AppDelegate::AppDelegate() = default;
+
+AppDelegate::~AppDelegate() = default;
+
+void AppDelegate::initGLContextAttrs() {
+    GLContextAttrs attrs = {8, 8, 8, 8, 24, 8, 0};
+    GLView::setGLContextAttrs(attrs);
+}
+
+bool AppDelegate::applicationDidFinishLaunching() {
+    auto director = Director::getInstance();
+    auto glview = director->getOpenGLView();
+    if (!glview) {
+        glview = GLViewImpl::createWithRect(
+            "EmberPath", Rect(0, 0, kDesignWidth, kDesignHeight));
+        director->setOpenGLView(glview);
+    }
+
+    director->setDisplayStats(true);
+    director->setAnimationInterval(1.0f / 60.0f);
+
+    glview->setDesignResolutionSize(kDesignWidth, kDesignHeight,
+                                    ResolutionPolicy::SHOW_ALL);
+
+    director->runWithScene(MainMenuScene::createScene());
+    return true;
+}
+
+void AppDelegate::applicationDidEnterBackground() {
+    Director::getInstance()->stopAnimation();
+}
+
+void AppDelegate::applicationWillEnterForeground() {
+    Director::getInstance()->startAnimation();
+}

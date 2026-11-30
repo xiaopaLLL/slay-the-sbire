@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "vs2026-win32",
+      "displayName": "Visual Studio 2026 - Win32",
+      "generator": "Visual Studio 18 2026",
+      "architecture": "Win32",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "COCOS2D_X_ROOT": "D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release",
+      "configurePreset": "vs2026-win32",
+      "configuration": "Release"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "vs2026-win32",
+      "configuration": "Debug"
+    }
+  ]
+}
