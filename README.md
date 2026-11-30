@@ -104,6 +104,7 @@ build\Release\core_tests.exe                # 规则测试
 - 分工与里程碑：[docs/03-分工与里程碑.md](docs/03-分工与里程碑.md)
 - 系统设计与答辩要点：[docs/04-系统设计.md](docs/04-系统设计.md)、[docs/05-答辩准备.md](docs/05-答辩准备.md)
 - 当前实现与答辩口径：[docs/12-当前实现与答辩口径.md](docs/12-当前实现与答辩口径.md)
+- 运行时调用链（main → pipeline）：[docs/13-运行时调用链.md](docs/13-运行时调用链.md)
 - 规则草案：[docs/规则说明.md](docs/规则说明.md)
 - 第一次组会议程：[docs/08-第一次组会.md](docs/08-第一次组会.md)
 - 提交材料清单：[docs/07-提交材料清单.md](docs/07-提交材料清单.md)
