@@ -495,19 +495,35 @@ git restore .                  # 如果 main 还有未提交改动，丢弃
 
 ## 12. 首次把本仓库推送到远程
 
-假设组长已经在本地 `final_project` 目录，远程仓库地址为
-`git@github.com:yourname/emberpath.git`（或 Gitee 地址）。
+本仓库**已经初始化并完成第一次提交**（`chore: initial project skeleton, docs, and verified Cocos2d-x build`），
+所以不需要再 `git init`。组长只需要：
 
 ```powershell
 cd C:\Users\zmy\Desktop\software_engineer\program_design\homework\final_project
 
-git init
-git add .
-git status                 # 确认没有 build/、引擎目录、token
-git commit -m "chore: initial project skeleton and docs"
+# 先确认没有 build/、引擎目录、token 被暂存
+git status
 
+# 关联远程仓库（地址换成你们刚建好的空仓库）
 git remote add origin git@github.com:yourname/emberpath.git
+
+# 确保主分支叫 main
 git branch -M main
+
+# 首次推送
+git push -u origin main
+```
+
+如果提示 `remote origin already exists`：
+
+```powershell
+git remote set-url origin git@github.com:yourname/emberpath.git
+```
+
+如果远程仓库创建时勾选了 README（不推荐），先拉取再推：
+
+```powershell
+git pull --rebase origin main
 git push -u origin main
 ```
 
@@ -519,6 +535,8 @@ cd emberpath
 git config user.name "李四"
 git config user.email "lisi@example.com"
 ```
+
+> 注意：`git config` 不加 `--global` 只对当前仓库生效；如果这是队友自己的电脑，建议加 `--global`。
 
 ### 第一次 30 分钟演练（建议第一晚就做）
 
