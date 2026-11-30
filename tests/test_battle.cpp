@@ -72,10 +72,32 @@ void testInvalidTargetDoesNotSpendEnergy() {
         return;
     }
 
+    const int handBefore = engine.state().deck().handSize();
     const auto result = engine.playCard(strike, "missing-target");
     expect(!result.ok, "invalid target should be rejected");
     expect(engine.state().energy() == 3, "rejected card should not spend energy");
     expect(engine.state().enemy().hp() == 44, "rejected card should not damage");
+    expect(engine.state().deck().handSize() == handBefore,
+           "rejected card should stay in hand");
+}
+
+void testNotEnoughEnergyKeepsCard() {
+    ember::BattleEngine engine;
+    engine.start(42);
+
+    // 连续打出三张 1 费牌，把能量用完。
+    for (int i = 0; i < 3; ++i) {
+        const auto played = engine.playCard(0, "enemy");
+        expect(played.ok, "first three 1-cost cards should be playable");
+    }
+    expect(engine.state().energy() == 0, "energy should be exhausted");
+
+    const int handBefore = engine.state().deck().handSize();
+    const auto result = engine.playCard(0, "enemy");
+    expect(!result.ok, "card should be rejected without energy");
+    expect(engine.state().deck().handSize() == handBefore,
+           "rejected card should stay in hand");
+    expect(engine.state().energy() == 0, "energy should stay zero");
 }
 
 void testEndTurnLetsEnemyAct() {
@@ -96,6 +118,7 @@ int main() {
     testPoisonIgnoresBlock();
     testPlayCardSpendsEnergyAndDamagesEnemy();
     testInvalidTargetDoesNotSpendEnergy();
+    testNotEnoughEnergyKeepsCard();
     testEndTurnLetsEnemyAct();
 
     if (g_failures == 0) {

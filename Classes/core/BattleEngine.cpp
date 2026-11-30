@@ -63,12 +63,12 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         return CommandResult::fail("当前不是玩家回合");
     }
 
-    const int handSize = state_.deck().handSize();
-    if (handIndex < 0 || handIndex >= handSize) {
+    const auto& hand = state_.deck().hand();
+    if (handIndex < 0 || handIndex >= static_cast<int>(hand.size())) {
         return CommandResult::fail("手牌序号无效");
     }
 
-    auto card = state_.deck().takeFromHand(handIndex);
+    const auto card = hand[handIndex];
     if (!card) {
         return CommandResult::fail("手牌为空");
     }
@@ -84,6 +84,8 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         }
     }
 
+    // 校验全部通过后才从手牌移除，保证非法操作不消耗卡牌。
+    state_.deck().takeFromHand(handIndex);
     state_.spendEnergy(card->cost());
     card->play(state_, state_.player().id(), targetId);
     state_.deck().moveToDiscard(card);

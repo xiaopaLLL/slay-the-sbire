@@ -91,7 +91,7 @@ build\Release\core_tests.exe                # 规则测试
 
 - [x] VS2026 + CMake 4.4 + Cocos2d-x 3.17.2 完整包构建通过
 - [x] 主菜单 / 战斗骨架可运行（Win32 Release）
-- [x] `core_tests.exe` 5 项测试通过（伤害/护盾/中毒/非法目标/回合）
+- [x] `core_tests.exe` 6 项测试通过（伤害/护盾、中毒、出牌、非法目标、能量不足、回合）
 - [ ] 地图、奖励、遗物、敌人意图、联机（后续迭代）
 
 ## 6. 协作入口
