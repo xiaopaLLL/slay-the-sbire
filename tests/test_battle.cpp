@@ -1,9 +1,15 @@
 #include <iostream>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "core/Actor.h"
 #include "core/BattleEngine.h"
 #include "core/Card.h"
+#include "core/CardFactory.h"
+#include "core/Enemy.h"
+#include "data/EnemyLibrary.h"
+#include "data/RelicLibrary.h"
 
 namespace {
 
@@ -14,6 +20,27 @@ void expect(bool condition, const std::string& message) {
         std::cerr << "[FAIL] " << message << '\n';
         ++g_failures;
     }
+}
+
+ember::BattleSetup makeSetup(ember::CharacterId character,
+                             const std::string& enemyId,
+                             const std::vector<std::string>& deck,
+                             const std::vector<std::string>& relics,
+                             int seed = 42) {
+    ember::BattleSetup setup;
+    setup.character = character;
+    setup.playerName = "测试角色";
+    setup.playerMaxHp = 70;
+    setup.playerHp = 70;
+    setup.enemy = ember::createEnemy(enemyId);
+    setup.seed = static_cast<std::uint32_t>(seed);
+    for (const auto& id : deck) {
+        setup.deck.push_back(ember::createCard(id));
+    }
+    for (const auto& id : relics) {
+        setup.relics.push_back(ember::createRelic(id));
+    }
+    return setup;
 }
 
 int findCard(const ember::BattleEngine& engine, const std::string& id) {
@@ -47,7 +74,8 @@ void testPoisonIgnoresBlock() {
 
 void testPlayCardSpendsEnergyAndDamagesEnemy() {
     ember::BattleEngine engine;
-    engine.start(42);
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     const int strike = findCard(engine, "strike");
     expect(strike >= 0, "opening hand should contain strike");
@@ -64,7 +92,8 @@ void testPlayCardSpendsEnergyAndDamagesEnemy() {
 
 void testInvalidTargetDoesNotSpendEnergy() {
     ember::BattleEngine engine;
-    engine.start(42);
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     const int strike = findCard(engine, "strike");
     expect(strike >= 0, "opening hand should contain strike");
@@ -83,9 +112,9 @@ void testInvalidTargetDoesNotSpendEnergy() {
 
 void testNotEnoughEnergyKeepsCard() {
     ember::BattleEngine engine;
-    engine.start(42);
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike"}, {}));
 
-    // 连续打出三张 1 费牌，把能量用完。
     for (int i = 0; i < 3; ++i) {
         const auto played = engine.playCard(0, "enemy");
         expect(played.ok, "first three 1-cost cards should be playable");
@@ -102,13 +131,118 @@ void testNotEnoughEnergyKeepsCard() {
 
 void testEndTurnLetsEnemyAct() {
     ember::BattleEngine engine;
-    engine.start(7);
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike"}, {}, 7));
+
     const int hpBefore = engine.state().player().hp();
     const auto result = engine.endTurn();
     expect(result.ok, "end turn should succeed");
-    expect(engine.state().player().hp() == hpBefore - 7, "enemy hits for 7");
+    expect(engine.state().player().hp() == hpBefore - 7, "ash wolf hits for 7");
     expect(engine.state().turn() == 2, "turn should advance");
     expect(engine.state().energy() == 3, "energy resets next turn");
+}
+
+void testEnemyIntentChangesWithPlayerBlock() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"defend", "defend", "defend", "defend", "defend"}, {}));
+
+    expect(engine.state().enemy().intent().label == "撕咬", "wolf starts with 撕咬");
+    expect(engine.playCard(0, "enemy").ok, "first defend should play");
+    expect(engine.state().enemy().intent().damage == 7, "5 block does not trigger 破甲");
+
+    expect(engine.playCard(0, "enemy").ok, "second defend should play");
+    expect(engine.state().player().block() == 10, "two defends give 10 block");
+    expect(engine.state().enemy().intent().label == "破甲",
+           "intent should switch to 破甲 when block >= 6");
+    expect(engine.state().enemy().intent().damage == 9, "破甲 deals 9");
+}
+
+void testBattleStartRelicGivesBlock() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike"}, {"ember_lamp"}));
+    expect(engine.state().player().block() == 5, "余烬灯 gives 5 block at battle start");
+}
+
+void testTurnEndRelicDrawsCard() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike", "defend",
+                            "defend", "defend", "defend", "defend"},
+                           {"clockwork_heart"}));
+    engine.endTurn();
+    expect(engine.state().deck().handSize() == 6,
+           "发条心脏 draws 1, then next turn draws 5");
+}
+
+void testCardPlayedRelicAppliesPoison() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"defend", "defend", "defend", "defend", "defend"},
+                           {"poison_vial"}));
+    expect(engine.playCard(0, "enemy").ok, "defend should play");
+    expect(engine.state().enemy().status(ember::StatusType::Poison) == 1,
+           "毒瓶 applies 1 poison after a skill card");
+}
+
+void testLanternKeeperKeepsHalfBlock() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"defend", "defend", "defend", "defend", "defend"}, {}));
+    engine.playCard(0, "enemy");
+    engine.playCard(0, "enemy");
+    engine.playCard(0, "enemy");
+    expect(engine.state().player().block() == 15, "three defends give 15 block");
+    expect(engine.state().enemy().intent().label == "破甲",
+           "high block makes the wolf use 破甲");
+
+    engine.endTurn();
+    expect(engine.state().player().hp() == 70, "15 block absorbs the 9 damage");
+    expect(engine.state().turn() == 2, "next player turn");
+    expect(engine.state().player().block() == 3, "守灯 keeps half of remaining 6 block");
+}
+
+void testDetonateConsumesPoison() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"poison", "detonate", "strike", "strike", "strike"}, {}));
+
+    const int poisonIndex = findCard(engine, "poison");
+    expect(poisonIndex >= 0, "poison should be in hand");
+    if (poisonIndex < 0) {
+        return;
+    }
+    expect(engine.playCard(poisonIndex, "enemy").ok, "poison should play");
+    expect(engine.state().enemy().status(ember::StatusType::Poison) == 5, "5 poison applied");
+
+    const int detonateIndex = findCard(engine, "detonate");
+    expect(detonateIndex >= 0, "detonate should be in hand");
+    if (detonateIndex < 0) {
+        return;
+    }
+    const int hpBefore = engine.state().enemy().hp();
+    expect(engine.playCard(detonateIndex, "enemy").ok, "detonate should play");
+    expect(engine.state().enemy().hp() == hpBefore - 12, "3 poison -> 12 damage");
+    expect(engine.state().enemy().status(ember::StatusType::Poison) == 2,
+           "3 poison stacks consumed");
+}
+
+void testPoisonTicksAtEndOfTurn() {
+    ember::BattleEngine engine;
+    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+                           {"poison", "strike", "strike", "strike", "strike"}, {}));
+    const int poisonIndex = findCard(engine, "poison");
+    expect(poisonIndex >= 0, "poison should be in hand");
+    if (poisonIndex < 0) {
+        return;
+    }
+    engine.playCard(poisonIndex, "enemy");
+    const int enemyHp = engine.state().enemy().hp();
+    engine.endTurn();
+    expect(engine.state().enemy().hp() == enemyHp - 5, "enemy poison deals 5");
+    expect(engine.state().enemy().status(ember::StatusType::Poison) == 4,
+           "enemy poison decays to 4");
 }
 
 }  // namespace
@@ -120,6 +254,13 @@ int main() {
     testInvalidTargetDoesNotSpendEnergy();
     testNotEnoughEnergyKeepsCard();
     testEndTurnLetsEnemyAct();
+    testEnemyIntentChangesWithPlayerBlock();
+    testBattleStartRelicGivesBlock();
+    testTurnEndRelicDrawsCard();
+    testCardPlayedRelicAppliesPoison();
+    testLanternKeeperKeepsHalfBlock();
+    testDetonateConsumesPoison();
+    testPoisonTicksAtEndOfTurn();
 
     if (g_failures == 0) {
         std::cout << "All battle tests passed.\n";

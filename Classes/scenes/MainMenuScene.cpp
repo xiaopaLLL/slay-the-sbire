@@ -1,60 +1,60 @@
 #include "scenes/MainMenuScene.h"
 
-#include "scenes/BattleScene.h"
+#include "core/BattleTypes.h"
+#include "run/GameSession.h"
+#include "scenes/MapScene.h"
+#include "ui/Theme.h"
 
 USING_NS_CC;
 
-Scene* MainMenuScene::createScene() {
-    return MainMenuScene::create();
-}
+Scene* MainMenuScene::createScene() { return MainMenuScene::create(); }
 
 bool MainMenuScene::init() {
     if (!Scene::init()) {
         return false;
     }
 
-    const auto visibleSize = Director::getInstance()->getVisibleSize();
-    const Vec2 origin = Director::getInstance()->getVisibleOrigin();
+    emberui::addBackground(this);
 
-    auto title = Label::createWithSystemFont("烬途 EmberPath", "Microsoft YaHei", 52);
-    title->setPosition(Vec2(origin.x + visibleSize.width / 2,
-                            origin.y + visibleSize.height * 0.72f));
+    auto* title = emberui::makeLabel("slay-the-sbire", 58, emberui::kAccent);
+    title->setPosition(Vec2(emberui::kWidth / 2.0f, 500.0f));
     addChild(title);
 
-    auto subtitle = Label::createWithSystemFont(
-        "程序设计范式 · 选题三 · 卡牌构筑冒险", "Microsoft YaHei", 20);
-    subtitle->setPosition(Vec2(origin.x + visibleSize.width / 2,
-                               origin.y + visibleSize.height * 0.62f));
-    subtitle->setTextColor(Color4B(180, 180, 180, 255));
+    auto* subtitle = emberui::makeLabel("程序设计范式 · 选题三 · 卡牌构筑冒险", 22,
+                                        emberui::kMuted);
+    subtitle->setPosition(Vec2(emberui::kWidth / 2.0f, 448.0f));
     addChild(subtitle);
 
-    auto startItem = MenuItemLabel::create(
-        Label::createWithSystemFont("开始单机", "Microsoft YaHei", 28),
-        CC_CALLBACK_1(MainMenuScene::onStart, this));
+    auto* description = emberui::makeWrappedLabel(
+        "单角色、单层直线冒险：使用守灯人依次挑战敌人，在回合制战斗中使用卡牌与遗物，"
+        "战后调整牌组，最终击败首领「余烬骑士」。",
+        18, 720.0f, emberui::kText);
+    description->setAlignment(TextHAlignment::CENTER);
+    description->setPosition(Vec2(emberui::kWidth / 2.0f, 370.0f));
+    addChild(description);
 
-    auto quitItem = MenuItemLabel::create(
-        Label::createWithSystemFont("退出", "Microsoft YaHei", 28),
-        CC_CALLBACK_1(MainMenuScene::onQuit, this));
+    auto* startItem = emberui::makeButton("开始冒险", 30,
+                                          CC_CALLBACK_1(MainMenuScene::onStart, this));
+    auto* quitItem = emberui::makeButton("退出游戏", 26,
+                                         CC_CALLBACK_1(MainMenuScene::onQuit, this),
+                                         emberui::kMuted);
 
-    auto menu = Menu::create(startItem, quitItem, nullptr);
-    menu->alignItemsVerticallyWithPadding(24.0f);
-    menu->setPosition(Vec2(origin.x + visibleSize.width / 2,
-                           origin.y + visibleSize.height * 0.36f));
+    auto* menu = Menu::create(startItem, quitItem, nullptr);
+    menu->alignItemsVerticallyWithPadding(28.0f);
+    menu->setPosition(Vec2(emberui::kWidth / 2.0f, 260.0f));
     addChild(menu);
 
-    auto hint = Label::createWithSystemFont(
-        "联机大厅将在第二阶段接入", "Microsoft YaHei", 16);
-    hint->setPosition(Vec2(origin.x + visibleSize.width / 2, origin.y + 36.0f));
-    hint->setTextColor(Color4B(120, 120, 120, 255));
+    auto* hint = emberui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 单层直线版", 14,
+                                    emberui::kMuted);
+    hint->setPosition(Vec2(emberui::kWidth / 2.0f, 36.0f));
     addChild(hint);
 
     return true;
 }
 
 void MainMenuScene::onStart(Ref* /*sender*/) {
-    Director::getInstance()->replaceScene(BattleScene::createScene());
+    ember::GameSession::instance().startNewRun(ember::CharacterId::LanternKeeper);
+    Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
-void MainMenuScene::onQuit(Ref* /*sender*/) {
-    Director::getInstance()->end();
-}
+void MainMenuScene::onQuit(Ref* /*sender*/) { Director::getInstance()->end(); }

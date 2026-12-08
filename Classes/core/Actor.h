@@ -8,10 +8,10 @@
 namespace ember {
 
 // 战斗中的角色基类：玩家和敌人共享血量、护盾、状态层数。
-// 具体角色差异（能量、牌组、意图）放在 Player / Enemy 中。
+// 具体差异（能量、牌组、意图）由 Player / Enemy 派生类提供。
 class Actor {
 public:
-    Actor(std::string id, int maxHp);
+    Actor(std::string id, int maxHp, int currentHp = -1);
 
     virtual ~Actor() = default;
 
@@ -24,7 +24,11 @@ public:
     // 返回实际扣除的血量。ignoreBlock=true 时护盾不吸收（例如中毒）。
     int takeDamage(int amount, bool ignoreBlock = false);
     void gainBlock(int amount);
+    void setBlock(int block);
     void clearBlock();
+
+    // 返回实际恢复的血量，不会超过最大生命。
+    int heal(int amount);
 
     void addStatus(StatusType type, int stacks);
     int status(StatusType type) const;

@@ -1,4 +1,4 @@
-﻿# 环境自检：不自动安装，只检查并打印下一步命令。
+# 环境自检：不自动安装，只检查并打印下一步命令。
 # 用法：powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 
 $ErrorActionPreference = "Continue"
@@ -8,7 +8,7 @@ function Write-Check([string]$Name, [bool]$Ok, [string]$Detail) {
     Write-Host ("{0} {1,-24} {2}" -f $mark, $Name, $Detail)
 }
 
-Write-Host "=== EmberPath 环境自检 ===" -ForegroundColor Cyan
+Write-Host "=== slay-the-sbire 环境自检 ===" -ForegroundColor Cyan
 Write-Host ""
 
 # 1. Visual Studio

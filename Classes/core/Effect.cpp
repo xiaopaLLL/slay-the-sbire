@@ -1,18 +1,39 @@
 #include "core/Effect.h"
 
+#include <algorithm>
 #include <string>
 
 #include "core/Actor.h"
 #include "core/BattleState.h"
+#include "core/Deck.h"
 
 namespace ember {
 
 void DamageEffect::apply(BattleState& state,
-                         const std::string& /*sourceId*/,
+                         const std::string& sourceId,
                          const std::string& targetId) const {
-    if (Actor* target = state.findActor(targetId)) {
-        target->takeDamage(amount_);
+    Actor* target = state.findActor(targetId);
+    if (target == nullptr || !target->alive()) {
+        return;
     }
+
+    int amount = amount_;
+    if (const Actor* source = state.findActor(sourceId)) {
+        amount += source->status(StatusType::Strength);
+    }
+
+    const int blockBefore = target->block();
+    const int dealt = target->takeDamage(amount);
+    const int blocked = blockBefore - target->block();
+
+    std::string line = "对 " + state.actorName(*target) + " 造成 " + std::to_string(dealt) + " 点伤害";
+    if (blocked > 0) {
+        line += "（护盾吸收 " + std::to_string(blocked) + "）";
+    }
+    if (!target->alive()) {
+        line += "，" + state.actorName(*target) + " 倒下";
+    }
+    state.addLog(line);
 }
 
 std::string DamageEffect::describe() const {
@@ -24,6 +45,7 @@ void BlockEffect::apply(BattleState& state,
                         const std::string& /*targetId*/) const {
     if (Actor* source = state.findActor(sourceId)) {
         source->gainBlock(amount_);
+        state.addLog(state.actorName(*source) + " 获得 " + std::to_string(amount_) + " 点护盾");
     }
 }
 
@@ -36,11 +58,64 @@ void PoisonEffect::apply(BattleState& state,
                          const std::string& targetId) const {
     if (Actor* target = state.findActor(targetId)) {
         target->addStatus(StatusType::Poison, stacks_);
+        state.addLog(state.actorName(*target) + " 获得 " + std::to_string(stacks_) + " 层中毒");
     }
 }
 
 std::string PoisonEffect::describe() const {
     return "施加 " + std::to_string(stacks_) + " 层中毒";
+}
+
+void HealEffect::apply(BattleState& state,
+                       const std::string& sourceId,
+                       const std::string& /*targetId*/) const {
+    if (Actor* source = state.findActor(sourceId)) {
+        const int healed = source->heal(amount_);
+        if (healed > 0) {
+            state.addLog(state.actorName(*source) + " 恢复 " + std::to_string(healed) + " 点生命");
+        }
+    }
+}
+
+std::string HealEffect::describe() const {
+    return "恢复 " + std::to_string(amount_) + " 点生命";
+}
+
+void DetonateEffect::apply(BattleState& state,
+                           const std::string& /*sourceId*/,
+                           const std::string& targetId) const {
+    Actor* target = state.findActor(targetId);
+    if (target == nullptr || !target->alive()) {
+        return;
+    }
+
+    const int stacks = std::min(maxStacks_, target->status(StatusType::Poison));
+    if (stacks <= 0) {
+        state.addLog("引爆失败：" + state.actorName(*target) + " 没有中毒层数");
+        return;
+    }
+
+    target->setStatus(StatusType::Poison, target->status(StatusType::Poison) - stacks);
+    const int damage = stacks * damagePerStack_;
+    const int dealt = target->takeDamage(damage);
+    state.addLog("引爆 " + state.actorName(*target) + "：消耗 " + std::to_string(stacks) +
+                 " 层中毒，造成 " + std::to_string(dealt) + " 点伤害");
+}
+
+std::string DetonateEffect::describe() const {
+    return "消耗最多 " + std::to_string(maxStacks_) + " 层中毒，每层造成 " +
+           std::to_string(damagePerStack_) + " 点伤害";
+}
+
+void DrawEffect::apply(BattleState& state,
+                       const std::string& /*sourceId*/,
+                       const std::string& /*targetId*/) const {
+    const int drawn = state.deck().draw(count_, state.rng());
+    state.addLog("抽 " + std::to_string(drawn) + " 张牌");
+}
+
+std::string DrawEffect::describe() const {
+    return "抽 " + std::to_string(count_) + " 张牌";
 }
 
 }  // namespace ember

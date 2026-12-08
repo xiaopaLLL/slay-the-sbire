@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "core/BattleTypes.h"
 #include "core/Card.h"
 #include "core/Rng.h"
 
@@ -14,26 +15,34 @@ void Deck::addCard(std::shared_ptr<Card> card) {
     }
 }
 
-void Deck::draw(int count, Rng& rng) {
+int Deck::draw(int count, Rng& rng) {
+    int drawn = 0;
     for (int i = 0; i < count; ++i) {
+        if (hand_.size() >= static_cast<std::size_t>(kMaxHandSize)) {
+            break;
+        }
         if (drawPile_.empty()) {
             // 牌堆耗尽：把弃牌堆洗回抽牌堆；两边都空则停止抽牌。
             if (discardPile_.empty()) {
-                return;
+                break;
             }
             drawPile_.swap(discardPile_);
             std::shuffle(drawPile_.begin(), drawPile_.end(), rng.engine());
         }
         hand_.push_back(std::move(drawPile_.back()));
         drawPile_.pop_back();
+        ++drawn;
     }
+    return drawn;
 }
 
-void Deck::discardHand() {
+int Deck::discardHand() {
+    const int count = static_cast<int>(hand_.size());
     for (auto& card : hand_) {
         discardPile_.push_back(std::move(card));
     }
     hand_.clear();
+    return count;
 }
 
 void Deck::shuffle(Rng& rng) {

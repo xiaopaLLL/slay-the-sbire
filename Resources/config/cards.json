@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "status": "示例 schema：当前版本由 Classes/data 的 C++ 内容库提供卡牌，尚未加载本文件。",
   "cards": [
     {
       "id": "strike",

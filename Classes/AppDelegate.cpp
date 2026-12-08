@@ -23,11 +23,11 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto glview = director->getOpenGLView();
     if (!glview) {
         glview = GLViewImpl::createWithRect(
-            "EmberPath", Rect(0, 0, kDesignWidth, kDesignHeight));
+            "slay-the-sbire", Rect(0, 0, kDesignWidth, kDesignHeight));
         director->setOpenGLView(glview);
     }
 
-    director->setDisplayStats(true);
+    director->setDisplayStats(false);
     director->setAnimationInterval(1.0f / 60.0f);
 
     glview->setDesignResolutionSize(kDesignWidth, kDesignHeight,

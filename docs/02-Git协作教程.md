@@ -9,7 +9,7 @@
 
 | 概念 | 一句话解释 | 在本项目中的对应 |
 |---|---|---|
-| 仓库 repository | 一个被 Git 管理的文件夹 | 我们的 `final_project` |
+| 仓库 repository | 一个被 Git 管理的文件夹 | 我们的 `slay-the-sbire` |
 | 提交 commit | 一次有说明的代码快照 | “完成抽牌堆洗牌逻辑” |
 | 分支 branch | 从某条提交长出来的独立开发线 | `feat/battle-core` |
 | 远程 remote | 托管在 GitHub/Gitee 上的仓库 | `origin` |
@@ -104,7 +104,7 @@ GitHub 已不支持密码推送。到 Settings → Developer settings → Person
 ### 2.1 GitHub
 
 1. 组长登录 GitHub → New repository。
-2. 名称：`emberpath`（或你们自己的项目名）。
+2. 名称：`slay-the-sbire`（或你们自己的项目名）。
 3. 可见性：**Private**。
 4. **不要**勾选 “Add a README / .gitignore / license”，因为本地已经有文件，勾选会造成首次推送冲突。
 5. Create repository。
@@ -440,7 +440,7 @@ SSH 没配好。重新检查公钥是否粘贴、`ssh -T git@github.com` 是否�
 
 ### Q4：`filename too long`
 
-Windows 路径长度限制。把仓库放在较短的路径，例如 `D:\work\emberpath`，不要放在很深的桌面目录。
+Windows 路径长度限制。把仓库放在较短的路径，例如 `D:\work\slay-the-sbire`，不要放在很深的桌面目录。
 
 ### Q5：中文文件名显示为 `\344\270\255`
 
@@ -505,7 +505,7 @@ cd C:\Users\zmy\Desktop\software_engineer\program_design\homework\final_project
 git status
 
 # 关联远程仓库（地址换成你们刚建好的空仓库）
-git remote add origin git@github.com:yourname/emberpath.git
+git remote add origin git@github.com:yourname/slay-the-sbire.git
 
 # 确保主分支叫 main
 git branch -M main
@@ -517,7 +517,7 @@ git push -u origin main
 如果提示 `remote origin already exists`：
 
 ```powershell
-git remote set-url origin git@github.com:yourname/emberpath.git
+git remote set-url origin git@github.com:yourname/slay-the-sbire.git
 ```
 
 如果远程仓库创建时勾选了 README（不推荐），先拉取再推：
@@ -530,8 +530,8 @@ git push -u origin main
 然后三位队友：
 
 ```powershell
-git clone git@github.com:yourname/emberpath.git
-cd emberpath
+git clone git@github.com:yourname/slay-the-sbire.git
+cd slay-the-sbire
 git config user.name "李四"
 git config user.email "lisi@example.com"
 ```

@@ -1,0 +1,117 @@
+#include "data/RelicLibrary.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "core/BattleState.h"
+#include "core/Card.h"
+#include "core/Relic.h"
+
+namespace ember {
+namespace {
+
+class EmberLamp final : public Relic {
+public:
+    std::string id() const override { return "ember_lamp"; }
+    std::string name() const override { return "余烬灯"; }
+    std::string description() const override { return "战斗开始时获得 5 点护盾。"; }
+    RelicTrigger trigger() const override { return RelicTrigger::BattleStart; }
+
+    void onBattleStart(BattleState& state) override {
+        state.player().gainBlock(5);
+        state.addLog("遗物「余烬灯」：获得 5 点护盾");
+    }
+};
+
+class PoisonVial final : public Relic {
+public:
+    std::string id() const override { return "poison_vial"; }
+    std::string name() const override { return "毒瓶"; }
+    std::string description() const override {
+        return "每打出一张技能牌，对目标额外施加 1 层中毒。";
+    }
+    RelicTrigger trigger() const override { return RelicTrigger::CardPlayed; }
+
+    void onCardPlayed(BattleState& state,
+                      const Card& card,
+                      const std::string& targetId) override {
+        if (card.type() != CardType::Skill) {
+            return;
+        }
+
+        Actor* target = state.findActor(targetId);
+        if (target == nullptr || target == &state.player() || !target->alive()) {
+            target = &state.enemy();
+        }
+        if (target == nullptr || !target->alive()) {
+            return;
+        }
+
+        target->addStatus(StatusType::Poison, 1);
+        state.addLog("遗物「毒瓶」：对 " + state.actorName(*target) + " 施加 1 层中毒");
+    }
+};
+
+class ClockworkHeart final : public Relic {
+public:
+    std::string id() const override { return "clockwork_heart"; }
+    std::string name() const override { return "发条心脏"; }
+    std::string description() const override { return "回合结束时抽 1 张牌。"; }
+    RelicTrigger trigger() const override { return RelicTrigger::TurnEnd; }
+
+    void onTurnEnd(BattleState& state) override {
+        const int drawn = state.deck().draw(1, state.rng());
+        state.addLog("遗物「发条心脏」：抽 " + std::to_string(drawn) + " 张牌");
+    }
+};
+
+class AshCharm final : public Relic {
+public:
+    std::string id() const override { return "ash_charm"; }
+    std::string name() const override { return "灰烬护符"; }
+    std::string description() const override { return "获得时：最大生命 +8。"; }
+    RelicTrigger trigger() const override { return RelicTrigger::Passive; }
+};
+
+}  // namespace
+
+std::unique_ptr<Relic> createRelic(const std::string& id) {
+    if (id == "ember_lamp") {
+        return std::make_unique<EmberLamp>();
+    }
+    if (id == "poison_vial") {
+        return std::make_unique<PoisonVial>();
+    }
+    if (id == "clockwork_heart") {
+        return std::make_unique<ClockworkHeart>();
+    }
+    if (id == "ash_charm") {
+        return std::make_unique<AshCharm>();
+    }
+    return nullptr;
+}
+
+std::vector<std::string> allRelicIds() {
+    return {"ember_lamp", "poison_vial", "clockwork_heart", "ash_charm"};
+}
+
+bool isKnownRelic(const std::string& id) {
+    for (const auto& known : allRelicIds()) {
+        if (known == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string relicName(const std::string& id) {
+    if (auto relic = createRelic(id)) {
+        return relic->name();
+    }
+    return "未知遗物";
+}
+
+int relicMaxHpBonus(const std::string& id) { return id == "ash_charm" ? 8 : 0; }
+
+}  // namespace ember
