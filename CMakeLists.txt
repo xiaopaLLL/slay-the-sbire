@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(slay-the-sbire CXX)
+project(slay-the-sbire CXX C)
 
 set(APP_NAME slay-the-sbire)
 
 # Cocos2d-x 根目录。推荐用 -DCOCOS2D_X_ROOT=... 传入，避免把绝对路径写死。
 set(COCOS2D_X_ROOT "D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2" CACHE PATH "Cocos2d-x root directory")
+# set(COCOS2D_X_ROOT "D:/cocos2d-x-3.17" CACHE PATH "Cocos2d-x root directory")
 
 if(NOT EXISTS "${COCOS2D_X_ROOT}/cocos/CMakeLists.txt")
     message(FATAL_ERROR
@@ -20,6 +21,17 @@ include(CocosBuildSet)
 
 # 只构建引擎核心；不构建 tests/cpp-tests 等示例。
 add_subdirectory(${COCOS2DX_ROOT_PATH}/cocos ${ENGINE_BINARY_PATH}/cocos/core)
+
+# Cocos2d-x 3.17.0 的 win32 音频头文件漏了 #include <functional>，新版 MSVC STL 不再间接包含。
+if(MSVC AND NOT COMMAND setup_cocos_app_config)
+    set_source_files_properties(
+        "${COCOS2DX_ROOT_PATH}/cocos/audio/win32/AudioCache.cpp"
+        "${COCOS2DX_ROOT_PATH}/cocos/audio/win32/AudioEngine-win32.cpp"
+        "${COCOS2DX_ROOT_PATH}/cocos/audio/win32/AudioPlayer.cpp"
+        TARGET_DIRECTORY cocos2d
+        PROPERTIES COMPILE_OPTIONS "/FIfunctional"
+    )
+endif()
 
 # 纯 C++ 规则核心：不依赖 cocos2d，GUI 和命令行共用。
 set(CORE_SOURCES
@@ -129,9 +141,17 @@ if(WINDOWS)
     )
 endif()
 
-add_executable(${APP_NAME} ${GAME_SOURCE} ${GAME_HEADER})
-
-target_link_libraries(${APP_NAME} cocos2d)
+if(COMMAND setup_cocos_app_config)
+    # Cocos2d-x 3.17.2+
+    add_executable(${APP_NAME} ${GAME_SOURCE} ${GAME_HEADER})
+    target_link_libraries(${APP_NAME} cocos2d)
+else()
+    # Cocos2d-x 3.17.0
+    cocos_build_app(${APP_NAME}
+        APP_SRC "${GAME_SOURCE};${GAME_HEADER}"
+        DEPEND_COMMON_LIBS "cocos2d"
+    )
+endif()
 
 target_include_directories(${APP_NAME}
     PRIVATE Classes
@@ -145,17 +165,30 @@ set_target_properties(${APP_NAME} PROPERTIES
 
 if(MSVC)
     target_compile_options(${APP_NAME} PRIVATE /utf-8 /W4)
+    # Cocos2d-x 3.17.0 的 deprecated/CCString.h 使用了 C++17 移除的 std::binary_function。
+    if(NOT COMMAND setup_cocos_app_config)
+        target_compile_definitions(${APP_NAME} PRIVATE _HAS_AUTO_PTR_ETC=1)
+    endif()
 endif()
 
-setup_cocos_app_config(${APP_NAME})
-
-if(WINDOWS)
-    cocos_copy_target_dll(${APP_NAME})
-endif()
-
-if(LINUX OR WINDOWS)
-    set(APP_RES_DIR "$<TARGET_FILE_DIR:${APP_NAME}>/Resources")
-    cocos_copy_target_res(${APP_NAME} COPY_TO ${APP_RES_DIR} FOLDERS ${GAME_RES_FOLDER})
+if(COMMAND setup_cocos_app_config)
+    # Cocos2d-x 3.17.2+
+    setup_cocos_app_config(${APP_NAME})
+    if(WINDOWS)
+        cocos_copy_target_dll(${APP_NAME})
+    endif()
+    if(LINUX OR WINDOWS)
+        set(APP_RES_DIR "$<TARGET_FILE_DIR:${APP_NAME}>/Resources")
+        cocos_copy_target_res(${APP_NAME} COPY_TO ${APP_RES_DIR} FOLDERS ${GAME_RES_FOLDER})
+    endif()
+else()
+    # Cocos2d-x 3.17.0（Win32 默认资源根目录就是 exe 同级目录 APP_RES_DIR）
+    if(WINDOWS)
+        cocos_copy_target_dll(${APP_NAME} COPY_TO ${APP_BIN_DIR})
+    endif()
+    if(LINUX OR WINDOWS)
+        cocos_copy_target_res(${APP_NAME} COPY_TO ${APP_RES_DIR} FOLDERS ${GAME_RES_FOLDER})
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
