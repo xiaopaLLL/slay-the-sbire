@@ -137,13 +137,20 @@ void BattleScene::buildUi() {
     pileLabel_->setPosition(Vec2(200.0f, 32.0f));
     addChild(pileLabel_);
 
-    hintLabel_ = sbireui::makeLabel("点击手牌出牌；能量不足的牌会变灰", 15, sbireui::kMuted);
+    hintLabel_ = sbireui::makeLabel("点击手牌选中，再点「打出选中」", 15, sbireui::kMuted);
     hintLabel_->setPosition(Vec2(640.0f, 205.0f));
     addChild(hintLabel_);
 
     endTurnItem_ = sbireui::makeButton("结束回合", 24, CC_CALLBACK_1(BattleScene::onEndTurn, this));
     endTurnItem_->setPosition(Vec2(1160.0f, 36.0f));
     menu->addChild(endTurnItem_);
+
+    playSelectedItem_ = sbireui::makeButton("打出选中", 22,
+                                            CC_CALLBACK_1(BattleScene::onPlaySelected, this),
+                                            sbireui::kMuted);
+    playSelectedItem_->setPosition(Vec2(1030.0f, 36.0f));
+    playSelectedItem_->setEnabled(false);
+    menu->addChild(playSelectedItem_);
 }
 
 void BattleScene::refresh() {
@@ -205,6 +212,7 @@ void BattleScene::refresh() {
     logLabel_->setString(logText);
 
     refreshHand();
+    updateSelectionUi();
 
     if (endTurnItem_ != nullptr) {
         endTurnItem_->setEnabled(state.phase() == sbire::BattlePhase::PlayerTurn &&
@@ -241,47 +249,129 @@ void BattleScene::refreshHand() {
         if (widget == nullptr) {
             continue;
         }
+        widget->setSelected(i == selectedCardIndex_);
         widget->setPosition(Vec2(startX + static_cast<float>(i) * spacing, 105.0f));
         handLayer_->addChild(widget);
     }
 }
 
 void BattleScene::onCardClicked(int index) {
-    if (pendingPlay_ || transitioning_) {
+    if (pendingUi_ || transitioning_) {
         return;
     }
-    pendingPlay_ = true;
+    pendingUi_ = true;
 
-    // 延迟到下一帧执行：避免在卡牌自己的触摸回调里销毁手牌控件，
-    // 同时保证同一帧内的第二次点击不会用旧序号打出另一张牌。
+    // 延迟到下一帧：避免在卡牌自己的触摸回调里销毁手牌控件。
     scheduleOnce(
         [this, index](float) {
-            pendingPlay_ = false;
-            playCardAt(index);
+            pendingUi_ = false;
+            selectCardAt(index);
         },
-        0.0f, "card-click");
+        0.0f, "card-select");
 }
 
-void BattleScene::playCardAt(int index) {
+void BattleScene::selectCardAt(int index) {
     if (transitioning_ || engine_->state().phase() != sbire::BattlePhase::PlayerTurn) {
         return;
     }
 
-    const auto result = engine_->playCard(index, "enemy");
+    const auto& hand = engine_->state().deck().hand();
+    if (index < 0 || index >= static_cast<int>(hand.size()) || !hand[static_cast<std::size_t>(index)]) {
+        return;
+    }
+
+    // 再次点击同一张牌 = 取消选择。
+    if (selectedCardIndex_ == index) {
+        selectedCardIndex_ = -1;
+        showHint("已取消选择");
+        refresh();
+        return;
+    }
+
+    const auto& card = hand[static_cast<std::size_t>(index)];
+    if (engine_->state().energy() < card->cost()) {
+        showHint("能量不足，无法选择这张牌");
+        return;
+    }
+
+    selectedCardIndex_ = index;
+    showHint("已选中「" + card->name() + "」：" + card->description() +
+             "；点击「打出选中」确认");
+    refresh();
+}
+
+void BattleScene::onPlaySelected(Ref* /*sender*/) {
+    if (transitioning_ || selectedCardIndex_ < 0) {
+        return;
+    }
+
+    const auto& hand = engine_->state().deck().hand();
+    if (selectedCardIndex_ >= static_cast<int>(hand.size())) {
+        selectedCardIndex_ = -1;
+        refresh();
+        return;
+    }
+
+    const auto card = hand[static_cast<std::size_t>(selectedCardIndex_)];
+    if (!card) {
+        selectedCardIndex_ = -1;
+        refresh();
+        return;
+    }
+
+    std::string targetId;
+    if (card->target() == sbire::TargetType::Enemy) {
+        // 当前版本只有一个敌人，自动锁定；多敌人版本会改成点击敌人选择。
+        targetId = engine_->state().enemy().id();
+    }
+
+    playSelectedCard(targetId);
+}
+
+void BattleScene::playSelectedCard(const std::string& targetId) {
+    if (transitioning_ || selectedCardIndex_ < 0) {
+        return;
+    }
+
+    const int handIndex = selectedCardIndex_;
+    const auto result = engine_->playCard(handIndex, targetId);
     if (!result.ok) {
         showHint("无法出牌：" + result.reason);
         return;
     }
 
-    showHint("已出牌");
+    selectedCardIndex_ = -1;
+    showHint("已打出");
     refresh();
     checkOutcome();
+}
+
+void BattleScene::updateSelectionUi() {
+    const auto& state = engine_->state();
+    const auto& hand = state.deck().hand();
+
+    if (selectedCardIndex_ >= static_cast<int>(hand.size())) {
+        selectedCardIndex_ = -1;
+    }
+
+    bool canPlaySelected = false;
+    if (selectedCardIndex_ >= 0 && !transitioning_ &&
+        state.phase() == sbire::BattlePhase::PlayerTurn) {
+        const auto& card = hand[static_cast<std::size_t>(selectedCardIndex_)];
+        canPlaySelected = card && state.energy() >= card->cost();
+    }
+
+    if (playSelectedItem_ != nullptr) {
+        playSelectedItem_->setEnabled(canPlaySelected);
+    }
 }
 
 void BattleScene::onEndTurn(Ref* /*sender*/) {
     if (transitioning_) {
         return;
     }
+
+    selectedCardIndex_ = -1;
 
     const auto result = engine_->endTurn();
     if (!result.ok) {

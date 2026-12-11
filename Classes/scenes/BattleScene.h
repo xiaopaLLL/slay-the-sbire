@@ -24,7 +24,10 @@ private:
     void refresh();
     void refreshHand();
     void onCardClicked(int index);
-    void playCardAt(int index);
+    void selectCardAt(int index);
+    void onPlaySelected(Ref* sender);
+    void playSelectedCard(const std::string& targetId);
+    void updateSelectionUi();
     void onEndTurn(Ref* sender);
     void onBack(Ref* sender);
     void checkOutcome();
@@ -51,7 +54,9 @@ private:
     cocos2d::Node* handLayer_ = nullptr;
     sbireui::Bar* enemyHpBar_ = nullptr;
     sbireui::Bar* playerHpBar_ = nullptr;
+    cocos2d::MenuItemLabel* playSelectedItem_ = nullptr;
     cocos2d::MenuItemLabel* endTurnItem_ = nullptr;
     bool transitioning_ = false;
-    bool pendingPlay_ = false;
+    bool pendingUi_ = false;
+    int selectedCardIndex_ = -1;
 };
