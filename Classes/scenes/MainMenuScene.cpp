@@ -3,6 +3,7 @@
 #include "core/BattleTypes.h"
 #include "run/GameSession.h"
 #include "scenes/MapScene.h"
+#include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -37,12 +38,15 @@ bool MainMenuScene::init() {
 
     auto* startItem =
         sbireui::makeButton("开始冒险", 30, CC_CALLBACK_1(MainMenuScene::onStart, this));
-    auto* quitItem = sbireui::makeButton("退出游戏", 26, CC_CALLBACK_1(MainMenuScene::onQuit, this),
+    auto* settingsItem =
+        sbireui::makeButton("游戏设置", 26, CC_CALLBACK_1(MainMenuScene::onSettings, this),
+                            sbireui::kText);
+    auto* quitItem = sbireui::makeButton("退出游戏", 24, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
-    auto* menu = Menu::create(startItem, quitItem, nullptr);
-    menu->alignItemsVerticallyWithPadding(28.0f);
-    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 260.0f));
+    auto* menu = Menu::create(startItem, settingsItem, quitItem, nullptr);
+    menu->alignItemsVerticallyWithPadding(24.0f);
+    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 240.0f));
     addChild(menu);
 
     auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 单层直线版", 14, sbireui::kMuted);
@@ -53,10 +57,29 @@ bool MainMenuScene::init() {
 }
 
 void MainMenuScene::onStart(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
     sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
+void MainMenuScene::onSettings(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
+    settingsOpen_ = true;
+    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
+    if (dialog != nullptr) {
+        addChild(dialog, 100);
+    } else {
+        settingsOpen_ = false;
+    }
+}
+
 void MainMenuScene::onQuit(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
     Director::getInstance()->end();
 }
