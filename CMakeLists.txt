@@ -40,6 +40,7 @@ set(CORE_SOURCES
     Classes/core/BattleState.cpp
     Classes/core/Card.cpp
     Classes/core/CardFactory.cpp
+    Classes/core/CardPlayQueue.cpp
     Classes/core/Deck.cpp
     Classes/core/Effect.cpp
 )
@@ -51,6 +52,7 @@ set(CORE_HEADERS
     Classes/core/BattleTypes.h
     Classes/core/Card.h
     Classes/core/CardFactory.h
+    Classes/core/CardPlayQueue.h
     Classes/core/Deck.h
     Classes/core/Effect.h
     Classes/core/Enemy.h

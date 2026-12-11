@@ -1,8 +1,11 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 namespace sbire {
+
+class Card;
 
 // 战斗阶段状态机：BattleStart → PlayerTurn → EnemyTurn → Victory / Defeat。
 enum class BattlePhase {
@@ -120,5 +123,22 @@ struct CommandResult {
 constexpr int kEnergyPerTurn = 3;
 constexpr int kCardsPerTurn = 5;
 constexpr int kMaxHandSize = 10;
+
+// 待结算队列状态：用于表现层与测试区分空闲、结算中与挂起结束回合。
+enum class CardPlayQueueState {
+    Idle,
+    Resolving,
+    PendingEndTurn,
+};
+
+// 单步推进待结算队列（BattleEngine::resolveNextCard）的返回结果。
+struct CardPlayStepResult {
+    bool resolved = false;
+    std::shared_ptr<Card> card;
+    std::string targetId;
+    bool endTurnExecuted = false;
+    bool battleEnded = false;
+    int cancelledCount = 0;
+};
 
 }  // namespace sbire

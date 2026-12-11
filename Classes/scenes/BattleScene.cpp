@@ -1,5 +1,6 @@
 #include "scenes/BattleScene.h"
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,25 @@
 #include "ui/Theme.h"
 
 USING_NS_CC;
+
+namespace {
+
+constexpr float kHandSpacing = 124.0f;
+constexpr float kHandY = 105.0f;
+constexpr float kStageCenterX = sbireui::kWidth / 2.0f;
+constexpr float kStageCenterY = 305.0f;
+constexpr float kDiscardTargetX = 280.0f;
+constexpr float kDiscardTargetY = 48.0f;
+constexpr float kCardFlyInDuration = 0.14f;
+constexpr float kCardFinishDuration = 0.18f;
+
+Vec2 calcHandCardPosition(int index, int count) {
+    const float total = static_cast<float>(count) * kHandSpacing - 6.0f;
+    const float startX = sbireui::kWidth / 2.0f - total / 2.0f + 59.0f;
+    return Vec2(startX + static_cast<float>(index) * kHandSpacing, kHandY);
+}
+
+}  // namespace
 
 Scene* BattleScene::createScene() {
     return BattleScene::create();
@@ -35,6 +55,7 @@ bool BattleScene::init() {
     sbireui::addBackground(this);
     buildUi();
     refresh();
+    scheduleUpdate();
     return true;
 }
 
@@ -107,6 +128,21 @@ void BattleScene::buildUi() {
     relicLabel_->setPosition(Vec2(70.0f, 470.0f));
     addChild(relicLabel_);
 
+    // 待结算队列面板（与右侧战斗日志面板左右对称）
+    auto* queuePanel = sbireui::makePanel(560.0f, 145.0f, sbireui::kPanel);
+    queuePanel->setPosition(Vec2(320.0f, 292.0f));
+    addChild(queuePanel);
+
+    auto* queueTitle = sbireui::makeLabel("待结算队列", 14, sbireui::kAccent);
+    queueTitle->setAnchorPoint(Vec2(0.0f, 1.0f));
+    queueTitle->setPosition(Vec2(65.0f, 355.0f));
+    addChild(queueTitle);
+
+    queueStatusLabel_ = sbireui::makeWrappedLabel("", 13, 510.0f, sbireui::kMuted);
+    queueStatusLabel_->setAnchorPoint(Vec2(0.0f, 1.0f));
+    queueStatusLabel_->setPosition(Vec2(65.0f, 334.0f));
+    addChild(queueStatusLabel_);
+
     // 战斗日志
     auto* logPanel = sbireui::makePanel(620.0f, 145.0f, sbireui::kPanel);
     logPanel->setPosition(Vec2(930.0f, 292.0f));
@@ -122,10 +158,14 @@ void BattleScene::buildUi() {
     logLabel_->setPosition(Vec2(645.0f, 336.0f));
     addChild(logLabel_);
 
-    // 手牌区
+    // 手牌区与结算表现层
     handLayer_ = Node::create();
     handLayer_->setPosition(Vec2::ZERO);
     addChild(handLayer_, 10);
+
+    resolveLayer_ = Node::create();
+    resolveLayer_->setPosition(Vec2::ZERO);
+    addChild(resolveLayer_, 20);
 
     energyLabel_ = sbireui::makeLabel("", 18, sbireui::kAccent);
     energyLabel_->setAnchorPoint(Vec2(0.0f, 0.0f));
@@ -137,13 +177,86 @@ void BattleScene::buildUi() {
     pileLabel_->setPosition(Vec2(200.0f, 32.0f));
     addChild(pileLabel_);
 
-    hintLabel_ = sbireui::makeLabel("点击手牌出牌；能量不足的牌会变灰", 15, sbireui::kMuted);
+    hintLabel_ = sbireui::makeLabel("点击手牌加入结算队列；结算期间可继续连打", 15, sbireui::kMuted);
     hintLabel_->setPosition(Vec2(640.0f, 205.0f));
     addChild(hintLabel_);
 
     endTurnItem_ = sbireui::makeButton("结束回合", 24, CC_CALLBACK_1(BattleScene::onEndTurn, this));
     endTurnItem_->setPosition(Vec2(1160.0f, 36.0f));
     menu->addChild(endTurnItem_);
+}
+
+void BattleScene::update(float dt) {
+    if (engine_ == nullptr || !engine_->started()) {
+        return;
+    }
+
+    // 将触摸回调里的点击延迟到帧循环开头处理，避免在 CardWidget 回调中同步销毁手牌控件。
+    if (pendingClickIndex_ >= 0) {
+        const int clicked = pendingClickIndex_;
+        pendingClickIndex_ = -1;
+        playCardAt(clicked);
+    }
+
+    if (visualState_ == ResolveVisualState::Finishing) {
+        resolveTimer_ += dt;
+        if (resolveTimer_ >= kCardFinishDuration) {
+            clearActiveCardVisual();
+            visualState_ = ResolveVisualState::Idle;
+            resolveTimer_ = 0.0f;
+            refreshQueuePanel();
+        }
+        return;
+    }
+
+    if (transitioning_ || engine_->finished()) {
+        return;
+    }
+
+    if (visualState_ == ResolveVisualState::FlyingIn) {
+        resolveTimer_ += dt;
+        if (resolveTimer_ >= kCardFlyInDuration) {
+            const auto step = engine_->resolveNextCard();
+            if (step.battleEnded) {
+                queuedStartPositions_.clear();
+            }
+            if (step.resolved && step.card) {
+                showHint("已结算「" + step.card->name() + "」");
+            }
+            refresh();
+            checkOutcome();
+            finishActiveCardVisual();
+            visualState_ = ResolveVisualState::Finishing;
+            resolveTimer_ = 0.0f;
+        }
+        return;
+    }
+
+    // Idle：从引擎待结算队列拉取下一张牌开始飞入表现，或在队列清空后衔接挂起的结束回合。
+    if (engine_->hasPendingPlays()) {
+        const auto* front = engine_->playQueue().peekFront();
+        if (front != nullptr && front->card != nullptr) {
+            Vec2 startPos(kStageCenterX, kHandY);
+            if (!queuedStartPositions_.empty()) {
+                startPos = queuedStartPositions_.front();
+                queuedStartPositions_.pop_front();
+            }
+            beginResolveVisual(*front->card, startPos);
+            visualState_ = ResolveVisualState::FlyingIn;
+            resolveTimer_ = 0.0f;
+            refreshQueuePanel();
+        }
+        return;
+    }
+
+    if (engine_->hasPendingEndTurn()) {
+        const auto step = engine_->resolveNextCard();
+        if (step.endTurnExecuted) {
+            showHint("敌人行动完毕");
+            refresh();
+            checkOutcome();
+        }
+    }
 }
 
 void BattleScene::refresh() {
@@ -204,11 +317,12 @@ void BattleScene::refresh() {
     }
     logLabel_->setString(logText);
 
+    refreshQueuePanel();
     refreshHand();
 
     if (endTurnItem_ != nullptr) {
         endTurnItem_->setEnabled(state.phase() == sbire::BattlePhase::PlayerTurn &&
-                                 !transitioning_);
+                                 !transitioning_ && !engine_->hasPendingEndTurn());
     }
 
     if (state.phase() == sbire::BattlePhase::Victory) {
@@ -218,15 +332,66 @@ void BattleScene::refresh() {
     }
 }
 
+void BattleScene::refreshQueuePanel() {
+    if (queueStatusLabel_ == nullptr || engine_ == nullptr) {
+        return;
+    }
+
+    const auto& entries = engine_->playQueue().entries();
+    const bool animating = visualState_ != ResolveVisualState::Idle;
+    const bool hasPendingEnd = engine_->hasPendingEndTurn();
+
+    if (!animating && entries.empty() && !hasPendingEnd) {
+        queueStatusLabel_->setTextColor(sbireui::kMuted);
+        queueStatusLabel_->setString("空闲（可连续点击手牌加入队列，按先入先出依次结算）");
+        return;
+    }
+
+    queueStatusLabel_->setTextColor(sbireui::kText);
+    std::string text;
+
+    if (animating && !activeCardName_.empty()) {
+        text += "正在结算：「" + activeCardName_ + "」";
+    } else if (!entries.empty() && entries.front().card != nullptr) {
+        text += "准备结算：「" + entries.front().card->name() + "」";
+    } else if (hasPendingEnd) {
+        text += "准备执行：结束回合";
+    }
+
+    // FlyingIn 阶段队首元素即当前飞入展示的卡牌，其余为等待队列；
+    // Finishing 阶段队首已弹出结算，entries 全部为尚未开始的等待卡牌。
+    const std::size_t waitStart = (visualState_ == ResolveVisualState::FlyingIn && !entries.empty())
+                                      ? 1
+                                      : 0;
+    const std::size_t waitingCount = entries.size() > waitStart ? entries.size() - waitStart : 0;
+
+    text += "\n排队等待（" + std::to_string(waitingCount) + " 张）：";
+    if (waitingCount == 0) {
+        text += "无";
+    } else {
+        for (std::size_t i = waitStart; i < entries.size(); ++i) {
+            if (i > waitStart) {
+                text += " → ";
+            }
+            text += entries[i].card ? entries[i].card->name() : "?";
+        }
+    }
+
+    if (hasPendingEnd) {
+        text += "\n队列末尾：结算完毕后自动结束回合";
+    }
+
+    queueStatusLabel_->setString(text);
+}
+
 void BattleScene::refreshHand() {
     handLayer_->removeAllChildren();
 
     const auto& state = engine_->state();
     const auto& hand = state.deck().hand();
     const int count = static_cast<int>(hand.size());
-    const float spacing = 124.0f;
-    const float total = static_cast<float>(count) * spacing - 6.0f;
-    const float startX = sbireui::kWidth / 2.0f - total / 2.0f + 59.0f;
+    const bool canQueue = state.phase() == sbire::BattlePhase::PlayerTurn && !transitioning_ &&
+                          !engine_->hasPendingEndTurn();
 
     for (int i = 0; i < count; ++i) {
         const auto& card = hand[static_cast<std::size_t>(i)];
@@ -234,32 +399,22 @@ void BattleScene::refreshHand() {
             continue;
         }
 
-        const bool playable = state.phase() == sbire::BattlePhase::PlayerTurn && !transitioning_ &&
-                              state.energy() >= card->cost();
+        const bool playable = canQueue && state.energy() >= card->cost();
         auto* widget =
             sbireui::CardWidget::create(*card, playable, [this, i]() { onCardClicked(i); });
         if (widget == nullptr) {
             continue;
         }
-        widget->setPosition(Vec2(startX + static_cast<float>(i) * spacing, 105.0f));
+        widget->setPosition(calcHandCardPosition(i, count));
         handLayer_->addChild(widget);
     }
 }
 
 void BattleScene::onCardClicked(int index) {
-    if (pendingPlay_ || transitioning_) {
+    if (transitioning_ || pendingClickIndex_ >= 0) {
         return;
     }
-    pendingPlay_ = true;
-
-    // 延迟到下一帧执行：避免在卡牌自己的触摸回调里销毁手牌控件，
-    // 同时保证同一帧内的第二次点击不会用旧序号打出另一张牌。
-    scheduleOnce(
-        [this, index](float) {
-            pendingPlay_ = false;
-            playCardAt(index);
-        },
-        0.0f, "card-click");
+    pendingClickIndex_ = index;
 }
 
 void BattleScene::playCardAt(int index) {
@@ -267,15 +422,65 @@ void BattleScene::playCardAt(int index) {
         return;
     }
 
+    const int handCount = engine_->state().deck().handSize();
+    const Vec2 startPos = (index >= 0 && index < handCount)
+                              ? calcHandCardPosition(index, handCount)
+                              : Vec2(kStageCenterX, kHandY);
+
     const auto result = engine_->playCard(index, "enemy");
     if (!result.ok) {
         showHint("无法出牌：" + result.reason);
         return;
     }
 
-    showHint("已出牌");
+    queuedStartPositions_.push_back(startPos);
+    showHint("已加入结算队列（待结算 " + std::to_string(engine_->playQueue().size()) + " 张）");
     refresh();
-    checkOutcome();
+}
+
+void BattleScene::beginResolveVisual(const sbire::Card& card, const Vec2& startPos) {
+    clearActiveCardVisual();
+
+    activeCardName_ = card.name();
+    auto* widget = sbireui::CardWidget::create(card, true, nullptr);
+    if (widget == nullptr) {
+        return;
+    }
+
+    // 表现卡牌仅用于展示，移除其触摸监听，避免阻挡玩家继续点击手牌。
+    Director::getInstance()->getEventDispatcher()->removeEventListenersForTarget(widget);
+    widget->setCascadeOpacityEnabled(true);
+    widget->setPosition(startPos);
+    widget->setScale(0.86f);
+    resolveLayer_->addChild(widget);
+    activeCardNode_ = widget;
+
+    auto* flyIn = Spawn::create(EaseCubicActionOut::create(
+                                    MoveTo::create(kCardFlyInDuration,
+                                                   Vec2(kStageCenterX, kStageCenterY))),
+                                ScaleTo::create(kCardFlyInDuration, 1.08f), nullptr);
+    activeCardNode_->runAction(flyIn);
+}
+
+void BattleScene::finishActiveCardVisual() {
+    if (activeCardNode_ == nullptr) {
+        return;
+    }
+
+    activeCardNode_->stopAllActions();
+    auto* exitAnim = Spawn::create(
+        EaseCubicActionIn::create(MoveTo::create(kCardFinishDuration,
+                                                 Vec2(kDiscardTargetX, kDiscardTargetY))),
+        ScaleTo::create(kCardFinishDuration, 0.45f), FadeOut::create(kCardFinishDuration), nullptr);
+    activeCardNode_->runAction(exitAnim);
+}
+
+void BattleScene::clearActiveCardVisual() {
+    if (activeCardNode_ != nullptr) {
+        activeCardNode_->removeFromParent();
+        activeCardNode_ = nullptr;
+    }
+    activeCardName_.clear();
 }
 
 void BattleScene::onEndTurn(Ref* /*sender*/) {
@@ -289,7 +494,11 @@ void BattleScene::onEndTurn(Ref* /*sender*/) {
         return;
     }
 
-    showHint("敌人行动完毕");
+    if (engine_->hasPendingEndTurn()) {
+        showHint("已排队：待剩余卡牌结算后结束回合");
+    } else {
+        showHint("敌人行动完毕");
+    }
     refresh();
     checkOutcome();
 }
@@ -298,6 +507,8 @@ void BattleScene::checkOutcome() {
     const auto phase = engine_->state().phase();
     if (phase == sbire::BattlePhase::Victory && !transitioning_) {
         transitioning_ = true;
+        pendingClickIndex_ = -1;
+        queuedStartPositions_.clear();
         session_->syncBattleHp();
         session_->recordBattleWin();
         refresh();
@@ -305,6 +516,8 @@ void BattleScene::checkOutcome() {
         scheduleOnce(CC_CALLBACK_1(BattleScene::onVictoryTransition, this), 0.9f, "victory");
     } else if (phase == sbire::BattlePhase::Defeat && !transitioning_) {
         transitioning_ = true;
+        pendingClickIndex_ = -1;
+        queuedStartPositions_.clear();
         session_->syncBattleHp();
         refresh();
         hintLabel_->setString("战斗失败……");

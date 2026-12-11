@@ -146,6 +146,7 @@ bool ActRunner::runBattle(const Encounter& encounter) {
             if (!result.ok) {
                 engine_->endTurn();
             } else {
+                engine_->flushPlayQueue();
                 ++playsThisTurn;
             }
             continue;
@@ -161,6 +162,8 @@ bool ActRunner::runBattle(const Encounter& encounter) {
             const auto result = engine_->playCard(choice - 1, "enemy");
             if (!result.ok) {
                 out_ << "无法出牌：" << result.reason << "\n";
+            } else {
+                engine_->flushPlayQueue();
             }
         }
     }

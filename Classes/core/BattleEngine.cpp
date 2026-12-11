@@ -13,6 +13,8 @@ void BattleEngine::start(BattleSetup setup) {
     state_ = std::make_unique<BattleState>(
         setup.character, std::move(setup.playerName), setup.playerMaxHp, setup.playerHp,
         std::move(setup.enemy), std::move(setup.deck), std::move(setup.relics), setup.seed);
+    playQueue_.reset();
+    pendingEndTurn_ = false;
     started_ = true;
 
     state_->deck().shuffle(state_->rng());
@@ -53,6 +55,10 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         return CommandResult::fail("当前不是玩家回合");
     }
 
+    if (pendingEndTurn_) {
+        return CommandResult::fail("已请求结束回合，等待队列结算");
+    }
+
     const auto& hand = state_->deck().hand();
     if (handIndex < 0 || handIndex >= static_cast<int>(hand.size())) {
         return CommandResult::fail("手牌序号无效");
@@ -74,19 +80,79 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         }
     }
 
-    // 校验全部通过后才从手牌移除，保证非法操作不消耗卡牌。
-    state_->deck().takeFromHand(handIndex);
-    state_->spendEnergy(card->cost());
-    state_->addLog("打出「" + card->name() + "」");
-
-    card->play(*state_, state_->player().id(), targetId);
-    triggerRelics(RelicTrigger::CardPlayed, card.get(), targetId);
-    state_->deck().moveToDiscard(card);
-
-    // 玩家操作可能改变敌人的判断条件，立即刷新意图，保证“看到的就是要执行的”。
-    refreshEnemyIntent();
-    checkBattleEnd();
+    // 校验全部通过后立即离手并扣除能量，进入待结算队列，避免连打时下标漂移或能量超支。
+    auto taken = state_->deck().takeFromHand(handIndex);
+    state_->spendEnergy(taken->cost());
+    playQueue_.enqueueBack(taken, state_->player().id(), targetId);
+    state_->addLog("入队：「" + taken->name() + "」（待结算 " +
+                   std::to_string(playQueue_.size()) + " 张）");
     return CommandResult::success();
+}
+
+CardPlayStepResult BattleEngine::resolveNextCard() {
+    CardPlayStepResult step;
+    if (!started_ || !state_) {
+        return step;
+    }
+
+    if (finished()) {
+        step.cancelledCount = cancelPendingPlays("战斗已结束");
+        pendingEndTurn_ = false;
+        step.battleEnded = true;
+        return step;
+    }
+
+    if (!playQueue_.empty()) {
+        CardPlayEntry entry;
+        playQueue_.popFront(entry);
+        if (!entry.card) {
+            return step;
+        }
+
+        step.resolved = true;
+        step.card = entry.card;
+        step.targetId = entry.targetId;
+
+        state_->addLog("打出「" + entry.card->name() + "」");
+        entry.card->play(*state_, entry.sourceId, entry.targetId);
+        triggerRelics(RelicTrigger::CardPlayed, entry.card.get(), entry.targetId);
+        state_->deck().moveToDiscard(entry.card);
+
+        // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。
+        refreshEnemyIntent();
+        checkBattleEnd();
+        step.battleEnded = finished();
+
+        if (step.battleEnded) {
+            step.cancelledCount = cancelPendingPlays("战斗已结束");
+            pendingEndTurn_ = false;
+        }
+        return step;
+    }
+
+    if (pendingEndTurn_ && state_->phase() == BattlePhase::PlayerTurn) {
+        pendingEndTurn_ = false;
+        executeEndTurnNow();
+        step.endTurnExecuted = true;
+        step.battleEnded = finished();
+        return step;
+    }
+
+    return step;
+}
+
+int BattleEngine::flushPlayQueue() {
+    int resolvedCount = 0;
+    while (started_ && hasPendingWork()) {
+        const auto step = resolveNextCard();
+        if (step.resolved) {
+            ++resolvedCount;
+        }
+        if (!step.resolved && !step.endTurnExecuted && step.cancelledCount == 0) {
+            break;
+        }
+    }
+    return resolvedCount;
 }
 
 CommandResult BattleEngine::endTurn() {
@@ -94,6 +160,22 @@ CommandResult BattleEngine::endTurn() {
         return CommandResult::fail("当前不是玩家回合");
     }
 
+    if (pendingEndTurn_) {
+        return CommandResult::fail("已请求结束回合，等待队列结算");
+    }
+
+    if (!playQueue_.empty()) {
+        pendingEndTurn_ = true;
+        state_->addLog("已排队：待 " + std::to_string(playQueue_.size()) +
+                       " 张牌结算后结束回合");
+        return CommandResult::success();
+    }
+
+    executeEndTurnNow();
+    return CommandResult::success();
+}
+
+void BattleEngine::executeEndTurnNow() {
     state_->setPhase(BattlePhase::EnemyTurn);
     const int discarded = state_->deck().discardHand();
     state_->addLog("结束回合，弃置 " + std::to_string(discarded) + " 张手牌");
@@ -113,11 +195,10 @@ CommandResult BattleEngine::endTurn() {
 
     checkBattleEnd();
     if (state_->phase() == BattlePhase::Defeat) {
-        return CommandResult::success();
+        return;
     }
 
     beginEnemyTurn();
-    return CommandResult::success();
 }
 
 void BattleEngine::beginEnemyTurn() {
@@ -239,6 +320,20 @@ void BattleEngine::triggerRelics(RelicTrigger trigger, const Card* card,
     }
 }
 
+int BattleEngine::cancelPendingPlays(const std::string& reasonLog) {
+    auto removed = playQueue_.clear();
+    for (auto& entry : removed) {
+        if (entry.card) {
+            state_->deck().moveToDiscard(entry.card);
+        }
+    }
+    if (!removed.empty()) {
+        state_->addLog(reasonLog + "，取消剩余 " + std::to_string(removed.size()) +
+                       " 张待结算卡牌");
+    }
+    return static_cast<int>(removed.size());
+}
+
 void BattleEngine::checkBattleEnd() {
     if (state_->phase() == BattlePhase::Victory || state_->phase() == BattlePhase::Defeat) {
         return;
@@ -251,6 +346,19 @@ void BattleEngine::checkBattleEnd() {
         state_->setPhase(BattlePhase::Defeat);
         state_->addLog("战斗失败");
     }
+}
+
+CardPlayQueueState BattleEngine::queueState() const {
+    if (!started_ || !state_) {
+        return CardPlayQueueState::Idle;
+    }
+    if (pendingEndTurn_) {
+        return CardPlayQueueState::PendingEndTurn;
+    }
+    if (!playQueue_.empty()) {
+        return CardPlayQueueState::Resolving;
+    }
+    return CardPlayQueueState::Idle;
 }
 
 bool BattleEngine::finished() const {
