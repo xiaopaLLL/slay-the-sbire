@@ -5,6 +5,7 @@
 
 namespace sbire {
 
+// 建立新战斗，重置上一场的队列和结束回合请求，再进入首个玩家回合。
 void BattleEngine::start(BattleSetup setup) {
     if (setup.enemies.empty()) {
         return;
@@ -38,6 +39,7 @@ void BattleEngine::start(BattleSetup setup) {
     beginPlayerTurn();
 }
 
+// 处理上回合留下的护盾，为当前回合补充能量和手牌。
 void BattleEngine::beginPlayerTurn() {
     state_->addLog("第 " + std::to_string(state_->turn()) + " 回合开始");
 
@@ -61,6 +63,7 @@ void BattleEngine::beginPlayerTurn() {
                    std::to_string(kEnergyPerTurn));
 }
 
+// 校验这次出牌，成功返回时卡牌已离手、费用已扣除、牌效等待队列结算。
 CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId) {
     if (!started_ || state_->phase() != BattlePhase::PlayerTurn) {
         return CommandResult::fail("当前不是玩家回合");
@@ -91,7 +94,7 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         }
     }
 
-    // 校验全部通过后立即离手并扣除能量，进入待结算队列，避免连打时下标漂移或能量超支。
+    // 保存卡牌对象、出牌者 ID 和目标 ID，出队时直接用这条记录结算。
     auto taken = state_->deck().takeFromHand(handIndex);
     state_->spendEnergy(taken->cost());
     playQueue_.enqueueBack(taken, state_->player().id(), targetId);
@@ -100,6 +103,7 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
     return CommandResult::success();
 }
 
+// 一次只结算队首的一张牌，或在队列已空时处理一次结束回合请求。
 CardPlayStepResult BattleEngine::resolveNextCard() {
     CardPlayStepResult step;
     if (!started_ || !state_) {
@@ -136,6 +140,7 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
         step.card = entry.card;
         step.targetId = targetId;
 
+        // 先执行牌效，再触发出牌遗物，最后将这张牌放入弃牌堆。
         state_->addLog("打出「" + entry.card->name() + "」");
         entry.card->play(*state_, entry.sourceId, targetId);
         triggerRelics(RelicTrigger::CardPlayed, entry.card.get(), targetId);
@@ -153,6 +158,7 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
         return step;
     }
 
+    // 队列已经清空，可以执行玩家先前提交的结束回合请求。
     if (pendingEndTurn_ && state_->phase() == BattlePhase::PlayerTurn) {
         pendingEndTurn_ = false;
         executeEndTurnNow();
@@ -164,6 +170,7 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
     return step;
 }
 
+// 连续调用单步结算，累计实际结算的牌数，遇到无法继续推进的步骤就退出。
 int BattleEngine::flushPlayQueue() {
     int resolvedCount = 0;
     while (started_ && hasPendingWork()) {
@@ -178,6 +185,7 @@ int BattleEngine::flushPlayQueue() {
     return resolvedCount;
 }
 
+// 受理结束回合请求，队列中的牌优先结算。
 CommandResult BattleEngine::endTurn() {
     if (!started_ || state_->phase() != BattlePhase::PlayerTurn) {
         return CommandResult::fail("当前不是玩家回合");
@@ -188,7 +196,7 @@ CommandResult BattleEngine::endTurn() {
     }
 
     if (!playQueue_.empty()) {
-        pendingEndTurn_ = true;
+        pendingEndTurn_ = true;  // 先登记请求，留给队列清空后的下一步执行。
         state_->addLog("已排队：待 " + std::to_string(playQueue_.size()) +
                        " 张牌结算后结束回合");
         return CommandResult::success();
@@ -198,6 +206,7 @@ CommandResult BattleEngine::endTurn() {
     return CommandResult::success();
 }
 
+// 弃置余下的手牌、结算回合结束遗物和玩家中毒，再按战况决定是否进入敌方行动。
 void BattleEngine::executeEndTurnNow() {
     state_->setPhase(BattlePhase::EnemyTurn);
     const int discarded = state_->deck().discardHand();
@@ -224,6 +233,7 @@ void BattleEngine::executeEndTurnNow() {
     beginEnemyTurn();
 }
 
+// 让存活敌人依序行动，统一结算敌方中毒，战斗继续时切换到下一回合。
 void BattleEngine::beginEnemyTurn() {
     state_->addLog("敌方回合");
 
@@ -268,6 +278,7 @@ void BattleEngine::beginEnemyTurn() {
     refreshEnemyIntents();
 }
 
+// 执行指定敌人已经规划好的动作，随后推进它的意图序号。
 void BattleEngine::executeEnemyIntent(Enemy& enemy) {
     const Intent intent = enemy.intent();
     const int strength = enemy.status(StatusType::Strength);
@@ -323,6 +334,7 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
     enemy.advanceIntent();
 }
 
+// 根据最新战况让存活敌人重新规划意图。
 void BattleEngine::refreshEnemyIntents() {
     if (!state_) {
         return;
@@ -334,6 +346,7 @@ void BattleEngine::refreshEnemyIntents() {
     }
 }
 
+// 按获得顺序调用对应的遗物回调，出牌回调需要卡牌和实际目标 ID。
 void BattleEngine::triggerRelics(RelicTrigger trigger, const Card* card,
                                  const std::string& targetId) {
     for (auto& relic : state_->relics()) {
@@ -358,6 +371,7 @@ void BattleEngine::triggerRelics(RelicTrigger trigger, const Card* card,
     }
 }
 
+// 清空待结算队列，把取出的卡牌送入弃牌堆并记录取消原因。
 int BattleEngine::cancelPendingPlays(const std::string& reasonLog) {
     auto removed = playQueue_.clear();
     for (auto& entry : removed) {
@@ -372,6 +386,7 @@ int BattleEngine::cancelPendingPlays(const std::string& reasonLog) {
     return static_cast<int>(removed.size());
 }
 
+// 先检查敌人是否全部倒下，再检查玩家是否倒下，必要时写入结束阶段。
 void BattleEngine::checkBattleEnd() {
     if (state_->phase() == BattlePhase::Victory || state_->phase() == BattlePhase::Defeat) {
         return;
@@ -386,6 +401,7 @@ void BattleEngine::checkBattleEnd() {
     }
 }
 
+// 报告队列当前状态，等待结束回合的请求优先于待结算牌。
 CardPlayQueueState BattleEngine::queueState() const {
     if (!started_ || !state_) {
         return CardPlayQueueState::Idle;
@@ -399,6 +415,7 @@ CardPlayQueueState BattleEngine::queueState() const {
     return CardPlayQueueState::Idle;
 }
 
+// 判断已经开战的战斗是否进入胜利或失败阶段。
 bool BattleEngine::finished() const {
     if (!started_ || !state_) {
         return false;

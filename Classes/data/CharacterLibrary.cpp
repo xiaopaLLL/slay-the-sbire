@@ -28,6 +28,7 @@ const std::vector<CharacterDef>& allCharacters() {
     return buildCharacters();
 }
 
+// 按 ID 查找角色，找不到时返回角色库第一项。
 const CharacterDef& characterDef(CharacterId id) {
     for (const auto& def : buildCharacters()) {
         if (def.id == id) {

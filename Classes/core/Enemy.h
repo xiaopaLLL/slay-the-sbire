@@ -10,33 +10,37 @@ namespace sbire {
 
 class BattleState;
 
-// 敌人基类：在 Actor（血量/护盾/状态）之上增加“意图”。
-// 派生类只负责 planIntent：根据当前战斗状态算出下一次行动。
+// 在 Actor 的生命、护盾和状态之外，保存敌人名称、下一步意图和行动序号。
+// 具体敌人决定要做什么，BattleEngine 负责在敌方阶段执行。
 class Enemy : public Actor {
 public:
+    // id 是本场战斗中的实例 ID。currentHp 为负时由 Actor 按满血初始化。
     Enemy(std::string id, std::string name, int maxHp, int currentHp = -1)
         : Actor(std::move(id), maxHp, currentHp), name_(std::move(name)) {}
 
     const std::string& name() const {
         return name_;
     }
+    // 界面和引擎都读取同一份意图，分别用来显示和结算。
     const Intent& intent() const {
         return intent_;
     }
 
-    // 纯虚：派生类实现自己的行动循环。
-    // 约定：planIntent 只读状态、不推进 intentIndex，可被反复调用刷新意图。
+    // 具体敌人在当前行动序号上用最新战况重算意图，再用 setIntent 保存。
+    // 玩家每张牌结算后都可能触发刷新。保留序号，敌人才能在同一步变招而不跳过循环中的动作。
     virtual void planIntent(const BattleState& state) = 0;
 
-    // 执行完意图后推进循环，再重新 planIntent。
+    // BattleEngine 执行完这名敌人的动作后才推进序号。下次规划时从新位置选动作。
     void advanceIntent() {
         ++intentIndex_;
     }
+    // 具体敌人用序号对循环长度取余，找到当前应执行的一步。
     int intentIndex() const {
         return intentIndex_;
     }
 
 protected:
+    // 只替换这一步的行动计划，保留行动序号。
     void setIntent(Intent intent) {
         intent_ = std::move(intent);
     }

@@ -10,8 +10,7 @@
 namespace sbire {
 namespace {
 
-// 灰烬狼：攻击 7 → 攻击 7 → 防御 6。
-// 状态依赖：玩家护盾 ≥ 6 时，把下一次攻击改成伤害更高的「破甲」。
+// 灰烬狼的基础循环为「撕咬」7 →「撕咬」7 →「蜷缩」获得 6 点护盾。
 class AshWolf final : public Enemy {
 public:
     AshWolf(std::string actorId, int hpBonus, int strengthBonus)
@@ -34,6 +33,8 @@ public:
             intent.label = "撕咬";
         }
 
+        // 玩家护盾至少为 6 时，用基础伤害 9 的「破甲」替换当前动作，轮到「蜷缩」时也一样。
+        // 清掉原动作的护盾值。「破甲」结算伤害时仍会由玩家护盾抵扣。
         if (state.player().block() >= 6) {
             intent.kind = IntentKind::Attack;
             intent.damage = 9;
@@ -45,8 +46,7 @@ public:
     }
 };
 
-// 腐化藤蔓：喷毒 3 → 鞭打 6 → 鞭打 6。
-// 状态依赖：生命低于 50% 且轮到喷毒时，改为「再生」（治疗 + 护盾）。
+// 腐化藤蔓的基础循环为「喷毒」3 层 →「鞭打」6 →「鞭打」6。
 class CorruptVine final : public Enemy {
 public:
     CorruptVine(std::string actorId, int hpBonus, int strengthBonus)
@@ -70,6 +70,7 @@ public:
             intent.label = "鞭打";
         }
 
+        // 生命恰好一半或更低，且循环走到「喷毒」时，改为「再生」，回复 8 点生命并获得 4 点护盾。
         if (hp() * 2 <= maxHp() && phase == 0) {
             intent.kind = IntentKind::Heal;
             intent.heal = 8;
@@ -80,8 +81,7 @@ public:
     }
 };
 
-// 余烬骑士（首领）：重斩 12 → 战意（力量 +3）→ 重斩 12 → 举盾 10。
-// 状态依赖：生命低于 50% 后，攻击改为「烈焰斩」16。
+// 余烬骑士的基础循环为「重斩」12 →「战意」力量 +3 →「重斩」12 →「举盾」获得 10 点护盾。
 class EmberKnight final : public Enemy {
 public:
     EmberKnight(std::string actorId, int hpBonus, int strengthBonus)
@@ -100,6 +100,7 @@ public:
         switch (phase) {
             case 0:
             case 2:
+                // 生命恰好一半或更低时，把两个攻击位置的「重斩」换成基础伤害 16 的「烈焰斩」。
                 intent.kind = IntentKind::Attack;
                 intent.damage = enraged ? 16 : 12;
                 intent.label = enraged ? "烈焰斩" : "重斩";

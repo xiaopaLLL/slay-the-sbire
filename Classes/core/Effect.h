@@ -14,12 +14,14 @@ class Effect {
 public:
     virtual ~Effect() = default;
 
-    virtual EffectKind kind() const = 0;
+    virtual EffectKind kind() const = 0;     // 标记效果的类别
 
+    // state 是本场战斗状态，sourceId 和 targetId 分别标识出牌者与目标。
+    // 具体效果按需使用这两个 ID，并在 state 中结算结果。
     virtual void apply(BattleState& state, const std::string& sourceId,
                        const std::string& targetId) const = 0;
 
-    virtual std::string describe() const = 0;
+    virtual std::string describe() const = 0; // 生成卡牌显示用的效果说明
 };
 
 class DamageEffect final : public Effect {

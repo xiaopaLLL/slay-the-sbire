@@ -11,6 +11,7 @@
 namespace sbire {
 namespace {
 
+// 将牌种的属性和效果组装成 CardDef。Card::play() 沿用效果列表的顺序结算。
 std::shared_ptr<Card> makeCard(std::string id, std::string name, int cost, CardType type,
                                TargetType target, std::vector<std::shared_ptr<Effect>> effects) {
     CardDef def;
@@ -25,6 +26,7 @@ std::shared_ptr<Card> makeCard(std::string id, std::string name, int cost, CardT
 
 }  // namespace
 
+// 每个分支定义一种牌。用同一 ID 调用多次，每次都创建独立的卡牌对象。
 std::shared_ptr<Card> createCard(const std::string& id) {
     if (id == "strike") {
         return makeCard("strike", "斩击", 1, CardType::Attack, TargetType::Enemy,
@@ -51,6 +53,7 @@ std::shared_ptr<Card> createCard(const std::string& id) {
                         {std::make_shared<DamageEffect>(14)});
     }
     if (id == "twin_strike") {
+        // 两个 DamageEffect 会分别结算，护盾也按攻击段数逐次扣除。
         return makeCard("twin_strike", "双斩", 1, CardType::Attack, TargetType::Enemy,
                         {std::make_shared<DamageEffect>(4), std::make_shared<DamageEffect>(4)});
     }
@@ -81,10 +84,12 @@ std::shared_ptr<Card> createCard(const std::string& id) {
     return nullptr;
 }
 
+// 复用创建逻辑检查 ID，已知 ID 会在这次检查中创建一个临时卡牌对象。
 bool isKnownCard(const std::string& id) {
     return createCard(id) != nullptr;
 }
 
+// 新增牌种时，这份目录和 createCard() 中的创建分支一起更新。
 std::vector<std::string> allCardIds() {
     return {
         "strike",       "defend",       "ember_strike", "poison",      "detonate",
