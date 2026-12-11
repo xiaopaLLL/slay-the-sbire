@@ -1,6 +1,9 @@
 #include "AppDelegate.h"
 
 #include "scenes/MainMenuScene.h"
+#include "services/AudioService.h"
+#include "services/GameSettings.h"
+#include "services/ResourcePackManager.h"
 
 USING_NS_CC;
 
@@ -11,7 +14,9 @@ constexpr float kDesignHeight = 720.0f;
 
 AppDelegate::AppDelegate() = default;
 
-AppDelegate::~AppDelegate() = default;
+AppDelegate::~AppDelegate() {
+    sbireui::AudioService::instance().shutdown();
+}
 
 void AppDelegate::initGLContextAttrs() {
     GLContextAttrs attrs = {8, 8, 8, 8, 24, 8, 0};
@@ -27,7 +32,12 @@ bool AppDelegate::applicationDidFinishLaunching() {
         director->setOpenGLView(glview);
     }
 
-    director->setDisplayStats(false);
+    auto& settings = sbireui::GameSettings::instance();
+    settings.load();
+    sbireui::ResourcePackManager::instance().init();
+    sbireui::AudioService::instance().init();
+
+    director->setDisplayStats(settings.showDisplayStats());
     director->setAnimationInterval(1.0f / 60.0f);
 
     glview->setDesignResolutionSize(kDesignWidth, kDesignHeight,
@@ -39,8 +49,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
 void AppDelegate::applicationDidEnterBackground() {
     Director::getInstance()->stopAnimation();
+    sbireui::AudioService::instance().pauseAll();
 }
 
 void AppDelegate::applicationWillEnterForeground() {
     Director::getInstance()->startAnimation();
+    sbireui::AudioService::instance().resumeAll();
 }

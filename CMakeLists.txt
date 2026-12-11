@@ -103,6 +103,9 @@ set(GAME_SOURCE
     Classes/scenes/ResultScene.cpp
     Classes/scenes/RewardScene.cpp
     Classes/scenes/TreasureScene.cpp
+    Classes/services/AudioService.cpp
+    Classes/services/GameSettings.cpp
+    Classes/services/ResourcePackManager.cpp
     Classes/ui/Bar.cpp
     Classes/ui/CardWidget.cpp
     Classes/ui/EnemyWidget.cpp
@@ -121,6 +124,9 @@ set(GAME_HEADER
     Classes/scenes/ResultScene.h
     Classes/scenes/RewardScene.h
     Classes/scenes/TreasureScene.h
+    Classes/services/AudioService.h
+    Classes/services/GameSettings.h
+    Classes/services/ResourcePackManager.h
     Classes/ui/Bar.h
     Classes/ui/CardWidget.h
     Classes/ui/EnemyWidget.h
@@ -161,6 +167,10 @@ target_include_directories(${APP_NAME}
     PRIVATE Classes
     PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include
 )
+
+if(WINDOWS)
+    target_link_libraries(${APP_NAME} winmm)
+endif()
 
 set_target_properties(${APP_NAME} PROPERTIES
     CXX_STANDARD 17
