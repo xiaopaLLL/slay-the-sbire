@@ -14,7 +14,8 @@ namespace {
 // 状态依赖：玩家护盾 ≥ 6 时，把下一次攻击改成伤害更高的「破甲」。
 class AshWolf final : public Enemy {
 public:
-    AshWolf(int hpBonus, int strengthBonus) : Enemy("enemy", "灰烬狼", 44 + hpBonus) {
+    AshWolf(std::string actorId, int hpBonus, int strengthBonus)
+        : Enemy(std::move(actorId), "灰烬狼", 44 + hpBonus) {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -48,7 +49,8 @@ public:
 // 状态依赖：生命低于 50% 且轮到喷毒时，改为「再生」（治疗 + 护盾）。
 class CorruptVine final : public Enemy {
 public:
-    CorruptVine(int hpBonus, int strengthBonus) : Enemy("enemy", "腐化藤蔓", 52 + hpBonus) {
+    CorruptVine(std::string actorId, int hpBonus, int strengthBonus)
+        : Enemy(std::move(actorId), "腐化藤蔓", 52 + hpBonus) {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -82,7 +84,8 @@ public:
 // 状态依赖：生命低于 50% 后，攻击改为「烈焰斩」16。
 class EmberKnight final : public Enemy {
 public:
-    EmberKnight(int hpBonus, int strengthBonus) : Enemy("enemy", "余烬骑士", 120 + hpBonus) {
+    EmberKnight(std::string actorId, int hpBonus, int strengthBonus)
+        : Enemy(std::move(actorId), "余烬骑士", 120 + hpBonus) {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -118,15 +121,16 @@ public:
 
 }  // namespace
 
-std::unique_ptr<Enemy> createEnemy(const std::string& id, int hpBonus, int strengthBonus) {
-    if (id == "ash_wolf") {
-        return std::make_unique<AshWolf>(hpBonus, strengthBonus);
+std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::string& actorId,
+                                   int hpBonus, int strengthBonus) {
+    if (templateId == "ash_wolf") {
+        return std::make_unique<AshWolf>(actorId, hpBonus, strengthBonus);
     }
-    if (id == "corrupt_vine") {
-        return std::make_unique<CorruptVine>(hpBonus, strengthBonus);
+    if (templateId == "corrupt_vine") {
+        return std::make_unique<CorruptVine>(actorId, hpBonus, strengthBonus);
     }
-    if (id == "ember_knight") {
-        return std::make_unique<EmberKnight>(hpBonus, strengthBonus);
+    if (templateId == "ember_knight") {
+        return std::make_unique<EmberKnight>(actorId, hpBonus, strengthBonus);
     }
     return nullptr;
 }

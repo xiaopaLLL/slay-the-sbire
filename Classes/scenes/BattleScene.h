@@ -1,5 +1,8 @@
 #pragma once
 
+#include <string>
+#include <vector>
+
 #include "cocos2d.h"
 
 namespace sbire {
@@ -9,7 +12,8 @@ class BattleEngine;
 
 namespace sbireui {
 class Bar;
-}
+class EnemyWidget;
+}  // namespace sbireui
 
 class BattleScene : public cocos2d::Scene {
 public:
@@ -21,13 +25,19 @@ public:
 
 private:
     void buildUi();
+    void buildEnemyWidgets();
     void refresh();
     void refreshHand();
+    void refreshEnemyWidgets();
     void onCardClicked(int index);
     void selectCardAt(int index);
     void onPlaySelected(Ref* sender);
     void playSelectedCard(const std::string& targetId);
+    void onEnemyClicked(const std::string& enemyId);
     void updateSelectionUi();
+    void updateTargeting();
+    void clearSelection();
+    bool selectedCardNeedsTarget() const;
     void onEndTurn(Ref* sender);
     void onBack(Ref* sender);
     void checkOutcome();
@@ -39,10 +49,6 @@ private:
     sbire::BattleEngine* engine_ = nullptr;
 
     cocos2d::Label* titleLabel_ = nullptr;
-    cocos2d::Label* enemyNameLabel_ = nullptr;
-    cocos2d::Label* enemyHpLabel_ = nullptr;
-    cocos2d::Label* enemyStatusLabel_ = nullptr;
-    cocos2d::Label* intentLabel_ = nullptr;
     cocos2d::Label* playerNameLabel_ = nullptr;
     cocos2d::Label* playerHpLabel_ = nullptr;
     cocos2d::Label* playerStatusLabel_ = nullptr;
@@ -52,7 +58,7 @@ private:
     cocos2d::Label* logLabel_ = nullptr;
     cocos2d::Label* hintLabel_ = nullptr;
     cocos2d::Node* handLayer_ = nullptr;
-    sbireui::Bar* enemyHpBar_ = nullptr;
+    std::vector<sbireui::EnemyWidget*> enemyWidgets_;
     sbireui::Bar* playerHpBar_ = nullptr;
     cocos2d::MenuItemLabel* playSelectedItem_ = nullptr;
     cocos2d::MenuItemLabel* endTurnItem_ = nullptr;

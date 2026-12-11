@@ -33,6 +33,7 @@ private:
     bool claimRelic(const std::string& id);
     int readChoice(int min, int max);
     int chooseAutoCard() const;
+    std::string firstAliveEnemyId() const;
     std::string describeNode(int id) const;
 
     std::istream& in_;
