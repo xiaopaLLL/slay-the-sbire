@@ -325,8 +325,7 @@ void BattleScene::selectCardAt(int index) {
     }
 
     selectedCardIndex_ = index;
-    if (card->target() == sbire::TargetType::Enemy &&
-        engine_->state().aliveEnemies().size() > 1) {
+    if (card->target() == sbire::TargetType::Enemy) {
         showHint("已选中「" + card->name() + "」；点击敌人选择目标");
     } else {
         showHint("已选中「" + card->name() + "」：" + card->description() +
@@ -353,16 +352,11 @@ void BattleScene::onPlaySelected(Ref* /*sender*/) {
     }
 
     if (selectedCardNeedsTarget()) {
-        const auto alive = engine_->state().aliveEnemies();
-        if (alive.empty()) {
+        if (engine_->state().aliveEnemies().empty()) {
             showHint("没有可攻击的敌人");
-            return;
-        }
-        if (alive.size() > 1) {
+        } else {
             showHint("请点击敌人选择目标");
-            return;
         }
-        playSelectedCard(alive.front()->id());
         return;
     }
 
@@ -413,8 +407,8 @@ void BattleScene::updateSelectionUi() {
         state.phase() == sbire::BattlePhase::PlayerTurn) {
         const auto& card = hand[static_cast<std::size_t>(selectedCardIndex_)];
         const bool needsTarget = card && card->target() == sbire::TargetType::Enemy;
-        const bool targetReady = !needsTarget || state.aliveEnemies().size() == 1;
-        canPlaySelected = card && state.energy() >= card->cost() && targetReady;
+        // 敌人目标牌必须走“点敌人”流程；「打出选中」只用于自己/无目标牌。
+        canPlaySelected = card && !needsTarget && state.energy() >= card->cost();
     }
 
     if (playSelectedItem_ != nullptr) {
@@ -424,9 +418,7 @@ void BattleScene::updateSelectionUi() {
 
 void BattleScene::updateTargeting() {
     const auto& enemies = engine_->state().enemies();
-    const bool targeting =
-        selectedCardIndex_ >= 0 && selectedCardNeedsTarget() &&
-        engine_->state().aliveEnemies().size() > 1;
+    const bool targeting = selectedCardIndex_ >= 0 && selectedCardNeedsTarget();
 
     for (std::size_t i = 0; i < enemyWidgets_.size() && i < enemies.size(); ++i) {
         if (enemyWidgets_[i] && enemies[i]) {
