@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="545" viewBox="0 0 1000 545" role="img" aria-labelledby="title desc">
+  <title id="title">单机游戏的三个一级系统</title>
+  <desc id="desc">交互与表现接收输入，游戏运行接收指令并返回回执和视图。图形界面按键取资源，运行系统按 ID 取内容定义，各模块按需写诊断日志。</desc>
+  <rect width="1000" height="545" fill="#fff"/>
+  <g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+    <text x="34" y="49" font-size="30" font-weight="700" fill="#283c46">单机游戏系统架构</text>
+    <rect x="34" y="80" width="296" height="178" rx="10" fill="#eff5f9" stroke="#7c9cad" stroke-width="1.6"/>
+    <rect x="670" y="80" width="296" height="178" rx="10" fill="#ecf5f1" stroke="#6c9b88" stroke-width="1.6"/>
+    <text x="54" y="118" font-size="26" font-weight="700" fill="#283c46">交互与表现</text>
+    <text x="54" y="160" font-size="18" font-weight="400" fill="#283c46">输入　　接收键鼠事件</text>
+    <text x="54" y="195" font-size="18" font-weight="400" fill="#283c46">界面　　命中、选中、绘制</text>
+    <text x="54" y="230" font-size="18" font-weight="400" fill="#283c46">控制台　解析文本、显示结果</text>
+    <text x="690" y="118" font-size="26" font-weight="700" fill="#283c46">游戏运行</text>
+    <text x="690" y="164" font-size="18" font-weight="400" fill="#283c46">会话　　管理进度与阶段</text>
+    <text x="690" y="200" font-size="18" font-weight="400" fill="#283c46">规则　　校验操作、执行结算</text>
+    <text x="690" y="234" font-size="16" font-weight="400" fill="#486557">持有本局可变数据</text>
+    <g fill="none" stroke="#385661" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M340 146 H660 M650 140 L660 146 L650 152"/>
+      <path d="M660 189 H340 M350 183 L340 189 L350 195"/>
+      <path d="M147 258 V373 M141 364 L147 373 L153 364"/>
+      <path d="M853 258 V373 M847 364 L853 373 L859 364"/>
+      <path d="M280 258 V295 H500 M720 258 V295 H500 V373 M494 364 L500 373 L506 364"/>
+    </g>
+    <text x="409" y="132" font-size="20" font-weight="400" fill="#283c46">操作指令 / 视图查询</text>
+    <text x="409" y="219" font-size="20" font-weight="400" fill="#283c46">操作回执 / 只读视图</text>
+    <text x="164" y="305" font-size="16" font-weight="400" fill="#283c46">传资源键</text>
+    <text x="164" y="330" font-size="16" font-weight="400" fill="#283c46">取资源句柄</text>
+    <text x="513" y="335" font-size="16" font-weight="400" fill="#283c46">写诊断记录</text>
+    <text x="866" y="305" font-size="16" font-weight="400" fill="#283c46">传内容 ID</text>
+    <text x="866" y="330" font-size="16" font-weight="400" fill="#283c46">取只读定义</text>
+    <rect x="34" y="380" width="932" height="141" rx="10" fill="#f6f6f3" stroke="#a6aba3" stroke-width="1.6"/>
+    <text x="54" y="413" font-size="23" font-weight="700" fill="#283c46">基础服务</text>
+    <path d="M346 430 V501 M653 430 V501" stroke="#c8cfc9" fill="none"/>
+    <text x="54" y="458" font-size="21" font-weight="700" fill="#283c46">表现资源</text>
+    <text x="54" y="490" font-size="17" font-weight="400" fill="#283c46">加载与复用纹理、字体、声音</text>
+    <text x="371" y="458" font-size="21" font-weight="700" fill="#283c46">诊断日志</text>
+    <text x="371" y="490" font-size="17" font-weight="400" fill="#283c46">接收级别、来源和消息</text>
+    <text x="681" y="458" font-size="21" font-weight="700" fill="#283c46">内容数据</text>
+    <text x="681" y="490" font-size="17" font-weight="400" fill="#283c46">按 ID 提供只读内容定义</text>
+  </g>
+</svg>

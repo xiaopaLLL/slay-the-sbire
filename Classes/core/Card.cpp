@@ -24,12 +24,14 @@ bool Card::canPlay(const BattleState& state) const {
 
 void Card::play(BattleState& state, const std::string& sourceId,
                 const std::string& targetId) const {
+    // 各效果共用同一份战斗状态。例如「包扎」先给出牌者加护盾，再恢复生命。
     for (const auto& effect : def_.effects) {
         effect->apply(state, sourceId, targetId);
     }
 }
 
 std::string Card::description() const {
+    // 复用每个效果自身的说明，组合牌按 结算顺序 用逗号连接各段。
     std::string text;
     for (const auto& effect : def_.effects) {
         if (!text.empty()) {

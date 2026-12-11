@@ -23,6 +23,11 @@ docs(git): clarify commit rules
 
 ### 分支用途
 
+```mermaid
+flowchart LR
+    A["feat/console-act"] --> B["dev"] --> C["main"]
+```
+
 | 分支 | 用途 |
 | --- | --- |
 | `feat/console-act` | 三人共用的开发分支，日常代码和文档提交都进这里。 |
