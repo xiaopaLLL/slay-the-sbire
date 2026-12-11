@@ -12,8 +12,10 @@ namespace sbire {
 namespace {
 
 // 将牌种的属性和效果组装成 CardDef。Card::play() 沿用效果列表的顺序结算。
+// imagePath / soundPath 为空时按牌种 ID 自动填充默认相对路径。
 std::shared_ptr<Card> makeCard(std::string id, std::string name, int cost, CardType type,
-                               TargetType target, std::vector<std::shared_ptr<Effect>> effects) {
+                               TargetType target, std::vector<std::shared_ptr<Effect>> effects,
+                               std::string imagePath = {}, std::string soundPath = {}) {
     CardDef def;
     def.id = std::move(id);
     def.name = std::move(name);
@@ -21,6 +23,8 @@ std::shared_ptr<Card> makeCard(std::string id, std::string name, int cost, CardT
     def.type = type;
     def.target = target;
     def.effects = std::move(effects);
+    def.imagePath = imagePath.empty() ? defaultCardImagePath(def.id) : std::move(imagePath);
+    def.soundPath = soundPath.empty() ? defaultCardSoundPath(def.id) : std::move(soundPath);
     return std::make_shared<Card>(std::move(def));
 }
 
@@ -96,6 +100,20 @@ std::vector<std::string> allCardIds() {
         "heavy_strike", "twin_strike",  "iron_wall",    "venom_blade", "bandage",
         "ember_veil",   "poison_cloud", "quick_step",
     };
+}
+
+std::string defaultCardImagePath(const std::string& id) {
+    if (id.empty()) {
+        return {};
+    }
+    return "images/cards/" + id + ".png";
+}
+
+std::string defaultCardSoundPath(const std::string& id) {
+    if (id.empty()) {
+        return {};
+    }
+    return "audio/cards/" + id + ".mp3";
 }
 
 }  // namespace sbire
