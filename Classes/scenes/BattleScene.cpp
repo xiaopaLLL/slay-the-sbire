@@ -12,6 +12,8 @@
 #include "scenes/MainMenuScene.h"
 #include "scenes/ResultScene.h"
 #include "scenes/RewardScene.h"
+#include "services/AudioService.h"
+#include "services/GameSettings.h"
 #include "ui/Bar.h"
 #include "ui/CardWidget.h"
 #include "ui/EnemyWidget.h"
@@ -238,9 +240,13 @@ void BattleScene::update(float dt) {
         selectCardAt(clicked);
     }
 
+    const float animScale = sbireui::GameSettings::instance().battleAnimationScale();
+    const float flyInDuration = kCardFlyInDuration * animScale;
+    const float finishDuration = kCardFinishDuration * animScale;
+
     if (visualState_ == ResolveVisualState::Finishing) {
         resolveTimer_ += dt;
-        if (resolveTimer_ >= kCardFinishDuration) {
+        if (resolveTimer_ >= finishDuration) {
             clearActiveCardVisual();
             visualState_ = ResolveVisualState::Idle;
             resolveTimer_ = 0.0f;
@@ -255,12 +261,13 @@ void BattleScene::update(float dt) {
 
     if (visualState_ == ResolveVisualState::FlyingIn) {
         resolveTimer_ += dt;
-        if (resolveTimer_ >= kCardFlyInDuration) {
+        if (resolveTimer_ >= flyInDuration) {
             const auto step = engine_->resolveNextCard();
             if (step.battleEnded) {
                 queuedStartPositions_.clear();
             }
             if (step.resolved && step.card) {
+                sbireui::AudioService::instance().playCardSfx(*step.card);
                 showHint("已结算「" + step.card->name() + "」");
             }
             refresh();
@@ -561,10 +568,12 @@ void BattleScene::beginResolveVisual(const sbire::Card& card, const Vec2& startP
     resolveLayer_->addChild(widget);
     activeCardNode_ = widget;
 
+    const float flyInDuration =
+        kCardFlyInDuration * sbireui::GameSettings::instance().battleAnimationScale();
     auto* flyIn = Spawn::create(EaseCubicActionOut::create(
-                                    MoveTo::create(kCardFlyInDuration,
+                                    MoveTo::create(flyInDuration,
                                                    Vec2(kStageCenterX, kStageCenterY))),
-                                ScaleTo::create(kCardFlyInDuration, 1.08f), nullptr);
+                                ScaleTo::create(flyInDuration, 1.08f), nullptr);
     activeCardNode_->runAction(flyIn);
 }
 
@@ -573,11 +582,13 @@ void BattleScene::finishActiveCardVisual() {
         return;
     }
 
+    const float finishDuration =
+        kCardFinishDuration * sbireui::GameSettings::instance().battleAnimationScale();
     activeCardNode_->stopAllActions();
     auto* exitAnim = Spawn::create(
-        EaseCubicActionIn::create(MoveTo::create(kCardFinishDuration,
+        EaseCubicActionIn::create(MoveTo::create(finishDuration,
                                                  Vec2(kDiscardTargetX, kDiscardTargetY))),
-        ScaleTo::create(kCardFinishDuration, 0.45f), FadeOut::create(kCardFinishDuration), nullptr);
+        ScaleTo::create(finishDuration, 0.45f), FadeOut::create(finishDuration), nullptr);
     activeCardNode_->runAction(exitAnim);
 }
 
