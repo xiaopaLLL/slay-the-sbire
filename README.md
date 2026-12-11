@@ -217,7 +217,7 @@ build\Release\run_tests.exe                           # 角色/地图/流程测�
 - 图形界面操作与场景说明：[docs/16-图形界面操作说明.md](docs/16-图形界面操作说明.md)
 - 完整版归档说明：[archive/README.md](archive/README.md)
 - 环境搭建：[docs/01-环境搭建.md](docs/01-环境搭建.md)
-- Git 协作：[docs/02-Git协作教程.md](docs/02-Git协作教程.md)
+- [Git 准则](docs/git/git规范.md)
 - 分工与里程碑：[docs/03-分工与里程碑.md](docs/03-分工与里程碑.md)
 - 系统设计：[docs/04-系统设计.md](docs/04-系统设计.md)
 - 答辩准备：[docs/05-答辩准备.md](docs/05-答辩准备.md)
