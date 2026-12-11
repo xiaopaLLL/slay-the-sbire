@@ -10,19 +10,21 @@
 
 USING_NS_CC;
 
-Scene* TreasureScene::createScene() { return TreasureScene::create(); }
+Scene* TreasureScene::createScene() {
+    return TreasureScene::create();
+}
 
 bool TreasureScene::init() {
     if (!Scene::init()) {
         return false;
     }
 
-    auto& session = ember::GameSession::instance();
-    emberui::addBackground(this);
-    emberui::addTitle(this, "宝箱", 620.0f);
+    auto& session = sbire::GameSession::instance();
+    sbireui::addBackground(this);
+    sbireui::addTitle(this, "宝箱", 620.0f);
 
-    auto* panel = emberui::makePanel(760.0f, 300.0f, emberui::kPanel);
-    panel->setPosition(Vec2(emberui::kWidth / 2.0f, 380.0f));
+    auto* panel = sbireui::makePanel(760.0f, 300.0f, sbireui::kPanel);
+    panel->setPosition(Vec2(sbireui::kWidth / 2.0f, 380.0f));
     addChild(panel);
 
     const auto relics = session.rollRelicRewards(1);
@@ -31,40 +33,39 @@ bool TreasureScene::init() {
     }
 
     if (relicId_.empty()) {
-        auto* empty = emberui::makeLabel("宝箱是空的——你已经收集了本层所有遗物。", 20,
-                                         emberui::kMuted);
-        empty->setPosition(Vec2(emberui::kWidth / 2.0f, 400.0f));
+        auto* empty =
+            sbireui::makeLabel("宝箱是空的——你已经收集了本层所有遗物。", 20, sbireui::kMuted);
+        empty->setPosition(Vec2(sbireui::kWidth / 2.0f, 400.0f));
         addChild(empty);
     } else {
-        const auto relic = ember::createRelic(relicId_);
-        auto* name = emberui::makeLabel("发现遗物：" + (relic ? relic->name() : relicId_), 26,
-                                        emberui::kAccent);
-        name->setPosition(Vec2(emberui::kWidth / 2.0f, 450.0f));
+        const auto relic = sbire::createRelic(relicId_);
+        auto* name = sbireui::makeLabel("发现遗物：" + (relic ? relic->name() : relicId_), 26,
+                                        sbireui::kAccent);
+        name->setPosition(Vec2(sbireui::kWidth / 2.0f, 450.0f));
         addChild(name);
 
-        auto* description = emberui::makeWrappedLabel(relic ? relic->description() : "", 18,
-                                                      640.0f, emberui::kText);
+        auto* description = sbireui::makeWrappedLabel(relic ? relic->description() : "", 18, 640.0f,
+                                                      sbireui::kText);
         description->setAlignment(TextHAlignment::CENTER);
-        description->setPosition(Vec2(emberui::kWidth / 2.0f, 390.0f));
+        description->setPosition(Vec2(sbireui::kWidth / 2.0f, 390.0f));
         addChild(description);
     }
 
-    infoLabel_ = emberui::makeLabel("", 18, emberui::kHeal);
-    infoLabel_->setPosition(Vec2(emberui::kWidth / 2.0f, 320.0f));
+    infoLabel_ = sbireui::makeLabel("", 18, sbireui::kHeal);
+    infoLabel_->setPosition(Vec2(sbireui::kWidth / 2.0f, 320.0f));
     addChild(infoLabel_);
 
     auto* menu = Menu::create();
     menu->setPosition(Vec2::ZERO);
     addChild(menu);
 
-    pickupItem_ = emberui::makeButton("拾取遗物", 24,
-                                      CC_CALLBACK_1(TreasureScene::onPickup, this));
+    pickupItem_ = sbireui::makeButton("拾取遗物", 24, CC_CALLBACK_1(TreasureScene::onPickup, this));
     pickupItem_->setPosition(Vec2(500.0f, 230.0f));
     pickupItem_->setEnabled(!relicId_.empty());
     menu->addChild(pickupItem_);
 
-    leaveItem_ = emberui::makeButton("离开", 22, CC_CALLBACK_1(TreasureScene::onLeave, this),
-                                     emberui::kMuted);
+    leaveItem_ = sbireui::makeButton("离开", 22, CC_CALLBACK_1(TreasureScene::onLeave, this),
+                                     sbireui::kMuted);
     leaveItem_->setPosition(Vec2(780.0f, 230.0f));
     menu->addChild(leaveItem_);
 
@@ -76,10 +77,10 @@ void TreasureScene::onPickup(Ref* /*sender*/) {
         return;
     }
 
-    auto& session = ember::GameSession::instance();
+    auto& session = sbire::GameSession::instance();
     if (session.claimRelic(relicId_)) {
         picked_ = true;
-        infoLabel_->setString("已获得遗物：「" + ember::relicName(relicId_) + "」");
+        infoLabel_->setString("已获得遗物：「" + sbire::relicName(relicId_) + "」");
         pickupItem_->setEnabled(false);
         leaveItem_->setString("继续前进");
     }

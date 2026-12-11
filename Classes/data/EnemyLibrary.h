@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace ember {
+namespace sbire {
 
 class Enemy;
 
@@ -15,4 +15,4 @@ std::vector<std::string> normalEnemyIds();
 std::string enemyName(const std::string& id);
 bool isKnownEnemy(const std::string& id);
 
-}  // namespace ember
+}  // namespace sbire

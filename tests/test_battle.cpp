@@ -22,28 +22,26 @@ void expect(bool condition, const std::string& message) {
     }
 }
 
-ember::BattleSetup makeSetup(ember::CharacterId character,
-                             const std::string& enemyId,
+sbire::BattleSetup makeSetup(sbire::CharacterId character, const std::string& enemyId,
                              const std::vector<std::string>& deck,
-                             const std::vector<std::string>& relics,
-                             int seed = 42) {
-    ember::BattleSetup setup;
+                             const std::vector<std::string>& relics, int seed = 42) {
+    sbire::BattleSetup setup;
     setup.character = character;
     setup.playerName = "测试角色";
     setup.playerMaxHp = 70;
     setup.playerHp = 70;
-    setup.enemy = ember::createEnemy(enemyId);
+    setup.enemy = sbire::createEnemy(enemyId);
     setup.seed = static_cast<std::uint32_t>(seed);
     for (const auto& id : deck) {
-        setup.deck.push_back(ember::createCard(id));
+        setup.deck.push_back(sbire::createCard(id));
     }
     for (const auto& id : relics) {
-        setup.relics.push_back(ember::createRelic(id));
+        setup.relics.push_back(sbire::createRelic(id));
     }
     return setup;
 }
 
-int findCard(const ember::BattleEngine& engine, const std::string& id) {
+int findCard(const sbire::BattleEngine& engine, const std::string& id) {
     const auto& hand = engine.state().deck().hand();
     for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
         if (hand[i] && hand[i]->id() == id) {
@@ -54,7 +52,7 @@ int findCard(const ember::BattleEngine& engine, const std::string& id) {
 }
 
 void testDamageRespectsBlock() {
-    ember::Actor actor("target", 30);
+    sbire::Actor actor("target", 30);
     actor.gainBlock(6);
     const int dealt = actor.takeDamage(10);
     expect(dealt == 4, "damage should be reduced by block");
@@ -63,18 +61,18 @@ void testDamageRespectsBlock() {
 }
 
 void testPoisonIgnoresBlock() {
-    ember::Actor actor("target", 30);
+    sbire::Actor actor("target", 30);
     actor.gainBlock(10);
-    actor.addStatus(ember::StatusType::Poison, 5);
+    actor.addStatus(sbire::StatusType::Poison, 5);
     actor.tickPoison();
     expect(actor.hp() == 25, "poison should ignore block");
     expect(actor.block() == 10, "poison should not consume block");
-    expect(actor.status(ember::StatusType::Poison) == 4, "poison stack should decay");
+    expect(actor.status(sbire::StatusType::Poison) == 4, "poison stack should decay");
 }
 
 void testPlayCardSpendsEnergyAndDamagesEnemy() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     const int strike = findCard(engine, "strike");
@@ -91,8 +89,8 @@ void testPlayCardSpendsEnergyAndDamagesEnemy() {
 }
 
 void testInvalidTargetDoesNotSpendEnergy() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     const int strike = findCard(engine, "strike");
@@ -106,13 +104,12 @@ void testInvalidTargetDoesNotSpendEnergy() {
     expect(!result.ok, "invalid target should be rejected");
     expect(engine.state().energy() == 3, "rejected card should not spend energy");
     expect(engine.state().enemy().hp() == 44, "rejected card should not damage");
-    expect(engine.state().deck().handSize() == handBefore,
-           "rejected card should stay in hand");
+    expect(engine.state().deck().handSize() == handBefore, "rejected card should stay in hand");
 }
 
 void testNotEnoughEnergyKeepsCard() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     for (int i = 0; i < 3; ++i) {
@@ -124,14 +121,13 @@ void testNotEnoughEnergyKeepsCard() {
     const int handBefore = engine.state().deck().handSize();
     const auto result = engine.playCard(0, "enemy");
     expect(!result.ok, "card should be rejected without energy");
-    expect(engine.state().deck().handSize() == handBefore,
-           "rejected card should stay in hand");
+    expect(engine.state().deck().handSize() == handBefore, "rejected card should stay in hand");
     expect(engine.state().energy() == 0, "energy should stay zero");
 }
 
 void testEndTurnLetsEnemyAct() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"strike", "strike", "strike", "strike", "strike"}, {}, 7));
 
     const int hpBefore = engine.state().player().hp();
@@ -143,8 +139,8 @@ void testEndTurnLetsEnemyAct() {
 }
 
 void testEnemyIntentChangesWithPlayerBlock() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"defend", "defend", "defend", "defend", "defend"}, {}));
 
     expect(engine.state().enemy().intent().label == "撕咬", "wolf starts with 撕咬");
@@ -159,43 +155,40 @@ void testEnemyIntentChangesWithPlayerBlock() {
 }
 
 void testBattleStartRelicGivesBlock() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"strike", "strike", "strike", "strike", "strike"}, {"ember_lamp"}));
     expect(engine.state().player().block() == 5, "余烬灯 gives 5 block at battle start");
 }
 
 void testTurnEndRelicDrawsCard() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
-                           {"strike", "strike", "strike", "strike", "strike", "defend",
-                            "defend", "defend", "defend", "defend"},
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "strike", "strike", "strike", "strike", "defend", "defend",
+                            "defend", "defend", "defend"},
                            {"clockwork_heart"}));
     engine.endTurn();
-    expect(engine.state().deck().handSize() == 6,
-           "发条心脏 draws 1, then next turn draws 5");
+    expect(engine.state().deck().handSize() == 6, "发条心脏 draws 1, then next turn draws 5");
 }
 
 void testCardPlayedRelicAppliesPoison() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
-                           {"defend", "defend", "defend", "defend", "defend"},
-                           {"poison_vial"}));
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
+                           {"defend", "defend", "defend", "defend", "defend"}, {"poison_vial"}));
     expect(engine.playCard(0, "enemy").ok, "defend should play");
-    expect(engine.state().enemy().status(ember::StatusType::Poison) == 1,
+    expect(engine.state().enemy().status(sbire::StatusType::Poison) == 1,
            "毒瓶 applies 1 poison after a skill card");
 }
 
 void testLanternKeeperKeepsHalfBlock() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"defend", "defend", "defend", "defend", "defend"}, {}));
     engine.playCard(0, "enemy");
     engine.playCard(0, "enemy");
     engine.playCard(0, "enemy");
     expect(engine.state().player().block() == 15, "three defends give 15 block");
-    expect(engine.state().enemy().intent().label == "破甲",
-           "high block makes the wolf use 破甲");
+    expect(engine.state().enemy().intent().label == "破甲", "high block makes the wolf use 破甲");
 
     engine.endTurn();
     expect(engine.state().player().hp() == 70, "15 block absorbs the 9 damage");
@@ -204,8 +197,8 @@ void testLanternKeeperKeepsHalfBlock() {
 }
 
 void testDetonateConsumesPoison() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"poison", "detonate", "strike", "strike", "strike"}, {}));
 
     const int poisonIndex = findCard(engine, "poison");
@@ -214,7 +207,7 @@ void testDetonateConsumesPoison() {
         return;
     }
     expect(engine.playCard(poisonIndex, "enemy").ok, "poison should play");
-    expect(engine.state().enemy().status(ember::StatusType::Poison) == 5, "5 poison applied");
+    expect(engine.state().enemy().status(sbire::StatusType::Poison) == 5, "5 poison applied");
 
     const int detonateIndex = findCard(engine, "detonate");
     expect(detonateIndex >= 0, "detonate should be in hand");
@@ -224,13 +217,13 @@ void testDetonateConsumesPoison() {
     const int hpBefore = engine.state().enemy().hp();
     expect(engine.playCard(detonateIndex, "enemy").ok, "detonate should play");
     expect(engine.state().enemy().hp() == hpBefore - 12, "3 poison -> 12 damage");
-    expect(engine.state().enemy().status(ember::StatusType::Poison) == 2,
+    expect(engine.state().enemy().status(sbire::StatusType::Poison) == 2,
            "3 poison stacks consumed");
 }
 
 void testPoisonTicksAtEndOfTurn() {
-    ember::BattleEngine engine;
-    engine.start(makeSetup(ember::CharacterId::LanternKeeper, "ash_wolf",
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"poison", "strike", "strike", "strike", "strike"}, {}));
     const int poisonIndex = findCard(engine, "poison");
     expect(poisonIndex >= 0, "poison should be in hand");
@@ -241,7 +234,7 @@ void testPoisonTicksAtEndOfTurn() {
     const int enemyHp = engine.state().enemy().hp();
     engine.endTurn();
     expect(engine.state().enemy().hp() == enemyHp - 5, "enemy poison deals 5");
-    expect(engine.state().enemy().status(ember::StatusType::Poison) == 4,
+    expect(engine.state().enemy().status(sbire::StatusType::Poison) == 4,
            "enemy poison decays to 4");
 }
 

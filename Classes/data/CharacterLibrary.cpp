@@ -2,7 +2,7 @@
 
 #include <vector>
 
-namespace ember {
+namespace sbire {
 namespace {
 
 const std::vector<CharacterDef>& buildCharacters() {
@@ -24,7 +24,9 @@ const std::vector<CharacterDef>& buildCharacters() {
 
 }  // namespace
 
-const std::vector<CharacterDef>& allCharacters() { return buildCharacters(); }
+const std::vector<CharacterDef>& allCharacters() {
+    return buildCharacters();
+}
 
 const CharacterDef& characterDef(CharacterId id) {
     for (const auto& def : buildCharacters()) {
@@ -35,4 +37,4 @@ const CharacterDef& characterDef(CharacterId id) {
     return buildCharacters().front();
 }
 
-}  // namespace ember
+}  // namespace sbire

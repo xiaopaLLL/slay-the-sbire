@@ -7,10 +7,9 @@
 #include "core/BattleState.h"
 #include "core/Deck.h"
 
-namespace ember {
+namespace sbire {
 
-void DamageEffect::apply(BattleState& state,
-                         const std::string& sourceId,
+void DamageEffect::apply(BattleState& state, const std::string& sourceId,
                          const std::string& targetId) const {
     Actor* target = state.findActor(targetId);
     if (target == nullptr || !target->alive()) {
@@ -26,7 +25,8 @@ void DamageEffect::apply(BattleState& state,
     const int dealt = target->takeDamage(amount);
     const int blocked = blockBefore - target->block();
 
-    std::string line = "对 " + state.actorName(*target) + " 造成 " + std::to_string(dealt) + " 点伤害";
+    std::string line =
+        "对 " + state.actorName(*target) + " 造成 " + std::to_string(dealt) + " 点伤害";
     if (blocked > 0) {
         line += "（护盾吸收 " + std::to_string(blocked) + "）";
     }
@@ -40,8 +40,7 @@ std::string DamageEffect::describe() const {
     return "造成 " + std::to_string(amount_) + " 点伤害";
 }
 
-void BlockEffect::apply(BattleState& state,
-                        const std::string& sourceId,
+void BlockEffect::apply(BattleState& state, const std::string& sourceId,
                         const std::string& /*targetId*/) const {
     if (Actor* source = state.findActor(sourceId)) {
         source->gainBlock(amount_);
@@ -53,8 +52,7 @@ std::string BlockEffect::describe() const {
     return "获得 " + std::to_string(amount_) + " 点护盾";
 }
 
-void PoisonEffect::apply(BattleState& state,
-                         const std::string& /*sourceId*/,
+void PoisonEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                          const std::string& targetId) const {
     if (Actor* target = state.findActor(targetId)) {
         target->addStatus(StatusType::Poison, stacks_);
@@ -66,8 +64,7 @@ std::string PoisonEffect::describe() const {
     return "施加 " + std::to_string(stacks_) + " 层中毒";
 }
 
-void HealEffect::apply(BattleState& state,
-                       const std::string& sourceId,
+void HealEffect::apply(BattleState& state, const std::string& sourceId,
                        const std::string& /*targetId*/) const {
     if (Actor* source = state.findActor(sourceId)) {
         const int healed = source->heal(amount_);
@@ -81,8 +78,7 @@ std::string HealEffect::describe() const {
     return "恢复 " + std::to_string(amount_) + " 点生命";
 }
 
-void DetonateEffect::apply(BattleState& state,
-                           const std::string& /*sourceId*/,
+void DetonateEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                            const std::string& targetId) const {
     Actor* target = state.findActor(targetId);
     if (target == nullptr || !target->alive()) {
@@ -107,8 +103,7 @@ std::string DetonateEffect::describe() const {
            std::to_string(damagePerStack_) + " 点伤害";
 }
 
-void DrawEffect::apply(BattleState& state,
-                       const std::string& /*sourceId*/,
+void DrawEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                        const std::string& /*targetId*/) const {
     const int drawn = state.deck().draw(count_, state.rng());
     state.addLog("抽 " + std::to_string(drawn) + " 张牌");
@@ -118,4 +113,4 @@ std::string DrawEffect::describe() const {
     return "抽 " + std::to_string(count_) + " 张牌";
 }
 
-}  // namespace ember
+}  // namespace sbire

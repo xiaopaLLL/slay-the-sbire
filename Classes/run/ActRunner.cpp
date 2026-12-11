@@ -14,12 +14,9 @@
 #include "run/BattleBuilder.h"
 #include "run/Encounter.h"
 
-namespace ember {
+namespace sbire {
 
-ActRunner::ActRunner(std::istream& in,
-                     std::ostream& out,
-                     bool autoPlay,
-                     std::uint32_t seed,
+ActRunner::ActRunner(std::istream& in, std::ostream& out, bool autoPlay, std::uint32_t seed,
                      CharacterId character)
     : in_(in), out_(out), autoPlay_(autoPlay), rng_(seed) {
     map_ = RunMap::generate();
@@ -66,8 +63,8 @@ bool ActRunner::run() {
         if (node.type == NodeType::Rest) {
             const int healed = std::max(1, run_.maxHp() * 3 / 10);
             run_.heal(healed);
-            out_ << "营火：恢复 " << healed << " 点生命，当前 " << run_.hp() << "/"
-                 << run_.maxHp() << "\n";
+            out_ << "营火：恢复 " << healed << " 点生命，当前 " << run_.hp() << "/" << run_.maxHp()
+                 << "\n";
             continue;
         }
 
@@ -214,10 +211,9 @@ void ActRunner::printBattle(const Encounter& encounter) const {
          << state.enemy().status(StatusType::Strength) << "\n";
     out_ << "意图：" << state.enemy().intent().describe(state.enemy().status(StatusType::Strength))
          << "\n";
-    out_ << state.playerName() << "  HP " << state.player().hp() << "/"
-         << state.player().maxHp() << "  护盾 " << state.player().block() << "  能量 "
-         << state.energy() << "  中毒 " << state.player().status(StatusType::Poison)
-         << "  回合 " << state.turn() << "\n";
+    out_ << state.playerName() << "  HP " << state.player().hp() << "/" << state.player().maxHp()
+         << "  护盾 " << state.player().block() << "  能量 " << state.energy() << "  中毒 "
+         << state.player().status(StatusType::Poison) << "  回合 " << state.turn() << "\n";
 
     out_ << "手牌：";
     const auto& hand = state.deck().hand();
@@ -247,8 +243,8 @@ void ActRunner::offerCardReward() {
     out_ << "\n[战斗奖励] 选择一张卡加入牌组：\n";
     for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
         if (auto card = CardLibrary::create(choices[static_cast<std::size_t>(i)])) {
-            out_ << "  " << (i + 1) << ". " << card->name() << "（" << card->cost()
-                 << " 费）：" << card->description() << "\n";
+            out_ << "  " << (i + 1) << ". " << card->name() << "（" << card->cost() << " 费）："
+                 << card->description() << "\n";
         }
     }
     out_ << "  0. 跳过\n";
@@ -308,7 +304,9 @@ void ActRunner::offerRelicReward(const std::string& source) {
     }
 }
 
-bool ActRunner::claimRelic(const std::string& id) { return run_.addRelic(id); }
+bool ActRunner::claimRelic(const std::string& id) {
+    return run_.addRelic(id);
+}
 
 int ActRunner::readChoice(int min, int max) {
     while (true) {
@@ -337,9 +335,8 @@ int ActRunner::chooseAutoCard() const {
     const Intent& intent = state.enemy().intent();
     const bool incomingAttack =
         intent.kind == IntentKind::Attack || intent.kind == IntentKind::AttackDefend;
-    const int incoming = incomingAttack
-                             ? intent.totalDamage(state.enemy().status(StatusType::Strength))
-                             : 0;
+    const int incoming =
+        incomingAttack ? intent.totalDamage(state.enemy().status(StatusType::Strength)) : 0;
     const bool needBlock = incoming > state.player().block() + 2;
 
     if (needBlock) {
@@ -352,8 +349,7 @@ int ActRunner::chooseAutoCard() const {
     }
 
     for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
-        if (hand[i] && hand[i]->cost() <= state.energy() &&
-            hand[i]->type() == CardType::Attack) {
+        if (hand[i] && hand[i]->cost() <= state.energy() && hand[i]->type() == CardType::Attack) {
             return i;
         }
     }
@@ -367,4 +363,4 @@ int ActRunner::chooseAutoCard() const {
     return -1;
 }
 
-}  // namespace ember
+}  // namespace sbire

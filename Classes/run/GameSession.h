@@ -10,7 +10,7 @@
 #include "run/RunMap.h"
 #include "run/RunState.h"
 
-namespace ember {
+namespace sbire {
 
 class BattleEngine;
 
@@ -26,20 +26,36 @@ public:
 
     void startNewRun(CharacterId character, std::uint32_t seed = 0);
 
-    RunState& run() { return run_; }
-    const RunState& run() const { return run_; }
-    const RunMap& map() const { return map_; }
-    Rng& rng() { return rng_; }
+    RunState& run() {
+        return run_;
+    }
+    const RunState& run() const {
+        return run_;
+    }
+    const RunMap& map() const {
+        return map_;
+    }
+    Rng& rng() {
+        return rng_;
+    }
 
     bool enterNode(int nodeId);
     NodeType currentNodeType() const;
-    const Encounter& encounter() const { return encounter_; }
+    const Encounter& encounter() const {
+        return encounter_;
+    }
 
-    BattleEngine& battle() { return *battle_; }
-    bool hasBattle() const { return battle_ != nullptr; }
+    BattleEngine& battle() {
+        return *battle_;
+    }
+    bool hasBattle() const {
+        return battle_ != nullptr;
+    }
     void syncBattleHp();
     void recordBattleWin();
-    bool bossDefeated() const { return bossDefeated_; }
+    bool bossDefeated() const {
+        return bossDefeated_;
+    }
 
     std::vector<std::string> rollCardRewards(int count = 3);
     std::vector<std::string> rollRelicRewards(int count = 2);
@@ -60,4 +76,4 @@ private:
     bool bossDefeated_ = false;
 };
 
-}  // namespace ember
+}  // namespace sbire

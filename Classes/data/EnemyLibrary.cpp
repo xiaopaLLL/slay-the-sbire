@@ -7,7 +7,7 @@
 #include "core/BattleState.h"
 #include "core/Enemy.h"
 
-namespace ember {
+namespace sbire {
 namespace {
 
 // 灰烬狼：攻击 7 → 攻击 7 → 防御 6。
@@ -131,7 +131,9 @@ std::unique_ptr<Enemy> createEnemy(const std::string& id, int hpBonus, int stren
     return nullptr;
 }
 
-std::vector<std::string> normalEnemyIds() { return {"ash_wolf", "corrupt_vine"}; }
+std::vector<std::string> normalEnemyIds() {
+    return {"ash_wolf", "corrupt_vine"};
+}
 
 std::string enemyName(const std::string& id) {
     if (id == "ash_wolf") {
@@ -150,4 +152,4 @@ bool isKnownEnemy(const std::string& id) {
     return id == "ash_wolf" || id == "corrupt_vine" || id == "ember_knight";
 }
 
-}  // namespace ember
+}  // namespace sbire

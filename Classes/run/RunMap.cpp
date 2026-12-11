@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace ember {
+namespace sbire {
 namespace {
 
 MapNode makeNode(int id, int row, float column, NodeType type, std::vector<int> next) {
@@ -23,10 +23,8 @@ RunMap::RunMap() = default;
 RunMap RunMap::generate() {
     RunMap map;
     map.nodes_ = {
-        makeNode(0, 0, 0.50f, NodeType::Battle, {1}),
-        makeNode(1, 1, 0.50f, NodeType::Elite, {2}),
-        makeNode(2, 2, 0.50f, NodeType::Treasure, {3}),
-        makeNode(3, 3, 0.50f, NodeType::Rest, {4}),
+        makeNode(0, 0, 0.50f, NodeType::Battle, {1}),   makeNode(1, 1, 0.50f, NodeType::Elite, {2}),
+        makeNode(2, 2, 0.50f, NodeType::Treasure, {3}), makeNode(3, 3, 0.50f, NodeType::Rest, {4}),
         makeNode(4, 4, 0.50f, NodeType::Boss, {}),
     };
     return map;
@@ -103,4 +101,4 @@ std::string RunMap::nodeTypeName(NodeType type) {
     return "未知";
 }
 
-}  // namespace ember
+}  // namespace sbire

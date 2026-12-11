@@ -5,7 +5,7 @@
 
 #include "cocos2d.h"
 
-namespace emberui {
+namespace sbireui {
 
 constexpr float kWidth = 1280.0f;
 constexpr float kHeight = 720.0f;
@@ -22,18 +22,15 @@ const cocos2d::Color4B kPoison(140, 196, 96, 255);
 const cocos2d::Color4B kBlock(104, 156, 214, 255);
 const cocos2d::Color4B kCardBorder(92, 82, 108, 255);
 
-inline cocos2d::Label* makeLabel(const std::string& text,
-                                 int size,
+inline cocos2d::Label* makeLabel(const std::string& text, int size,
                                  const cocos2d::Color4B& color = kText) {
-    auto* label = cocos2d::Label::createWithSystemFont(text, "Microsoft YaHei",
-                                                      static_cast<float>(size));
+    auto* label =
+        cocos2d::Label::createWithSystemFont(text, "Microsoft YaHei", static_cast<float>(size));
     label->setTextColor(color);
     return label;
 }
 
-inline cocos2d::Label* makeWrappedLabel(const std::string& text,
-                                        int size,
-                                        float width,
+inline cocos2d::Label* makeWrappedLabel(const std::string& text, int size, float width,
                                         const cocos2d::Color4B& color = kText) {
     auto* label = makeLabel(text, size, color);
     label->setWidth(width);
@@ -41,17 +38,14 @@ inline cocos2d::Label* makeWrappedLabel(const std::string& text,
     return label;
 }
 
-inline cocos2d::MenuItemLabel* makeButton(
-    const std::string& text,
-    int size,
-    const std::function<void(cocos2d::Ref*)>& callback,
-    const cocos2d::Color4B& color = kAccent) {
+inline cocos2d::MenuItemLabel* makeButton(const std::string& text, int size,
+                                          const std::function<void(cocos2d::Ref*)>& callback,
+                                          const cocos2d::Color4B& color = kAccent) {
     auto* label = makeLabel(text, size, color);
     return cocos2d::MenuItemLabel::create(label, callback);
 }
 
-inline cocos2d::LayerColor* makePanel(float width,
-                                      float height,
+inline cocos2d::LayerColor* makePanel(float width, float height,
                                       const cocos2d::Color4B& color = kPanel) {
     auto* panel = cocos2d::LayerColor::create(color, width, height);
     panel->setIgnoreAnchorPointForPosition(false);
@@ -71,4 +65,4 @@ inline void addTitle(cocos2d::Node* parent, const std::string& text, float y) {
     parent->addChild(title);
 }
 
-}  // namespace emberui
+}  // namespace sbireui

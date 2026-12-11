@@ -3,21 +3,16 @@
 #include <string>
 #include <utility>
 
-namespace ember {
+namespace sbire {
 
 void BattleEngine::start(BattleSetup setup) {
     if (!setup.enemy) {
         return;
     }
 
-    state_ = std::make_unique<BattleState>(setup.character,
-                                           std::move(setup.playerName),
-                                           setup.playerMaxHp,
-                                           setup.playerHp,
-                                           std::move(setup.enemy),
-                                           std::move(setup.deck),
-                                           std::move(setup.relics),
-                                           setup.seed);
+    state_ = std::make_unique<BattleState>(
+        setup.character, std::move(setup.playerName), setup.playerMaxHp, setup.playerHp,
+        std::move(setup.enemy), std::move(setup.deck), std::move(setup.relics), setup.seed);
     started_ = true;
 
     state_->deck().shuffle(state_->rng());
@@ -193,8 +188,8 @@ void BattleEngine::executeEnemyIntent() {
             const int dealt = state_->player().takeDamage(damage);
             state_->enemy().gainBlock(intent.block);
             state_->addLog(state_->enemy().name() + " 使用「" + intent.label + "」，造成 " +
-                           std::to_string(dealt) + " 点伤害并获得 " +
-                           std::to_string(intent.block) + " 点护盾");
+                           std::to_string(dealt) + " 点伤害并获得 " + std::to_string(intent.block) +
+                           " 点护盾");
             break;
         }
         case IntentKind::Heal: {
@@ -202,10 +197,9 @@ void BattleEngine::executeEnemyIntent() {
             if (intent.block > 0) {
                 state_->enemy().gainBlock(intent.block);
             }
-            state_->addLog(state_->enemy().name() + " 恢复 " + std::to_string(healed) +
-                           " 点生命" +
-                           (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾"
-                                             : ""));
+            state_->addLog(
+                state_->enemy().name() + " 恢复 " + std::to_string(healed) + " 点生命" +
+                (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾" : ""));
             break;
         }
         case IntentKind::Unknown:
@@ -221,8 +215,7 @@ void BattleEngine::refreshEnemyIntent() {
     }
 }
 
-void BattleEngine::triggerRelics(RelicTrigger trigger,
-                                 const Card* card,
+void BattleEngine::triggerRelics(RelicTrigger trigger, const Card* card,
                                  const std::string& targetId) {
     for (auto& relic : state_->relics()) {
         if (!relic) {
@@ -267,4 +260,4 @@ bool BattleEngine::finished() const {
     return state_->phase() == BattlePhase::Victory || state_->phase() == BattlePhase::Defeat;
 }
 
-}  // namespace ember
+}  // namespace sbire

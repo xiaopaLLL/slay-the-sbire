@@ -5,7 +5,7 @@
 
 #include "core/BattleTypes.h"
 
-namespace ember {
+namespace sbire {
 
 // 角色定义：初始生命、初始牌组、专属机制、初始遗物。
 struct CharacterDef {
@@ -22,4 +22,4 @@ struct CharacterDef {
 const std::vector<CharacterDef>& allCharacters();
 const CharacterDef& characterDef(CharacterId id);
 
-}  // namespace ember
+}  // namespace sbire

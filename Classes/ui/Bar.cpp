@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <new>
 
-namespace emberui {
+namespace sbireui {
 
 Bar* Bar::create(float width, float height, const cocos2d::Color4B& fillColor) {
     auto* bar = new (std::nothrow) Bar();
@@ -23,7 +23,8 @@ bool Bar::initWith(float width, float height, const cocos2d::Color4B& fillColor)
     setContentSize(cocos2d::Size(width, height));
     setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
 
-    auto* background = cocos2d::LayerColor::create(cocos2d::Color4B(12, 10, 16, 220), width, height);
+    auto* background =
+        cocos2d::LayerColor::create(cocos2d::Color4B(12, 10, 16, 220), width, height);
     background->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
     addChild(background);
 
@@ -43,4 +44,4 @@ void Bar::setRatio(float ratio) {
     fill_->setScaleX(ratio);
 }
 
-}  // namespace emberui
+}  // namespace sbireui

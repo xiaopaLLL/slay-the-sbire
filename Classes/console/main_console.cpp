@@ -26,6 +26,6 @@ int main(int argc, char** argv) {
         }
     }
 
-    ember::ActRunner runner(std::cin, std::cout, autoPlay, seed);
+    sbire::ActRunner runner(std::cin, std::cout, autoPlay, seed);
     return runner.run() ? 0 : 1;
 }

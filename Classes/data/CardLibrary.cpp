@@ -10,7 +10,7 @@
 #include "core/Rng.h"
 #include "data/CharacterLibrary.h"
 
-namespace ember {
+namespace sbire {
 
 std::shared_ptr<Card> CardLibrary::create(const std::string& id) {
     return createCard(id);
@@ -21,8 +21,8 @@ std::vector<std::string> CardLibrary::startingDeck(CharacterId character) {
 }
 
 std::vector<std::string> CardLibrary::rewardPool(CharacterId /*character*/) {
-    return {"heavy_strike", "twin_strike", "iron_wall", "bandage", "ember_veil",
-            "quick_step",  "poison",       "venom_blade", "poison_cloud", "detonate"};
+    return {"heavy_strike", "twin_strike", "iron_wall",   "bandage",      "ember_veil",
+            "quick_step",   "poison",      "venom_blade", "poison_cloud", "detonate"};
 }
 
 std::vector<std::string> CardLibrary::rewardChoices(Rng& rng, CharacterId character, int count) {
@@ -39,6 +39,8 @@ std::vector<std::string> CardLibrary::rewardChoices(Rng& rng, CharacterId charac
     return pool;
 }
 
-std::vector<std::string> CardLibrary::allCardIds() { return ember::allCardIds(); }
+std::vector<std::string> CardLibrary::allCardIds() {
+    return sbire::allCardIds();
+}
 
-}  // namespace ember
+}  // namespace sbire

@@ -2,7 +2,7 @@
 
 #include "cocos2d.h"
 
-namespace emberui {
+namespace sbireui {
 
 // 简单的血条：背景 + 按比例缩放的填充层。
 class Bar : public cocos2d::Node {
@@ -17,4 +17,4 @@ private:
     cocos2d::LayerColor* fill_ = nullptr;
 };
 
-}  // namespace emberui
+}  // namespace sbireui

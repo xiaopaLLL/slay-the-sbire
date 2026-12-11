@@ -9,7 +9,7 @@
 #include "run/RunMap.h"
 #include "run/RunState.h"
 
-namespace ember {
+namespace sbire {
 
 class BattleEngine;
 struct Encounter;
@@ -18,10 +18,7 @@ struct Encounter;
 // 沿分支地图选择节点 → 战斗 / 营火 / 宝箱 → 战后选卡 → 最终击败首领。
 class ActRunner {
 public:
-    ActRunner(std::istream& in,
-              std::ostream& out,
-              bool autoPlay,
-              std::uint32_t seed,
+    ActRunner(std::istream& in, std::ostream& out, bool autoPlay, std::uint32_t seed,
               CharacterId character = CharacterId::LanternKeeper);
     ~ActRunner();
 
@@ -47,4 +44,4 @@ private:
     std::unique_ptr<BattleEngine> engine_;
 };
 
-}  // namespace ember
+}  // namespace sbire

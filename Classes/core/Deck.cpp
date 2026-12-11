@@ -7,7 +7,7 @@
 #include "core/Card.h"
 #include "core/Rng.h"
 
-namespace ember {
+namespace sbire {
 
 void Deck::addCard(std::shared_ptr<Card> card) {
     if (card) {
@@ -64,4 +64,4 @@ void Deck::moveToDiscard(std::shared_ptr<Card> card) {
     }
 }
 
-}  // namespace ember
+}  // namespace sbire

@@ -9,14 +9,16 @@
 #include "data/RelicLibrary.h"
 #include "run/BattleBuilder.h"
 
-namespace ember {
+namespace sbire {
 
 GameSession& GameSession::instance() {
     static GameSession session;
     return session;
 }
 
-GameSession::GameSession() { startNewRun(CharacterId::LanternKeeper); }
+GameSession::GameSession() {
+    startNewRun(CharacterId::LanternKeeper);
+}
 
 GameSession::~GameSession() = default;
 
@@ -88,12 +90,20 @@ std::vector<std::string> GameSession::rollRelicRewards(int count) {
     return pool;
 }
 
-bool GameSession::claimCard(const std::string& id) { return run_.addCard(id); }
+bool GameSession::claimCard(const std::string& id) {
+    return run_.addCard(id);
+}
 
-bool GameSession::claimRelic(const std::string& id) { return run_.addRelic(id); }
+bool GameSession::claimRelic(const std::string& id) {
+    return run_.addRelic(id);
+}
 
-int GameSession::restHealAmount() const { return std::max(1, run_.maxHp() * 3 / 10); }
+int GameSession::restHealAmount() const {
+    return std::max(1, run_.maxHp() * 3 / 10);
+}
 
-void GameSession::rest() { run_.heal(restHealAmount()); }
+void GameSession::rest() {
+    run_.heal(restHealAmount());
+}
 
-}  // namespace ember
+}  // namespace sbire

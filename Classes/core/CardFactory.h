@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace ember {
+namespace sbire {
 
 class Card;
 
@@ -14,4 +14,4 @@ std::shared_ptr<Card> createCard(const std::string& id);
 bool isKnownCard(const std::string& id);
 std::vector<std::string> allCardIds();
 
-}  // namespace ember
+}  // namespace sbire

@@ -4,7 +4,7 @@
 
 #include "core/BattleTypes.h"
 
-namespace ember {
+namespace sbire {
 
 class BattleState;
 class Card;
@@ -21,10 +21,9 @@ public:
     virtual RelicTrigger trigger() const = 0;
 
     virtual void onBattleStart(BattleState& /*state*/) {}
-    virtual void onCardPlayed(BattleState& /*state*/,
-                              const Card& /*card*/,
+    virtual void onCardPlayed(BattleState& /*state*/, const Card& /*card*/,
                               const std::string& /*targetId*/) {}
     virtual void onTurnEnd(BattleState& /*state*/) {}
 };
 
-}  // namespace ember
+}  // namespace sbire

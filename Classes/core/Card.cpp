@@ -5,7 +5,7 @@
 #include "core/BattleState.h"
 #include "core/Effect.h"
 
-namespace ember {
+namespace sbire {
 
 Card::Card(CardDef def) : def_(std::move(def)) {}
 
@@ -22,8 +22,7 @@ bool Card::canPlay(const BattleState& state) const {
     return state.energy() >= def_.cost;
 }
 
-void Card::play(BattleState& state,
-                const std::string& sourceId,
+void Card::play(BattleState& state, const std::string& sourceId,
                 const std::string& targetId) const {
     for (const auto& effect : def_.effects) {
         effect->apply(state, sourceId, targetId);
@@ -53,4 +52,4 @@ std::string Card::typeName() const {
     return "未知";
 }
 
-}  // namespace ember
+}  // namespace sbire

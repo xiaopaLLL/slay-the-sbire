@@ -5,8 +5,8 @@ project(slay-the-sbire CXX C)
 set(APP_NAME slay-the-sbire)
 
 # Cocos2d-x 根目录。推荐用 -DCOCOS2D_X_ROOT=... 传入，避免把绝对路径写死。
-set(COCOS2D_X_ROOT "D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2" CACHE PATH "Cocos2d-x root directory")
-# set(COCOS2D_X_ROOT "D:/cocos2d-x-3.17" CACHE PATH "Cocos2d-x root directory")
+# set(COCOS2D_X_ROOT "D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2" CACHE PATH "Cocos2d-x root directory")
+set(COCOS2D_X_ROOT "D:/cocos2d-x-3.17" CACHE PATH "Cocos2d-x root directory")
 
 if(NOT EXISTS "${COCOS2D_X_ROOT}/cocos/CMakeLists.txt")
     message(FATAL_ERROR
@@ -231,12 +231,12 @@ if(MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
-# 无图形界面的完整一层流程：ember_console.exe
-#   ember_console.exe                         手动玩（守灯人）
-#   ember_console.exe --auto --seed 42        自动演示 / 回归
-#   ember_console.exe --character incense     选择焚香师
+# 无图形界面的完整一层流程：sbire_console.exe
+#   sbire_console.exe                         手动玩（守灯人）
+#   sbire_console.exe --auto --seed 42        自动演示 / 回归
+#   sbire_console.exe --character incense     选择焚香师
 # ---------------------------------------------------------------------------
-add_executable(ember_console
+add_executable(sbire_console
     Classes/console/main_console.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
@@ -244,12 +244,12 @@ add_executable(ember_console
     Classes/run/ActRunner.cpp
 )
 
-target_include_directories(ember_console PRIVATE Classes)
-set_target_properties(ember_console PROPERTIES
+target_include_directories(sbire_console PRIVATE Classes)
+set_target_properties(sbire_console PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
 )
 
 if(MSVC)
-    target_compile_options(ember_console PRIVATE /utf-8 /W4)
+    target_compile_options(sbire_console PRIVATE /utf-8 /W4)
 endif()

@@ -5,7 +5,7 @@
 
 #include "core/BattleTypes.h"
 
-namespace ember {
+namespace sbire {
 
 // 战斗中的角色基类：玩家和敌人共享血量、护盾、状态层数。
 // 具体差异（能量、牌组、意图）由 Player / Enemy 派生类提供。
@@ -15,11 +15,21 @@ public:
 
     virtual ~Actor() = default;
 
-    const std::string& id() const { return id_; }
-    int hp() const { return hp_; }
-    int maxHp() const { return maxHp_; }
-    int block() const { return block_; }
-    bool alive() const { return hp_ > 0; }
+    const std::string& id() const {
+        return id_;
+    }
+    int hp() const {
+        return hp_;
+    }
+    int maxHp() const {
+        return maxHp_;
+    }
+    int block() const {
+        return block_;
+    }
+    bool alive() const {
+        return hp_ > 0;
+    }
 
     // 返回实际扣除的血量。ignoreBlock=true 时护盾不吸收（例如中毒）。
     int takeDamage(int amount, bool ignoreBlock = false);
@@ -47,4 +57,4 @@ protected:
     std::unordered_map<StatusType, int> statuses_;
 };
 
-}  // namespace ember
+}  // namespace sbire

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace ember {
+namespace sbire {
 
 class Relic;
 
@@ -17,4 +17,4 @@ std::string relicName(const std::string& id);
 // 获得遗物时对整局生效的加成（例如灰烬护符：最大生命 +8）。
 int relicMaxHpBonus(const std::string& id);
 
-}  // namespace ember
+}  // namespace sbire

@@ -8,9 +8,11 @@
 #include "data/CharacterLibrary.h"
 #include "data/RelicLibrary.h"
 
-namespace ember {
+namespace sbire {
 
-RunState::RunState() { startNewRun(CharacterId::LanternKeeper); }
+RunState::RunState() {
+    startNewRun(CharacterId::LanternKeeper);
+}
 
 void RunState::startNewRun(CharacterId character) {
     const CharacterDef& def = characterDef(character);
@@ -27,7 +29,9 @@ void RunState::startNewRun(CharacterId character) {
     }
 }
 
-void RunState::setHp(int hp) { hp_ = std::max(0, std::min(hp, maxHp_)); }
+void RunState::setHp(int hp) {
+    hp_ = std::max(0, std::min(hp, maxHp_));
+}
 
 void RunState::heal(int amount) {
     if (amount > 0) {
@@ -62,4 +66,4 @@ bool RunState::hasRelic(const std::string& id) const {
     return std::find(relics_.begin(), relics_.end(), id) != relics_.end();
 }
 
-}  // namespace ember
+}  // namespace sbire

@@ -147,7 +147,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 
 ```
 build\bin\slay-the-sbire\Release\slay-the-sbire.exe   # 图形界面
-build\Release\ember_console.exe                       # 无图形界面单层通关
+build\Release\sbire_console.exe                       # 无图形界面单层通关
 build\Release\core_tests.exe                          # 单场战斗规则测试
 build\Release\run_tests.exe                           # 角色/地图/流程测试
 ```
@@ -159,10 +159,10 @@ build\Release\run_tests.exe                           # 角色/地图/流程测�
 .\build\bin\slay-the-sbire\Release\slay-the-sbire.exe
 
 # 无图形界面手动玩
-.\build\Release\ember_console.exe
+.\build\Release\sbire_console.exe
 
 # 自动演示 / 回归（可指定种子）
-.\build\Release\ember_console.exe --auto --seed 42
+.\build\Release\sbire_console.exe --auto --seed 42
 
 # 测试
 .\build\Release\core_tests.exe

@@ -12,56 +12,87 @@
 #include "core/Relic.h"
 #include "core/Rng.h"
 
-namespace ember {
+namespace sbire {
 
 // 一场战斗的全部可变状态。字段私有，只能通过 BattleEngine 修改。
 class BattleState {
 public:
-    BattleState(CharacterId character,
-                std::string playerName,
-                int playerMaxHp,
-                int playerHp,
-                std::unique_ptr<Enemy> enemy,
-                std::vector<std::shared_ptr<Card>> deck,
-                std::vector<std::unique_ptr<Relic>> relics,
-                std::uint32_t seed);
+    BattleState(CharacterId character, std::string playerName, int playerMaxHp, int playerHp,
+                std::unique_ptr<Enemy> enemy, std::vector<std::shared_ptr<Card>> deck,
+                std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed);
 
     BattleState(const BattleState&) = delete;
     BattleState& operator=(const BattleState&) = delete;
 
-    Actor& player() { return player_; }
-    const Actor& player() const { return player_; }
+    Actor& player() {
+        return player_;
+    }
+    const Actor& player() const {
+        return player_;
+    }
 
-    Enemy& enemy() { return *enemy_; }
-    const Enemy& enemy() const { return *enemy_; }
+    Enemy& enemy() {
+        return *enemy_;
+    }
+    const Enemy& enemy() const {
+        return *enemy_;
+    }
 
-    Deck& deck() { return deck_; }
-    const Deck& deck() const { return deck_; }
+    Deck& deck() {
+        return deck_;
+    }
+    const Deck& deck() const {
+        return deck_;
+    }
 
-    std::vector<std::unique_ptr<Relic>>& relics() { return relics_; }
-    const std::vector<std::unique_ptr<Relic>>& relics() const { return relics_; }
+    std::vector<std::unique_ptr<Relic>>& relics() {
+        return relics_;
+    }
+    const std::vector<std::unique_ptr<Relic>>& relics() const {
+        return relics_;
+    }
 
-    CharacterId character() const { return character_; }
-    const std::string& playerName() const { return playerName_; }
+    CharacterId character() const {
+        return character_;
+    }
+    const std::string& playerName() const {
+        return playerName_;
+    }
 
-    Rng& rng() { return rng_; }
+    Rng& rng() {
+        return rng_;
+    }
 
     Actor* findActor(const std::string& id);
     const Actor* findActor(const std::string& id) const;
     std::string actorName(const Actor& actor) const;
 
-    int energy() const { return energy_; }
-    void setEnergy(int energy) { energy_ = energy; }
+    int energy() const {
+        return energy_;
+    }
+    void setEnergy(int energy) {
+        energy_ = energy;
+    }
     bool spendEnergy(int amount);
 
-    BattlePhase phase() const { return phase_; }
-    void setPhase(BattlePhase phase) { phase_ = phase; }
+    BattlePhase phase() const {
+        return phase_;
+    }
+    void setPhase(BattlePhase phase) {
+        phase_ = phase;
+    }
 
-    int turn() const { return turn_; }
-    void nextTurn() { ++turn_; }
+    int turn() const {
+        return turn_;
+    }
+    void nextTurn() {
+        ++turn_;
+    }
 
     void addLog(std::string line);
-    const std::vector<std::string>& log() const { return log_; }
+    const std::vector<std::string>& log() const {
+        return log_;
+    }
 
 private:
     CharacterId character_ = CharacterId::LanternKeeper;
@@ -77,4 +108,4 @@ private:
     std::vector<std::string> log_;
 };
 
-}  // namespace ember
+}  // namespace sbire

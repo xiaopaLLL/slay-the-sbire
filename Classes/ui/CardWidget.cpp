@@ -7,22 +7,22 @@
 #include "core/Card.h"
 #include "ui/Theme.h"
 
-namespace emberui {
+namespace sbireui {
 namespace {
 
 constexpr float kCardWidth = 118.0f;
 constexpr float kCardHeight = 164.0f;
 
-cocos2d::Color4B cardColor(ember::CardType type, bool playable) {
+cocos2d::Color4B cardColor(sbire::CardType type, bool playable) {
     if (!playable) {
         return cocos2d::Color4B(58, 54, 64, 255);
     }
     switch (type) {
-        case ember::CardType::Attack:
+        case sbire::CardType::Attack:
             return cocos2d::Color4B(142, 62, 62, 255);
-        case ember::CardType::Skill:
+        case sbire::CardType::Skill:
             return cocos2d::Color4B(52, 92, 138, 255);
-        case ember::CardType::Power:
+        case sbire::CardType::Power:
             return cocos2d::Color4B(108, 70, 148, 255);
     }
     return kPanel;
@@ -30,7 +30,7 @@ cocos2d::Color4B cardColor(ember::CardType type, bool playable) {
 
 }  // namespace
 
-CardWidget* CardWidget::create(const ember::Card& card, bool playable, Callback onClick) {
+CardWidget* CardWidget::create(const sbire::Card& card, bool playable, Callback onClick) {
     auto* widget = new (std::nothrow) CardWidget();
     if (widget && widget->initWith(card, playable, std::move(onClick))) {
         widget->autorelease();
@@ -40,7 +40,7 @@ CardWidget* CardWidget::create(const ember::Card& card, bool playable, Callback 
     return nullptr;
 }
 
-bool CardWidget::initWith(const ember::Card& card, bool playable, Callback onClick) {
+bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onClick) {
     if (!cocos2d::Node::init()) {
         return false;
     }
@@ -55,8 +55,8 @@ bool CardWidget::initWith(const ember::Card& card, bool playable, Callback onCli
     border_->setPosition(cocos2d::Vec2(-3.0f, -3.0f));
     addChild(border_);
 
-    auto* background = cocos2d::LayerColor::create(cardColor(card.type(), playable), kCardWidth,
-                                                   kCardHeight);
+    auto* background =
+        cocos2d::LayerColor::create(cardColor(card.type(), playable), kCardWidth, kCardHeight);
     background->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
     addChild(background);
 
@@ -87,8 +87,8 @@ bool CardWidget::initWith(const ember::Card& card, bool playable, Callback onCli
     addChild(descriptionLabel);
 
     if (!playable) {
-        auto* overlay = cocos2d::LayerColor::create(cocos2d::Color4B(10, 8, 14, 90), kCardWidth,
-                                                    kCardHeight);
+        auto* overlay =
+            cocos2d::LayerColor::create(cocos2d::Color4B(10, 8, 14, 90), kCardWidth, kCardHeight);
         overlay->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
         addChild(overlay);
     }
@@ -133,10 +133,9 @@ void CardWidget::refreshVisual() {
     } else {
         setScale(1.0f);
         if (border_ != nullptr) {
-            border_->setColor(
-                cocos2d::Color3B(kCardBorder.r, kCardBorder.g, kCardBorder.b));
+            border_->setColor(cocos2d::Color3B(kCardBorder.r, kCardBorder.g, kCardBorder.b));
         }
     }
 }
 
-}  // namespace emberui
+}  // namespace sbireui

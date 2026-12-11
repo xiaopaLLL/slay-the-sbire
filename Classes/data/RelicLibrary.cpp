@@ -8,15 +8,23 @@
 #include "core/Card.h"
 #include "core/Relic.h"
 
-namespace ember {
+namespace sbire {
 namespace {
 
 class EmberLamp final : public Relic {
 public:
-    std::string id() const override { return "ember_lamp"; }
-    std::string name() const override { return "余烬灯"; }
-    std::string description() const override { return "战斗开始时获得 5 点护盾。"; }
-    RelicTrigger trigger() const override { return RelicTrigger::BattleStart; }
+    std::string id() const override {
+        return "ember_lamp";
+    }
+    std::string name() const override {
+        return "余烬灯";
+    }
+    std::string description() const override {
+        return "战斗开始时获得 5 点护盾。";
+    }
+    RelicTrigger trigger() const override {
+        return RelicTrigger::BattleStart;
+    }
 
     void onBattleStart(BattleState& state) override {
         state.player().gainBlock(5);
@@ -26,16 +34,20 @@ public:
 
 class PoisonVial final : public Relic {
 public:
-    std::string id() const override { return "poison_vial"; }
-    std::string name() const override { return "毒瓶"; }
+    std::string id() const override {
+        return "poison_vial";
+    }
+    std::string name() const override {
+        return "毒瓶";
+    }
     std::string description() const override {
         return "每打出一张技能牌，对目标额外施加 1 层中毒。";
     }
-    RelicTrigger trigger() const override { return RelicTrigger::CardPlayed; }
+    RelicTrigger trigger() const override {
+        return RelicTrigger::CardPlayed;
+    }
 
-    void onCardPlayed(BattleState& state,
-                      const Card& card,
-                      const std::string& targetId) override {
+    void onCardPlayed(BattleState& state, const Card& card, const std::string& targetId) override {
         if (card.type() != CardType::Skill) {
             return;
         }
@@ -55,10 +67,18 @@ public:
 
 class ClockworkHeart final : public Relic {
 public:
-    std::string id() const override { return "clockwork_heart"; }
-    std::string name() const override { return "发条心脏"; }
-    std::string description() const override { return "回合结束时抽 1 张牌。"; }
-    RelicTrigger trigger() const override { return RelicTrigger::TurnEnd; }
+    std::string id() const override {
+        return "clockwork_heart";
+    }
+    std::string name() const override {
+        return "发条心脏";
+    }
+    std::string description() const override {
+        return "回合结束时抽 1 张牌。";
+    }
+    RelicTrigger trigger() const override {
+        return RelicTrigger::TurnEnd;
+    }
 
     void onTurnEnd(BattleState& state) override {
         const int drawn = state.deck().draw(1, state.rng());
@@ -68,10 +88,18 @@ public:
 
 class AshCharm final : public Relic {
 public:
-    std::string id() const override { return "ash_charm"; }
-    std::string name() const override { return "灰烬护符"; }
-    std::string description() const override { return "获得时：最大生命 +8。"; }
-    RelicTrigger trigger() const override { return RelicTrigger::Passive; }
+    std::string id() const override {
+        return "ash_charm";
+    }
+    std::string name() const override {
+        return "灰烬护符";
+    }
+    std::string description() const override {
+        return "获得时：最大生命 +8。";
+    }
+    RelicTrigger trigger() const override {
+        return RelicTrigger::Passive;
+    }
 };
 
 }  // namespace
@@ -112,6 +140,8 @@ std::string relicName(const std::string& id) {
     return "未知遗物";
 }
 
-int relicMaxHpBonus(const std::string& id) { return id == "ash_charm" ? 8 : 0; }
+int relicMaxHpBonus(const std::string& id) {
+    return id == "ash_charm" ? 8 : 0;
+}
 
-}  // namespace ember
+}  // namespace sbire

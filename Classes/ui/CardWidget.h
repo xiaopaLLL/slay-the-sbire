@@ -4,23 +4,23 @@
 
 #include "cocos2d.h"
 
-namespace ember {
+namespace sbire {
 class Card;
 }
 
-namespace emberui {
+namespace sbireui {
 
 // 手牌 / 奖励卡的可点击卡片控件。
 class CardWidget : public cocos2d::Node {
 public:
     using Callback = std::function<void()>;
 
-    static CardWidget* create(const ember::Card& card, bool playable, Callback onClick);
+    static CardWidget* create(const sbire::Card& card, bool playable, Callback onClick);
 
     void setSelected(bool selected);
 
 private:
-    bool initWith(const ember::Card& card, bool playable, Callback onClick);
+    bool initWith(const sbire::Card& card, bool playable, Callback onClick);
     void refreshVisual();
 
     cocos2d::LayerColor* border_ = nullptr;
@@ -29,4 +29,4 @@ private:
     Callback onClick_;
 };
 
-}  // namespace emberui
+}  // namespace sbireui

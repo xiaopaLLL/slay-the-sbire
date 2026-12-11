@@ -2,12 +2,12 @@
 
 #include "cocos2d.h"
 
-namespace ember {
+namespace sbire {
 class GameSession;
 class BattleEngine;
-}
+}  // namespace sbire
 
-namespace emberui {
+namespace sbireui {
 class Bar;
 }
 
@@ -32,8 +32,8 @@ private:
     void onDefeatTransition(float dt);
     void showHint(const std::string& text);
 
-    ember::GameSession* session_ = nullptr;
-    ember::BattleEngine* engine_ = nullptr;
+    sbire::GameSession* session_ = nullptr;
+    sbire::BattleEngine* engine_ = nullptr;
 
     cocos2d::Label* titleLabel_ = nullptr;
     cocos2d::Label* enemyNameLabel_ = nullptr;
@@ -49,8 +49,8 @@ private:
     cocos2d::Label* logLabel_ = nullptr;
     cocos2d::Label* hintLabel_ = nullptr;
     cocos2d::Node* handLayer_ = nullptr;
-    emberui::Bar* enemyHpBar_ = nullptr;
-    emberui::Bar* playerHpBar_ = nullptr;
+    sbireui::Bar* enemyHpBar_ = nullptr;
+    sbireui::Bar* playerHpBar_ = nullptr;
     cocos2d::MenuItemLabel* endTurnItem_ = nullptr;
     bool transitioning_ = false;
     bool pendingPlay_ = false;

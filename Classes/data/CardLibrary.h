@@ -6,7 +6,7 @@
 
 #include "core/BattleTypes.h"
 
-namespace ember {
+namespace sbire {
 
 class Card;
 class Rng;
@@ -22,4 +22,4 @@ public:
     static std::vector<std::string> allCardIds();
 };
 
-}  // namespace ember
+}  // namespace sbire

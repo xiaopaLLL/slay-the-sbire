@@ -10,7 +10,7 @@
 #include "data/RelicLibrary.h"
 #include "run/RunState.h"
 
-namespace ember {
+namespace sbire {
 
 BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std::uint32_t seed) {
     BattleSetup setup;
@@ -37,4 +37,4 @@ BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std
     return setup;
 }
 
-}  // namespace ember
+}  // namespace sbire

@@ -6,7 +6,7 @@
 #include "core/Rng.h"
 #include "data/EnemyLibrary.h"
 
-namespace ember {
+namespace sbire {
 
 Encounter rollEncounter(NodeType type, Rng& rng) {
     Encounter encounter;
@@ -32,4 +32,4 @@ Encounter rollEncounter(NodeType type, Rng& rng) {
     return encounter;
 }
 
-}  // namespace ember
+}  // namespace sbire

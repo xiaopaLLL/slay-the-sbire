@@ -4,16 +4,12 @@
 
 #include "core/Card.h"
 
-namespace ember {
+namespace sbire {
 
-BattleState::BattleState(CharacterId character,
-                         std::string playerName,
-                         int playerMaxHp,
-                         int playerHp,
-                         std::unique_ptr<Enemy> enemy,
+BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp,
+                         int playerHp, std::unique_ptr<Enemy> enemy,
                          std::vector<std::shared_ptr<Card>> deck,
-                         std::vector<std::unique_ptr<Relic>> relics,
-                         std::uint32_t seed)
+                         std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed)
     : character_(character),
       playerName_(std::move(playerName)),
       player_("player", playerMaxHp, playerHp),
@@ -64,4 +60,4 @@ void BattleState::addLog(std::string line) {
     log_.push_back(std::move(line));
 }
 
-}  // namespace ember
+}  // namespace sbire

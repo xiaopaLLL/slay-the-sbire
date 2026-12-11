@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace ember {
+namespace sbire {
 
 // 战斗阶段状态机：BattleStart → PlayerTurn → EnemyTurn → Victory / Defeat。
 enum class BattlePhase {
@@ -108,8 +108,12 @@ struct CommandResult {
     bool ok = false;
     std::string reason;
 
-    static CommandResult success() { return {true, {}}; }
-    static CommandResult fail(std::string why) { return {false, std::move(why)}; }
+    static CommandResult success() {
+        return {true, {}};
+    }
+    static CommandResult fail(std::string why) {
+        return {false, std::move(why)};
+    }
 };
 
 // 规则常量：集中放在这里，避免 UI / 测试 / 控制台各写一份。
@@ -117,4 +121,4 @@ constexpr int kEnergyPerTurn = 3;
 constexpr int kCardsPerTurn = 5;
 constexpr int kMaxHandSize = 10;
 
-}  // namespace ember
+}  // namespace sbire

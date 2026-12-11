@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace ember {
+namespace sbire {
 
 Actor::Actor(std::string id, int maxHp, int currentHp)
     : id_(std::move(id)),
@@ -33,9 +33,13 @@ void Actor::gainBlock(int amount) {
     }
 }
 
-void Actor::setBlock(int block) { block_ = std::max(0, block); }
+void Actor::setBlock(int block) {
+    block_ = std::max(0, block);
+}
 
-void Actor::clearBlock() { block_ = 0; }
+void Actor::clearBlock() {
+    block_ = 0;
+}
 
 int Actor::heal(int amount) {
     if (amount <= 0 || hp_ <= 0) {
@@ -75,6 +79,8 @@ void Actor::tickPoison() {
     setStatus(StatusType::Poison, poison - 1);
 }
 
-void Actor::setHp(int hp) { hp_ = std::max(0, std::min(hp, maxHp_)); }
+void Actor::setHp(int hp) {
+    hp_ = std::max(0, std::min(hp, maxHp_));
+}
 
-}  // namespace ember
+}  // namespace sbire

@@ -4,7 +4,7 @@
 
 #include "run/RunMap.h"
 
-namespace ember {
+namespace sbire {
 
 class Rng;
 
@@ -20,4 +20,4 @@ struct Encounter {
 
 Encounter rollEncounter(NodeType type, Rng& rng);
 
-}  // namespace ember
+}  // namespace sbire

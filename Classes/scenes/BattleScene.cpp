@@ -8,43 +8,44 @@
 #include "core/Relic.h"
 #include "run/GameSession.h"
 #include "scenes/MainMenuScene.h"
-#include "scenes/RewardScene.h"
 #include "scenes/ResultScene.h"
+#include "scenes/RewardScene.h"
 #include "ui/Bar.h"
 #include "ui/CardWidget.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
 
-Scene* BattleScene::createScene() { return BattleScene::create(); }
+Scene* BattleScene::createScene() {
+    return BattleScene::create();
+}
 
 bool BattleScene::init() {
     if (!Scene::init()) {
         return false;
     }
 
-    session_ = &ember::GameSession::instance();
+    session_ = &sbire::GameSession::instance();
     if (!session_->hasBattle()) {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
     engine_ = &session_->battle();
 
-    emberui::addBackground(this);
+    sbireui::addBackground(this);
     buildUi();
     refresh();
     return true;
 }
 
 void BattleScene::buildUi() {
-    auto* title = emberui::makeLabel("", 28, emberui::kAccent);
-    title->setPosition(Vec2(emberui::kWidth / 2.0f, 692.0f));
+    auto* title = sbireui::makeLabel("", 28, sbireui::kAccent);
+    title->setPosition(Vec2(sbireui::kWidth / 2.0f, 692.0f));
     addChild(title);
     titleLabel_ = title;
 
-    auto* backItem = emberui::makeButton("← 主菜单", 16,
-                                         CC_CALLBACK_1(BattleScene::onBack, this),
-                                         emberui::kMuted);
+    auto* backItem = sbireui::makeButton("← 主菜单", 16, CC_CALLBACK_1(BattleScene::onBack, this),
+                                         sbireui::kMuted);
     backItem->setPosition(Vec2(70.0f, 692.0f));
     auto* menu = Menu::create();
     menu->setPosition(Vec2::ZERO);
@@ -52,71 +53,71 @@ void BattleScene::buildUi() {
     menu->addChild(backItem);
 
     // 敌人面板
-    auto* enemyPanel = emberui::makePanel(620.0f, 270.0f, emberui::kPanel);
+    auto* enemyPanel = sbireui::makePanel(620.0f, 270.0f, sbireui::kPanel);
     enemyPanel->setPosition(Vec2(930.0f, 505.0f));
     addChild(enemyPanel);
 
-    enemyNameLabel_ = emberui::makeLabel("", 26, emberui::kText);
+    enemyNameLabel_ = sbireui::makeLabel("", 26, sbireui::kText);
     enemyNameLabel_->setPosition(Vec2(930.0f, 600.0f));
     addChild(enemyNameLabel_);
 
-    enemyHpBar_ = emberui::Bar::create(540.0f, 22.0f, emberui::kDanger);
+    enemyHpBar_ = sbireui::Bar::create(540.0f, 22.0f, sbireui::kDanger);
     enemyHpBar_->setPosition(Vec2(930.0f, 552.0f));
     addChild(enemyHpBar_);
 
-    enemyHpLabel_ = emberui::makeLabel("", 15, emberui::kText);
+    enemyHpLabel_ = sbireui::makeLabel("", 15, sbireui::kText);
     enemyHpLabel_->setPosition(Vec2(930.0f, 552.0f));
     addChild(enemyHpLabel_);
 
-    enemyStatusLabel_ = emberui::makeLabel("", 17, emberui::kMuted);
+    enemyStatusLabel_ = sbireui::makeLabel("", 17, sbireui::kMuted);
     enemyStatusLabel_->setPosition(Vec2(930.0f, 508.0f));
     addChild(enemyStatusLabel_);
 
-    intentLabel_ = emberui::makeLabel("", 21, emberui::kAccent);
+    intentLabel_ = sbireui::makeLabel("", 21, sbireui::kAccent);
     intentLabel_->setPosition(Vec2(930.0f, 455.0f));
     addChild(intentLabel_);
 
-    auto* intentHint = emberui::makeLabel("敌人意图（行动前可见）", 12, emberui::kMuted);
+    auto* intentHint = sbireui::makeLabel("敌人意图（行动前可见）", 12, sbireui::kMuted);
     intentHint->setPosition(Vec2(930.0f, 425.0f));
     addChild(intentHint);
 
     // 玩家面板
-    auto* playerPanel = emberui::makePanel(560.0f, 270.0f, emberui::kPanel);
+    auto* playerPanel = sbireui::makePanel(560.0f, 270.0f, sbireui::kPanel);
     playerPanel->setPosition(Vec2(320.0f, 505.0f));
     addChild(playerPanel);
 
-    playerNameLabel_ = emberui::makeLabel("", 26, emberui::kText);
+    playerNameLabel_ = sbireui::makeLabel("", 26, sbireui::kText);
     playerNameLabel_->setPosition(Vec2(320.0f, 600.0f));
     addChild(playerNameLabel_);
 
-    playerHpBar_ = emberui::Bar::create(480.0f, 22.0f, emberui::kHeal);
+    playerHpBar_ = sbireui::Bar::create(480.0f, 22.0f, sbireui::kHeal);
     playerHpBar_->setPosition(Vec2(320.0f, 552.0f));
     addChild(playerHpBar_);
 
-    playerHpLabel_ = emberui::makeLabel("", 15, emberui::kText);
+    playerHpLabel_ = sbireui::makeLabel("", 15, sbireui::kText);
     playerHpLabel_->setPosition(Vec2(320.0f, 552.0f));
     addChild(playerHpLabel_);
 
-    playerStatusLabel_ = emberui::makeLabel("", 17, emberui::kMuted);
+    playerStatusLabel_ = sbireui::makeLabel("", 17, sbireui::kMuted);
     playerStatusLabel_->setPosition(Vec2(320.0f, 508.0f));
     addChild(playerStatusLabel_);
 
-    relicLabel_ = emberui::makeWrappedLabel("", 14, 500.0f, emberui::kBlock);
+    relicLabel_ = sbireui::makeWrappedLabel("", 14, 500.0f, sbireui::kBlock);
     relicLabel_->setAnchorPoint(Vec2(0.0f, 1.0f));
     relicLabel_->setPosition(Vec2(70.0f, 470.0f));
     addChild(relicLabel_);
 
     // 战斗日志
-    auto* logPanel = emberui::makePanel(620.0f, 145.0f, emberui::kPanel);
+    auto* logPanel = sbireui::makePanel(620.0f, 145.0f, sbireui::kPanel);
     logPanel->setPosition(Vec2(930.0f, 292.0f));
     addChild(logPanel);
 
-    auto* logTitle = emberui::makeLabel("战斗日志", 14, emberui::kAccent);
+    auto* logTitle = sbireui::makeLabel("战斗日志", 14, sbireui::kAccent);
     logTitle->setAnchorPoint(Vec2(0.0f, 1.0f));
     logTitle->setPosition(Vec2(645.0f, 355.0f));
     addChild(logTitle);
 
-    logLabel_ = emberui::makeWrappedLabel("", 12, 585.0f, emberui::kMuted);
+    logLabel_ = sbireui::makeWrappedLabel("", 12, 585.0f, sbireui::kMuted);
     logLabel_->setAnchorPoint(Vec2(0.0f, 1.0f));
     logLabel_->setPosition(Vec2(645.0f, 336.0f));
     addChild(logLabel_);
@@ -126,22 +127,21 @@ void BattleScene::buildUi() {
     handLayer_->setPosition(Vec2::ZERO);
     addChild(handLayer_, 10);
 
-    energyLabel_ = emberui::makeLabel("", 18, emberui::kAccent);
+    energyLabel_ = sbireui::makeLabel("", 18, sbireui::kAccent);
     energyLabel_->setAnchorPoint(Vec2(0.0f, 0.0f));
     energyLabel_->setPosition(Vec2(70.0f, 28.0f));
     addChild(energyLabel_);
 
-    pileLabel_ = emberui::makeLabel("", 14, emberui::kMuted);
+    pileLabel_ = sbireui::makeLabel("", 14, sbireui::kMuted);
     pileLabel_->setAnchorPoint(Vec2(0.0f, 0.0f));
     pileLabel_->setPosition(Vec2(200.0f, 32.0f));
     addChild(pileLabel_);
 
-    hintLabel_ = emberui::makeLabel("点击手牌出牌；能量不足的牌会变灰", 15, emberui::kMuted);
+    hintLabel_ = sbireui::makeLabel("点击手牌出牌；能量不足的牌会变灰", 15, sbireui::kMuted);
     hintLabel_->setPosition(Vec2(640.0f, 205.0f));
     addChild(hintLabel_);
 
-    endTurnItem_ = emberui::makeButton("结束回合", 24,
-                                       CC_CALLBACK_1(BattleScene::onEndTurn, this));
+    endTurnItem_ = sbireui::makeButton("结束回合", 24, CC_CALLBACK_1(BattleScene::onEndTurn, this));
     endTurnItem_->setPosition(Vec2(1160.0f, 36.0f));
     menu->addChild(endTurnItem_);
 }
@@ -149,23 +149,21 @@ void BattleScene::buildUi() {
 void BattleScene::refresh() {
     const auto& state = engine_->state();
 
-    titleLabel_->setString(session_->encounter().name + " · 第 " +
-                           std::to_string(state.turn()) + " 回合");
+    titleLabel_->setString(session_->encounter().name + " · 第 " + std::to_string(state.turn()) +
+                           " 回合");
 
     enemyNameLabel_->setString(state.enemy().name());
     enemyHpLabel_->setString("HP " + std::to_string(state.enemy().hp()) + "/" +
                              std::to_string(state.enemy().maxHp()));
-    enemyHpBar_->setRatio(state.enemy().maxHp() > 0
-                              ? static_cast<float>(state.enemy().hp()) /
-                                    static_cast<float>(state.enemy().maxHp())
-                              : 0.0f);
-    enemyStatusLabel_->setString(
-        "护盾 " + std::to_string(state.enemy().block()) + "   中毒 " +
-        std::to_string(state.enemy().status(ember::StatusType::Poison)) + "   力量 " +
-        std::to_string(state.enemy().status(ember::StatusType::Strength)));
-    intentLabel_->setString(
-        "意图：" + state.enemy().intent().describe(
-                       state.enemy().status(ember::StatusType::Strength)));
+    enemyHpBar_->setRatio(state.enemy().maxHp() > 0 ? static_cast<float>(state.enemy().hp()) /
+                                                          static_cast<float>(state.enemy().maxHp())
+                                                    : 0.0f);
+    enemyStatusLabel_->setString("护盾 " + std::to_string(state.enemy().block()) + "   中毒 " +
+                                 std::to_string(state.enemy().status(sbire::StatusType::Poison)) +
+                                 "   力量 " +
+                                 std::to_string(state.enemy().status(sbire::StatusType::Strength)));
+    intentLabel_->setString("意图：" + state.enemy().intent().describe(
+                                           state.enemy().status(sbire::StatusType::Strength)));
 
     playerNameLabel_->setString(state.playerName());
     playerHpLabel_->setString("HP " + std::to_string(state.player().hp()) + "/" +
@@ -174,10 +172,9 @@ void BattleScene::refresh() {
                                ? static_cast<float>(state.player().hp()) /
                                      static_cast<float>(state.player().maxHp())
                                : 0.0f);
-    playerStatusLabel_->setString(
-        "护盾 " + std::to_string(state.player().block()) + "   中毒 " +
-        std::to_string(state.player().status(ember::StatusType::Poison)) + "   回合 " +
-        std::to_string(state.turn()));
+    playerStatusLabel_->setString("护盾 " + std::to_string(state.player().block()) + "   中毒 " +
+                                  std::to_string(state.player().status(sbire::StatusType::Poison)) +
+                                  "   回合 " + std::to_string(state.turn()));
 
     std::string relicText = "遗物：";
     if (state.relics().empty()) {
@@ -192,9 +189,9 @@ void BattleScene::refresh() {
     relicLabel_->setString(relicText);
 
     energyLabel_->setString("能量 " + std::to_string(state.energy()) + "/" +
-                            std::to_string(ember::kEnergyPerTurn));
-    pileLabel_->setString("抽牌堆 " + std::to_string(state.deck().drawPileSize()) +
-                          "   弃牌堆 " + std::to_string(state.deck().discardPileSize()));
+                            std::to_string(sbire::kEnergyPerTurn));
+    pileLabel_->setString("抽牌堆 " + std::to_string(state.deck().drawPileSize()) + "   弃牌堆 " +
+                          std::to_string(state.deck().discardPileSize()));
 
     const auto& log = state.log();
     const int start = log.size() > 6 ? static_cast<int>(log.size()) - 6 : 0;
@@ -210,13 +207,13 @@ void BattleScene::refresh() {
     refreshHand();
 
     if (endTurnItem_ != nullptr) {
-        endTurnItem_->setEnabled(state.phase() == ember::BattlePhase::PlayerTurn &&
+        endTurnItem_->setEnabled(state.phase() == sbire::BattlePhase::PlayerTurn &&
                                  !transitioning_);
     }
 
-    if (state.phase() == ember::BattlePhase::Victory) {
+    if (state.phase() == sbire::BattlePhase::Victory) {
         hintLabel_->setString("战斗胜利！");
-    } else if (state.phase() == ember::BattlePhase::Defeat) {
+    } else if (state.phase() == sbire::BattlePhase::Defeat) {
         hintLabel_->setString("战斗失败……");
     }
 }
@@ -229,7 +226,7 @@ void BattleScene::refreshHand() {
     const int count = static_cast<int>(hand.size());
     const float spacing = 124.0f;
     const float total = static_cast<float>(count) * spacing - 6.0f;
-    const float startX = emberui::kWidth / 2.0f - total / 2.0f + 59.0f;
+    const float startX = sbireui::kWidth / 2.0f - total / 2.0f + 59.0f;
 
     for (int i = 0; i < count; ++i) {
         const auto& card = hand[static_cast<std::size_t>(i)];
@@ -237,10 +234,10 @@ void BattleScene::refreshHand() {
             continue;
         }
 
-        const bool playable = state.phase() == ember::BattlePhase::PlayerTurn &&
-                              !transitioning_ && state.energy() >= card->cost();
+        const bool playable = state.phase() == sbire::BattlePhase::PlayerTurn && !transitioning_ &&
+                              state.energy() >= card->cost();
         auto* widget =
-            emberui::CardWidget::create(*card, playable, [this, i]() { onCardClicked(i); });
+            sbireui::CardWidget::create(*card, playable, [this, i]() { onCardClicked(i); });
         if (widget == nullptr) {
             continue;
         }
@@ -266,7 +263,7 @@ void BattleScene::onCardClicked(int index) {
 }
 
 void BattleScene::playCardAt(int index) {
-    if (transitioning_ || engine_->state().phase() != ember::BattlePhase::PlayerTurn) {
+    if (transitioning_ || engine_->state().phase() != sbire::BattlePhase::PlayerTurn) {
         return;
     }
 
@@ -299,14 +296,14 @@ void BattleScene::onEndTurn(Ref* /*sender*/) {
 
 void BattleScene::checkOutcome() {
     const auto phase = engine_->state().phase();
-    if (phase == ember::BattlePhase::Victory && !transitioning_) {
+    if (phase == sbire::BattlePhase::Victory && !transitioning_) {
         transitioning_ = true;
         session_->syncBattleHp();
         session_->recordBattleWin();
         refresh();
         hintLabel_->setString("战斗胜利！");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onVictoryTransition, this), 0.9f, "victory");
-    } else if (phase == ember::BattlePhase::Defeat && !transitioning_) {
+    } else if (phase == sbire::BattlePhase::Defeat && !transitioning_) {
         transitioning_ = true;
         session_->syncBattleHp();
         refresh();
@@ -327,7 +324,9 @@ void BattleScene::onDefeatTransition(float /*dt*/) {
     Director::getInstance()->replaceScene(ResultScene::createScene(false));
 }
 
-void BattleScene::showHint(const std::string& text) { hintLabel_->setString(text); }
+void BattleScene::showHint(const std::string& text) {
+    hintLabel_->setString(text);
+}
 
 void BattleScene::onBack(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MainMenuScene::createScene());

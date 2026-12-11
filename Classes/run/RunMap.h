@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace ember {
+namespace sbire {
 
 enum class NodeType {
     Battle,
@@ -30,10 +30,14 @@ public:
 
     static RunMap generate();
 
-    const std::vector<MapNode>& nodes() const { return nodes_; }
+    const std::vector<MapNode>& nodes() const {
+        return nodes_;
+    }
     const MapNode& node(int id) const;
 
-    int currentNode() const { return current_; }
+    int currentNode() const {
+        return current_;
+    }
     std::vector<int> available() const;
     bool canEnter(int id) const;
     void enter(int id);
@@ -48,4 +52,4 @@ private:
     int current_ = -1;
 };
 
-}  // namespace ember
+}  // namespace sbire

@@ -10,7 +10,7 @@
 #include "core/Enemy.h"
 #include "core/Relic.h"
 
-namespace ember {
+namespace sbire {
 
 // 一场战斗的初始化参数：角色、血量、牌组、敌人、遗物、随机种子。
 struct BattleSetup {
@@ -33,8 +33,12 @@ public:
     CommandResult playCard(int handIndex, const std::string& targetId);
     CommandResult endTurn();
 
-    const BattleState& state() const { return *state_; }
-    bool started() const { return started_ && state_ != nullptr; }
+    const BattleState& state() const {
+        return *state_;
+    }
+    bool started() const {
+        return started_ && state_ != nullptr;
+    }
     bool finished() const;
 
 private:
@@ -42,8 +46,7 @@ private:
     void beginEnemyTurn();
     void executeEnemyIntent();
     void refreshEnemyIntent();
-    void triggerRelics(RelicTrigger trigger,
-                       const Card* card = nullptr,
+    void triggerRelics(RelicTrigger trigger, const Card* card = nullptr,
                        const std::string& targetId = {});
     void checkBattleEnd();
 
@@ -51,4 +54,4 @@ private:
     bool started_ = false;
 };
 
-}  // namespace ember
+}  // namespace sbire

@@ -19,7 +19,7 @@ namespace {
 std::string deckSummary(const std::vector<std::string>& deck) {
     std::map<std::string, int> counts;
     for (const auto& id : deck) {
-        if (auto card = ember::CardLibrary::create(id)) {
+        if (auto card = sbire::CardLibrary::create(id)) {
             ++counts[card->name()];
         }
     }
@@ -52,37 +52,35 @@ bool ResultScene::initWithVictory(bool victory) {
     }
 
     victory_ = victory;
-    auto& session = ember::GameSession::instance();
+    auto& session = sbire::GameSession::instance();
     const auto& run = session.run();
 
-    emberui::addBackground(this);
+    sbireui::addBackground(this);
 
-    auto* title = emberui::makeLabel(victory ? "通关！" : "挑战失败", 54,
-                                     victory ? emberui::kAccent : emberui::kDanger);
-    title->setPosition(Vec2(emberui::kWidth / 2.0f, 560.0f));
+    auto* title = sbireui::makeLabel(victory ? "通关！" : "挑战失败", 54,
+                                     victory ? sbireui::kAccent : sbireui::kDanger);
+    title->setPosition(Vec2(sbireui::kWidth / 2.0f, 560.0f));
     addChild(title);
 
-    auto* subtitle = emberui::makeLabel(
-        victory ? "你击败了余烬骑士，灰烬回廊的火焰熄灭了。"
-                : "你在灰烬回廊中倒下了。调整牌组，再试一次。",
-        20, emberui::kMuted);
-    subtitle->setPosition(Vec2(emberui::kWidth / 2.0f, 505.0f));
+    auto* subtitle = sbireui::makeLabel(victory ? "你击败了余烬骑士，灰烬回廊的火焰熄灭了。"
+                                                : "你在灰烬回廊中倒下了。调整牌组，再试一次。",
+                                        20, sbireui::kMuted);
+    subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 505.0f));
     addChild(subtitle);
 
-    auto* panel = emberui::makePanel(820.0f, 270.0f, emberui::kPanel);
-    panel->setPosition(Vec2(emberui::kWidth / 2.0f, 360.0f));
+    auto* panel = sbireui::makePanel(820.0f, 270.0f, sbireui::kPanel);
+    panel->setPosition(Vec2(sbireui::kWidth / 2.0f, 360.0f));
     addChild(panel);
 
-    const auto& character = ember::characterDef(run.character());
-    auto* stats = emberui::makeWrappedLabel(
+    const auto& character = sbire::characterDef(run.character());
+    auto* stats = sbireui::makeWrappedLabel(
         "角色：" + character.name + "\n生命：" + std::to_string(run.hp()) + "/" +
-            std::to_string(run.maxHp()) + "\n战斗胜利：" +
-            std::to_string(run.battlesWon()) + " 场\n新增卡牌：" +
-            std::to_string(run.cardsAdded()) + " 张\n最终牌组：" +
+            std::to_string(run.maxHp()) + "\n战斗胜利：" + std::to_string(run.battlesWon()) +
+            " 场\n新增卡牌：" + std::to_string(run.cardsAdded()) + " 张\n最终牌组：" +
             std::to_string(run.deck().size()) + " 张",
-        20, 760.0f, emberui::kText);
+        20, 760.0f, sbireui::kText);
     stats->setAnchorPoint(Vec2(0.0f, 1.0f));
-    stats->setPosition(Vec2(emberui::kWidth / 2.0f - 380.0f, 470.0f));
+    stats->setPosition(Vec2(sbireui::kWidth / 2.0f - 380.0f, 470.0f));
     addChild(stats);
 
     std::string relicText = "遗物：";
@@ -93,27 +91,26 @@ bool ResultScene::initWithVictory(bool victory) {
         if (i > 0) {
             relicText += "、";
         }
-        relicText += ember::relicName(run.relics()[i]);
+        relicText += sbire::relicName(run.relics()[i]);
     }
     relicText += "\n\n最终牌组构成：\n" + deckSummary(run.deck());
 
-    auto* deck = emberui::makeWrappedLabel(relicText, 15, 380.0f, emberui::kMuted);
+    auto* deck = sbireui::makeWrappedLabel(relicText, 15, 380.0f, sbireui::kMuted);
     deck->setAnchorPoint(Vec2(0.0f, 1.0f));
-    deck->setPosition(Vec2(emberui::kWidth / 2.0f + 20.0f, 470.0f));
+    deck->setPosition(Vec2(sbireui::kWidth / 2.0f + 20.0f, 470.0f));
     addChild(deck);
 
     auto* menu = Menu::create();
     menu->setPosition(Vec2::ZERO);
     addChild(menu);
 
-    auto* restartItem = emberui::makeButton("再来一局", 24,
-                                            CC_CALLBACK_1(ResultScene::onRestart, this));
+    auto* restartItem =
+        sbireui::makeButton("再来一局", 24, CC_CALLBACK_1(ResultScene::onRestart, this));
     restartItem->setPosition(Vec2(500.0f, 170.0f));
     menu->addChild(restartItem);
 
-    auto* menuItem = emberui::makeButton("返回主菜单", 22,
-                                         CC_CALLBACK_1(ResultScene::onMenu, this),
-                                         emberui::kMuted);
+    auto* menuItem = sbireui::makeButton("返回主菜单", 22, CC_CALLBACK_1(ResultScene::onMenu, this),
+                                         sbireui::kMuted);
     menuItem->setPosition(Vec2(780.0f, 170.0f));
     menu->addChild(menuItem);
 
@@ -121,7 +118,7 @@ bool ResultScene::initWithVictory(bool victory) {
 }
 
 void ResultScene::onRestart(Ref* /*sender*/) {
-    ember::GameSession::instance().startNewRun(ember::CharacterId::LanternKeeper);
+    sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 

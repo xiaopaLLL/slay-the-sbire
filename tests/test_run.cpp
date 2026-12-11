@@ -26,34 +26,34 @@ void expect(bool condition, const std::string& message) {
 }
 
 void testCharacters() {
-    const auto& characters = ember::allCharacters();
+    const auto& characters = sbire::allCharacters();
     expect(characters.size() == 1, "there should be 1 playable character");
 
-    const auto& keeper = ember::characterDef(ember::CharacterId::LanternKeeper);
+    const auto& keeper = sbire::characterDef(sbire::CharacterId::LanternKeeper);
     expect(keeper.name == "守灯人", "keeper name");
     expect(keeper.startingDeck.size() == 10, "keeper starts with 10 cards");
     expect(keeper.startingRelic == "ember_lamp", "keeper starts with 余烬灯");
 }
 
 void testCardLibrary() {
-    auto strike = ember::CardLibrary::create("strike");
+    auto strike = sbire::CardLibrary::create("strike");
     expect(strike != nullptr, "strike should exist");
     if (strike) {
         expect(strike->name() == "斩击", "strike name should be 斩击");
         expect(strike->cost() == 1, "strike should cost 1");
     }
 
-    expect(ember::CardLibrary::create("not_a_card") == nullptr,
+    expect(sbire::CardLibrary::create("not_a_card") == nullptr,
            "unknown card should return nullptr");
 
-    ember::Rng rng(42);
+    sbire::Rng rng(42);
     const auto choices =
-        ember::CardLibrary::rewardChoices(rng, ember::CharacterId::LanternKeeper, 3);
+        sbire::CardLibrary::rewardChoices(rng, sbire::CharacterId::LanternKeeper, 3);
     expect(choices.size() == 3, "reward should offer 3 cards");
     expect(std::set<std::string>(choices.begin(), choices.end()).size() == 3,
            "reward cards should be unique");
 
-    const auto pool = ember::CardLibrary::rewardPool(ember::CharacterId::LanternKeeper);
+    const auto pool = sbire::CardLibrary::rewardPool(sbire::CharacterId::LanternKeeper);
     for (const auto& id : choices) {
         expect(std::set<std::string>(pool.begin(), pool.end()).count(id) == 1,
                "reward should come from the character pool");
@@ -61,8 +61,8 @@ void testCardLibrary() {
 }
 
 void testRunState() {
-    ember::RunState run;
-    expect(run.character() == ember::CharacterId::LanternKeeper, "default character");
+    sbire::RunState run;
+    expect(run.character() == sbire::CharacterId::LanternKeeper, "default character");
     expect(run.maxHp() == 70, "keeper starts with 70 max hp");
     expect(run.hp() == 70, "keeper starts at full hp");
     expect(run.deck().size() == 10, "starting deck should have 10 cards");
@@ -89,7 +89,7 @@ void testRunState() {
 }
 
 void testRunMap() {
-    ember::RunMap map = ember::RunMap::generate();
+    sbire::RunMap map = sbire::RunMap::generate();
     expect(map.nodes().size() == 5, "map should have 5 nodes");
     expect(map.bossNodeId() == 4, "boss node id");
 
@@ -122,30 +122,30 @@ void testRunMap() {
 }
 
 void testEncounters() {
-    ember::Rng rng(7);
-    const auto battle = ember::rollEncounter(ember::NodeType::Battle, rng);
+    sbire::Rng rng(7);
+    const auto battle = sbire::rollEncounter(sbire::NodeType::Battle, rng);
     expect(!battle.elite && !battle.boss, "normal battle is not elite/boss");
     expect(battle.enemyId == "ash_wolf" || battle.enemyId == "corrupt_vine",
            "normal battle uses a normal enemy");
 
-    const auto elite = ember::rollEncounter(ember::NodeType::Elite, rng);
+    const auto elite = sbire::rollEncounter(sbire::NodeType::Elite, rng);
     expect(elite.elite, "elite encounter is marked elite");
     expect(elite.hpBonus > 0, "elite has bonus hp");
 
-    const auto boss = ember::rollEncounter(ember::NodeType::Boss, rng);
+    const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, rng);
     expect(boss.boss, "boss encounter is marked boss");
     expect(boss.enemyId == "ember_knight", "boss uses ember knight");
 }
 
 void testBattleSetup() {
-    ember::RunState run;
+    sbire::RunState run;
     run.setHp(40);
 
-    ember::Encounter encounter;
+    sbire::Encounter encounter;
     encounter.name = "灰烬狼";
     encounter.enemyId = "ash_wolf";
 
-    ember::BattleSetup setup = ember::makeBattleSetup(run, encounter, 99);
+    sbire::BattleSetup setup = sbire::makeBattleSetup(run, encounter, 99);
     expect(setup.character == run.character(), "setup keeps character");
     expect(setup.playerMaxHp == run.maxHp(), "setup keeps max hp");
     expect(setup.playerHp == 40, "setup keeps current hp");

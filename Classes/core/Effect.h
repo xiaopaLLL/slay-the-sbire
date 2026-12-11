@@ -4,7 +4,7 @@
 
 #include "core/BattleTypes.h"
 
-namespace ember {
+namespace sbire {
 
 class BattleState;
 
@@ -16,8 +16,7 @@ public:
 
     virtual EffectKind kind() const = 0;
 
-    virtual void apply(BattleState& state,
-                       const std::string& sourceId,
+    virtual void apply(BattleState& state, const std::string& sourceId,
                        const std::string& targetId) const = 0;
 
     virtual std::string describe() const = 0;
@@ -26,9 +25,10 @@ public:
 class DamageEffect final : public Effect {
 public:
     explicit DamageEffect(int amount) : amount_(amount) {}
-    EffectKind kind() const override { return EffectKind::Damage; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Damage;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -39,9 +39,10 @@ private:
 class BlockEffect final : public Effect {
 public:
     explicit BlockEffect(int amount) : amount_(amount) {}
-    EffectKind kind() const override { return EffectKind::Block; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Block;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -52,9 +53,10 @@ private:
 class PoisonEffect final : public Effect {
 public:
     explicit PoisonEffect(int stacks) : stacks_(stacks) {}
-    EffectKind kind() const override { return EffectKind::Poison; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Poison;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -65,9 +67,10 @@ private:
 class HealEffect final : public Effect {
 public:
     explicit HealEffect(int amount) : amount_(amount) {}
-    EffectKind kind() const override { return EffectKind::Heal; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Heal;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -80,9 +83,10 @@ class DetonateEffect final : public Effect {
 public:
     DetonateEffect(int maxStacks, int damagePerStack)
         : maxStacks_(maxStacks), damagePerStack_(damagePerStack) {}
-    EffectKind kind() const override { return EffectKind::Detonate; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Detonate;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -94,9 +98,10 @@ private:
 class DrawEffect final : public Effect {
 public:
     explicit DrawEffect(int count) : count_(count) {}
-    EffectKind kind() const override { return EffectKind::Draw; }
-    void apply(BattleState& state,
-               const std::string& sourceId,
+    EffectKind kind() const override {
+        return EffectKind::Draw;
+    }
+    void apply(BattleState& state, const std::string& sourceId,
                const std::string& targetId) const override;
     std::string describe() const override;
 
@@ -104,4 +109,4 @@ private:
     int count_ = 0;
 };
 
-}  // namespace ember
+}  // namespace sbire
