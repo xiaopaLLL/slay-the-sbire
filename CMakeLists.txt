@@ -105,6 +105,7 @@ set(GAME_SOURCE
     Classes/scenes/TreasureScene.cpp
     Classes/ui/Bar.cpp
     Classes/ui/CardWidget.cpp
+    Classes/ui/EnemyWidget.cpp
 )
 
 set(GAME_HEADER
@@ -122,6 +123,7 @@ set(GAME_HEADER
     Classes/scenes/TreasureScene.h
     Classes/ui/Bar.h
     Classes/ui/CardWidget.h
+    Classes/ui/EnemyWidget.h
     Classes/ui/Theme.h
 )
 

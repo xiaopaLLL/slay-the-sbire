@@ -125,16 +125,19 @@ void testEncounters() {
     sbire::Rng rng(7);
     const auto battle = sbire::rollEncounter(sbire::NodeType::Battle, rng);
     expect(!battle.elite && !battle.boss, "normal battle is not elite/boss");
-    expect(battle.enemyId == "ash_wolf" || battle.enemyId == "corrupt_vine",
-           "normal battle uses a normal enemy");
+    expect(battle.enemies.size() == 2, "normal battle has two enemies");
+    expect(battle.enemies[0].id == "ash_wolf" || battle.enemies[0].id == "corrupt_vine",
+           "normal battle uses normal enemies");
 
     const auto elite = sbire::rollEncounter(sbire::NodeType::Elite, rng);
     expect(elite.elite, "elite encounter is marked elite");
-    expect(elite.hpBonus > 0, "elite has bonus hp");
+    expect(elite.enemies.size() == 2, "elite encounter has two enemies");
+    expect(elite.enemies[0].hpBonus > 0, "elite has bonus hp");
 
     const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, rng);
     expect(boss.boss, "boss encounter is marked boss");
-    expect(boss.enemyId == "ember_knight", "boss uses ember knight");
+    expect(boss.enemies.size() == 1, "boss encounter has one boss");
+    expect(boss.enemies[0].id == "ember_knight", "boss uses ember knight");
 }
 
 void testBattleSetup() {
@@ -142,16 +145,20 @@ void testBattleSetup() {
     run.setHp(40);
 
     sbire::Encounter encounter;
-    encounter.name = "灰烬狼";
-    encounter.enemyId = "ash_wolf";
+    encounter.name = "灰烬狼 + 腐化藤蔓";
+    encounter.enemies.push_back({"ash_wolf", 0, 0});
+    encounter.enemies.push_back({"corrupt_vine", 0, 0});
 
     sbire::BattleSetup setup = sbire::makeBattleSetup(run, encounter, 99);
     expect(setup.character == run.character(), "setup keeps character");
     expect(setup.playerMaxHp == run.maxHp(), "setup keeps max hp");
     expect(setup.playerHp == 40, "setup keeps current hp");
     expect(setup.deck.size() == run.deck().size(), "setup copies the deck");
-    expect(setup.enemy != nullptr, "setup creates an enemy");
-    expect(setup.enemy && setup.enemy->name() == "灰烬狼", "setup enemy name");
+    expect(setup.enemies.size() == 2, "setup creates both enemies");
+    expect(setup.enemies[0] && setup.enemies[0]->name() == "灰烬狼", "setup first enemy name");
+    expect(setup.enemies[1] && setup.enemies[1]->name() == "腐化藤蔓",
+           "setup second enemy name");
+    expect(setup.enemies[0]->id() != setup.enemies[1]->id(), "enemy ids must be unique");
     expect(setup.relics.size() == run.relics().size(), "setup copies relics");
 }
 
