@@ -19,7 +19,7 @@ struct BattleSetup {
     int playerMaxHp = 70;
     int playerHp = 70;
     std::vector<std::shared_ptr<Card>> deck;
-    std::unique_ptr<Enemy> enemy;
+    std::vector<std::unique_ptr<Enemy>> enemies;
     std::vector<std::unique_ptr<Relic>> relics;
     std::uint32_t seed = 12345;
 };
@@ -44,8 +44,8 @@ public:
 private:
     void beginPlayerTurn();
     void beginEnemyTurn();
-    void executeEnemyIntent();
-    void refreshEnemyIntent();
+    void executeEnemyIntent(Enemy& enemy);
+    void refreshEnemyIntents();
     void triggerRelics(RelicTrigger trigger, const Card* card = nullptr,
                        const std::string& targetId = {});
     void checkBattleEnd();

@@ -15,10 +15,12 @@
 namespace sbire {
 
 // 一场战斗的全部可变状态。字段私有，只能通过 BattleEngine 修改。
+// 敌人用 vector 保存；命令和 UI 一律通过稳定的 actor id 访问，不使用下标。
 class BattleState {
 public:
     BattleState(CharacterId character, std::string playerName, int playerMaxHp, int playerHp,
-                std::unique_ptr<Enemy> enemy, std::vector<std::shared_ptr<Card>> deck,
+                std::vector<std::unique_ptr<Enemy>> enemies,
+                std::vector<std::shared_ptr<Card>> deck,
                 std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed);
 
     BattleState(const BattleState&) = delete;
@@ -31,12 +33,20 @@ public:
         return player_;
     }
 
-    Enemy& enemy() {
-        return *enemy_;
+    std::vector<std::unique_ptr<Enemy>>& enemies() {
+        return enemies_;
     }
-    const Enemy& enemy() const {
-        return *enemy_;
+    const std::vector<std::unique_ptr<Enemy>>& enemies() const {
+        return enemies_;
     }
+
+    Enemy* enemy(const std::string& id);
+    const Enemy* enemy(const std::string& id) const;
+
+    std::vector<Enemy*> aliveEnemies();
+    std::vector<const Enemy*> aliveEnemies() const;
+    bool allEnemiesDead() const;
+    bool isEnemy(const Actor& actor) const;
 
     Deck& deck() {
         return deck_;
@@ -98,7 +108,7 @@ private:
     CharacterId character_ = CharacterId::LanternKeeper;
     std::string playerName_;
     Actor player_;
-    std::unique_ptr<Enemy> enemy_;
+    std::vector<std::unique_ptr<Enemy>> enemies_;
     Deck deck_;
     std::vector<std::unique_ptr<Relic>> relics_;
     Rng rng_;

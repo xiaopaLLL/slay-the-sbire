@@ -142,7 +142,7 @@ bool ActRunner::runBattle(const Encounter& encounter) {
                 engine_->endTurn();
                 continue;
             }
-            const auto result = engine_->playCard(index, "enemy");
+            const auto result = engine_->playCard(index, firstAliveEnemyId());
             if (!result.ok) {
                 engine_->endTurn();
             } else {
@@ -158,7 +158,7 @@ bool ActRunner::runBattle(const Encounter& encounter) {
         if (choice == 0) {
             engine_->endTurn();
         } else {
-            const auto result = engine_->playCard(choice - 1, "enemy");
+            const auto result = engine_->playCard(choice - 1, firstAliveEnemyId());
             if (!result.ok) {
                 out_ << "无法出牌：" << result.reason << "\n";
             }
@@ -205,12 +205,20 @@ std::string ActRunner::describeNode(int id) const {
 void ActRunner::printBattle(const Encounter& encounter) const {
     const auto& state = engine_->state();
     out_ << "\n----------------------------------------\n";
-    out_ << encounter.name << "  HP " << state.enemy().hp() << "/" << state.enemy().maxHp()
-         << "  护盾 " << state.enemy().block() << "  中毒 "
-         << state.enemy().status(StatusType::Poison) << "  力量 "
-         << state.enemy().status(StatusType::Strength) << "\n";
-    out_ << "意图：" << state.enemy().intent().describe(state.enemy().status(StatusType::Strength))
-         << "\n";
+    out_ << encounter.name << "\n";
+    for (const auto& enemy : state.enemies()) {
+        if (!enemy) {
+            continue;
+        }
+        out_ << "  " << (enemy->alive() ? "" : "[倒下] ") << enemy->name() << "（"
+             << enemy->id() << "）  HP " << enemy->hp() << "/" << enemy->maxHp() << "  护盾 "
+             << enemy->block() << "  中毒 " << enemy->status(StatusType::Poison) << "  力量 "
+             << enemy->status(StatusType::Strength) << "\n";
+        if (enemy->alive()) {
+            out_ << "    意图："
+                 << enemy->intent().describe(enemy->status(StatusType::Strength)) << "\n";
+        }
+    }
     out_ << state.playerName() << "  HP " << state.player().hp() << "/" << state.player().maxHp()
          << "  护盾 " << state.player().block() << "  能量 " << state.energy() << "  中毒 "
          << state.player().status(StatusType::Poison) << "  回合 " << state.turn() << "\n";
@@ -332,17 +340,30 @@ int ActRunner::chooseAutoCard() const {
     const auto& state = engine_->state();
     const auto& hand = state.deck().hand();
 
-    const Intent& intent = state.enemy().intent();
-    const bool incomingAttack =
-        intent.kind == IntentKind::Attack || intent.kind == IntentKind::AttackDefend;
-    const int incoming =
-        incomingAttack ? intent.totalDamage(state.enemy().status(StatusType::Strength)) : 0;
+    int incoming = 0;
+    for (const auto& enemy : state.enemies()) {
+        if (!enemy || !enemy->alive()) {
+            continue;
+        }
+        const Intent& intent = enemy->intent();
+        const bool incomingAttack =
+            intent.kind == IntentKind::Attack || intent.kind == IntentKind::AttackDefend;
+        if (incomingAttack) {
+            incoming += intent.totalDamage(enemy->status(StatusType::Strength));
+        }
+    }
     const bool needBlock = incoming > state.player().block() + 2;
 
     if (needBlock) {
         for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
             if (hand[i] && hand[i]->cost() <= state.energy() &&
                 hand[i]->hasEffect(EffectKind::Block)) {
+                return i;
+            }
+        }
+        // 没有护盾牌时，先用 0 费抽牌找防御牌。
+        for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
+            if (hand[i] && hand[i]->cost() == 0 && hand[i]->hasEffect(EffectKind::Draw)) {
                 return i;
             }
         }
@@ -361,6 +382,22 @@ int ActRunner::chooseAutoCard() const {
     }
 
     return -1;
+}
+
+std::string ActRunner::firstAliveEnemyId() const {
+    const auto alive = engine_->state().aliveEnemies();
+    if (alive.empty()) {
+        return {};
+    }
+
+    // 自动/控制台模式优先集火血量最低的敌人，减少每回合承受的攻击次数。
+    const Enemy* best = alive.front();
+    for (const Enemy* enemy : alive) {
+        if (enemy->hp() < best->hp()) {
+            best = enemy;
+        }
+    }
+    return best->id();
 }
 
 }  // namespace sbire

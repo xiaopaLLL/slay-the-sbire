@@ -54,7 +54,8 @@ public:
 
         Actor* target = state.findActor(targetId);
         if (target == nullptr || target == &state.player() || !target->alive()) {
-            target = &state.enemy();
+            const auto alive = state.aliveEnemies();
+            target = alive.empty() ? nullptr : alive.front();
         }
         if (target == nullptr || !target->alive()) {
             return;

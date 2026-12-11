@@ -5,6 +5,7 @@
 
 #include "core/BattleEngine.h"
 #include "core/Card.h"
+#include "core/Enemy.h"
 #include "core/Relic.h"
 #include "run/GameSession.h"
 #include "scenes/MainMenuScene.h"
@@ -12,6 +13,7 @@
 #include "scenes/RewardScene.h"
 #include "ui/Bar.h"
 #include "ui/CardWidget.h"
+#include "ui/EnemyWidget.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -51,35 +53,6 @@ void BattleScene::buildUi() {
     menu->setPosition(Vec2::ZERO);
     addChild(menu);
     menu->addChild(backItem);
-
-    // 敌人面板
-    auto* enemyPanel = sbireui::makePanel(620.0f, 270.0f, sbireui::kPanel);
-    enemyPanel->setPosition(Vec2(930.0f, 505.0f));
-    addChild(enemyPanel);
-
-    enemyNameLabel_ = sbireui::makeLabel("", 26, sbireui::kText);
-    enemyNameLabel_->setPosition(Vec2(930.0f, 600.0f));
-    addChild(enemyNameLabel_);
-
-    enemyHpBar_ = sbireui::Bar::create(540.0f, 22.0f, sbireui::kDanger);
-    enemyHpBar_->setPosition(Vec2(930.0f, 552.0f));
-    addChild(enemyHpBar_);
-
-    enemyHpLabel_ = sbireui::makeLabel("", 15, sbireui::kText);
-    enemyHpLabel_->setPosition(Vec2(930.0f, 552.0f));
-    addChild(enemyHpLabel_);
-
-    enemyStatusLabel_ = sbireui::makeLabel("", 17, sbireui::kMuted);
-    enemyStatusLabel_->setPosition(Vec2(930.0f, 508.0f));
-    addChild(enemyStatusLabel_);
-
-    intentLabel_ = sbireui::makeLabel("", 21, sbireui::kAccent);
-    intentLabel_->setPosition(Vec2(930.0f, 455.0f));
-    addChild(intentLabel_);
-
-    auto* intentHint = sbireui::makeLabel("敌人意图（行动前可见）", 12, sbireui::kMuted);
-    intentHint->setPosition(Vec2(930.0f, 425.0f));
-    addChild(intentHint);
 
     // 玩家面板
     auto* playerPanel = sbireui::makePanel(560.0f, 270.0f, sbireui::kPanel);
@@ -151,6 +124,65 @@ void BattleScene::buildUi() {
     playSelectedItem_->setPosition(Vec2(1030.0f, 36.0f));
     playSelectedItem_->setEnabled(false);
     menu->addChild(playSelectedItem_);
+
+    buildEnemyWidgets();
+}
+
+void BattleScene::buildEnemyWidgets() {
+    const auto& enemies = engine_->state().enemies();
+    const int count = static_cast<int>(enemies.size());
+    if (count == 0) {
+        return;
+    }
+
+    struct Layout {
+        float x;
+        float y;
+        float width;
+        float height;
+    };
+    std::vector<Layout> layouts;
+
+    if (count == 1) {
+        layouts.push_back({930.0f, 505.0f, 600.0f, 250.0f});
+    } else if (count == 2) {
+        layouts.push_back({790.0f, 505.0f, 290.0f, 250.0f});
+        layouts.push_back({1090.0f, 505.0f, 290.0f, 250.0f});
+    } else if (count == 3) {
+        layouts.push_back({720.0f, 505.0f, 190.0f, 250.0f});
+        layouts.push_back({930.0f, 505.0f, 190.0f, 250.0f});
+        layouts.push_back({1140.0f, 505.0f, 190.0f, 250.0f});
+    } else {
+        const int rows = (count + 1) / 2;
+        const float gap = 10.0f;
+        const float height = (250.0f - gap * static_cast<float>(rows - 1)) /
+                             static_cast<float>(rows);
+        for (int i = 0; i < count; ++i) {
+            const int row = i / 2;
+            const int col = i % 2;
+            layouts.push_back({790.0f + static_cast<float>(col) * 300.0f,
+                               630.0f - static_cast<float>(row) * (height + gap) - height / 2.0f,
+                               290.0f, height});
+        }
+    }
+
+    for (int i = 0; i < count && i < static_cast<int>(layouts.size()); ++i) {
+        const auto& enemy = enemies[static_cast<std::size_t>(i)];
+        if (!enemy) {
+            continue;
+        }
+        const Layout& layout = layouts[static_cast<std::size_t>(i)];
+        auto* widget = sbireui::EnemyWidget::create(
+            *enemy, layout.width, layout.height, [this](const std::string& id) {
+                scheduleOnce([this, id](float) { onEnemyClicked(id); }, 0.0f, "enemy-click");
+            });
+        if (widget == nullptr) {
+            continue;
+        }
+        widget->setPosition(Vec2(layout.x, layout.y));
+        addChild(widget);
+        enemyWidgets_.push_back(widget);
+    }
 }
 
 void BattleScene::refresh() {
@@ -158,19 +190,6 @@ void BattleScene::refresh() {
 
     titleLabel_->setString(session_->encounter().name + " · 第 " + std::to_string(state.turn()) +
                            " 回合");
-
-    enemyNameLabel_->setString(state.enemy().name());
-    enemyHpLabel_->setString("HP " + std::to_string(state.enemy().hp()) + "/" +
-                             std::to_string(state.enemy().maxHp()));
-    enemyHpBar_->setRatio(state.enemy().maxHp() > 0 ? static_cast<float>(state.enemy().hp()) /
-                                                          static_cast<float>(state.enemy().maxHp())
-                                                    : 0.0f);
-    enemyStatusLabel_->setString("护盾 " + std::to_string(state.enemy().block()) + "   中毒 " +
-                                 std::to_string(state.enemy().status(sbire::StatusType::Poison)) +
-                                 "   力量 " +
-                                 std::to_string(state.enemy().status(sbire::StatusType::Strength)));
-    intentLabel_->setString("意图：" + state.enemy().intent().describe(
-                                           state.enemy().status(sbire::StatusType::Strength)));
 
     playerNameLabel_->setString(state.playerName());
     playerHpLabel_->setString("HP " + std::to_string(state.player().hp()) + "/" +
@@ -211,8 +230,10 @@ void BattleScene::refresh() {
     }
     logLabel_->setString(logText);
 
+    refreshEnemyWidgets();
     refreshHand();
     updateSelectionUi();
+    updateTargeting();
 
     if (endTurnItem_ != nullptr) {
         endTurnItem_->setEnabled(state.phase() == sbire::BattlePhase::PlayerTurn &&
@@ -223,6 +244,15 @@ void BattleScene::refresh() {
         hintLabel_->setString("战斗胜利！");
     } else if (state.phase() == sbire::BattlePhase::Defeat) {
         hintLabel_->setString("战斗失败……");
+    }
+}
+
+void BattleScene::refreshEnemyWidgets() {
+    const auto& enemies = engine_->state().enemies();
+    for (std::size_t i = 0; i < enemyWidgets_.size() && i < enemies.size(); ++i) {
+        if (enemyWidgets_[i] && enemies[i]) {
+            enemyWidgets_[i]->refresh(*enemies[i]);
+        }
     }
 }
 
@@ -276,11 +306,11 @@ void BattleScene::selectCardAt(int index) {
     }
 
     const auto& hand = engine_->state().deck().hand();
-    if (index < 0 || index >= static_cast<int>(hand.size()) || !hand[static_cast<std::size_t>(index)]) {
+    if (index < 0 || index >= static_cast<int>(hand.size()) ||
+        !hand[static_cast<std::size_t>(index)]) {
         return;
     }
 
-    // 再次点击同一张牌 = 取消选择。
     if (selectedCardIndex_ == index) {
         selectedCardIndex_ = -1;
         showHint("已取消选择");
@@ -295,9 +325,26 @@ void BattleScene::selectCardAt(int index) {
     }
 
     selectedCardIndex_ = index;
-    showHint("已选中「" + card->name() + "」：" + card->description() +
-             "；点击「打出选中」确认");
+    if (card->target() == sbire::TargetType::Enemy &&
+        engine_->state().aliveEnemies().size() > 1) {
+        showHint("已选中「" + card->name() + "」；点击敌人选择目标");
+    } else {
+        showHint("已选中「" + card->name() + "」：" + card->description() +
+                 "；点击「打出选中」确认");
+    }
     refresh();
+}
+
+bool BattleScene::selectedCardNeedsTarget() const {
+    if (selectedCardIndex_ < 0) {
+        return false;
+    }
+    const auto& hand = engine_->state().deck().hand();
+    if (selectedCardIndex_ >= static_cast<int>(hand.size())) {
+        return false;
+    }
+    const auto& card = hand[static_cast<std::size_t>(selectedCardIndex_)];
+    return card && card->target() == sbire::TargetType::Enemy;
 }
 
 void BattleScene::onPlaySelected(Ref* /*sender*/) {
@@ -305,27 +352,21 @@ void BattleScene::onPlaySelected(Ref* /*sender*/) {
         return;
     }
 
-    const auto& hand = engine_->state().deck().hand();
-    if (selectedCardIndex_ >= static_cast<int>(hand.size())) {
-        selectedCardIndex_ = -1;
-        refresh();
+    if (selectedCardNeedsTarget()) {
+        const auto alive = engine_->state().aliveEnemies();
+        if (alive.empty()) {
+            showHint("没有可攻击的敌人");
+            return;
+        }
+        if (alive.size() > 1) {
+            showHint("请点击敌人选择目标");
+            return;
+        }
+        playSelectedCard(alive.front()->id());
         return;
     }
 
-    const auto card = hand[static_cast<std::size_t>(selectedCardIndex_)];
-    if (!card) {
-        selectedCardIndex_ = -1;
-        refresh();
-        return;
-    }
-
-    std::string targetId;
-    if (card->target() == sbire::TargetType::Enemy) {
-        // 当前版本只有一个敌人，自动锁定；多敌人版本会改成点击敌人选择。
-        targetId = engine_->state().enemy().id();
-    }
-
-    playSelectedCard(targetId);
+    playSelectedCard({});
 }
 
 void BattleScene::playSelectedCard(const std::string& targetId) {
@@ -340,10 +381,23 @@ void BattleScene::playSelectedCard(const std::string& targetId) {
         return;
     }
 
-    selectedCardIndex_ = -1;
+    clearSelection();
     showHint("已打出");
     refresh();
     checkOutcome();
+}
+
+void BattleScene::onEnemyClicked(const std::string& enemyId) {
+    if (transitioning_ || selectedCardIndex_ < 0 || !selectedCardNeedsTarget()) {
+        return;
+    }
+
+    const sbire::Enemy* target = engine_->state().enemy(enemyId);
+    if (target == nullptr || !target->alive()) {
+        return;
+    }
+
+    playSelectedCard(enemyId);
 }
 
 void BattleScene::updateSelectionUi() {
@@ -358,7 +412,9 @@ void BattleScene::updateSelectionUi() {
     if (selectedCardIndex_ >= 0 && !transitioning_ &&
         state.phase() == sbire::BattlePhase::PlayerTurn) {
         const auto& card = hand[static_cast<std::size_t>(selectedCardIndex_)];
-        canPlaySelected = card && state.energy() >= card->cost();
+        const bool needsTarget = card && card->target() == sbire::TargetType::Enemy;
+        const bool targetReady = !needsTarget || state.aliveEnemies().size() == 1;
+        canPlaySelected = card && state.energy() >= card->cost() && targetReady;
     }
 
     if (playSelectedItem_ != nullptr) {
@@ -366,12 +422,31 @@ void BattleScene::updateSelectionUi() {
     }
 }
 
+void BattleScene::updateTargeting() {
+    const auto& enemies = engine_->state().enemies();
+    const bool targeting =
+        selectedCardIndex_ >= 0 && selectedCardNeedsTarget() &&
+        engine_->state().aliveEnemies().size() > 1;
+
+    for (std::size_t i = 0; i < enemyWidgets_.size() && i < enemies.size(); ++i) {
+        if (enemyWidgets_[i] && enemies[i]) {
+            enemyWidgets_[i]->setTargetable(targeting && enemies[i]->alive());
+        }
+    }
+}
+
+void BattleScene::clearSelection() {
+    selectedCardIndex_ = -1;
+    updateTargeting();
+    updateSelectionUi();
+}
+
 void BattleScene::onEndTurn(Ref* /*sender*/) {
     if (transitioning_) {
         return;
     }
 
-    selectedCardIndex_ = -1;
+    clearSelection();
 
     const auto result = engine_->endTurn();
     if (!result.ok) {

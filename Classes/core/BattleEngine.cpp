@@ -6,22 +6,33 @@
 namespace sbire {
 
 void BattleEngine::start(BattleSetup setup) {
-    if (!setup.enemy) {
+    if (setup.enemies.empty()) {
         return;
+    }
+
+    std::string names;
+    for (const auto& enemy : setup.enemies) {
+        if (!enemy) {
+            continue;
+        }
+        if (!names.empty()) {
+            names += "、";
+        }
+        names += enemy->name();
     }
 
     state_ = std::make_unique<BattleState>(
         setup.character, std::move(setup.playerName), setup.playerMaxHp, setup.playerHp,
-        std::move(setup.enemy), std::move(setup.deck), std::move(setup.relics), setup.seed);
+        std::move(setup.enemies), std::move(setup.deck), std::move(setup.relics), setup.seed);
     started_ = true;
 
     state_->deck().shuffle(state_->rng());
     state_->setPhase(BattlePhase::PlayerTurn);
-    state_->addLog("战斗开始：遭遇 " + state_->enemy().name());
+    state_->addLog("战斗开始：遭遇 " + names);
 
-    // 战斗开始：先触发遗物，再让敌人计划第一个意图。
+    // 战斗开始：先触发遗物，再让所有敌人计划第一个意图。
     triggerRelics(RelicTrigger::BattleStart);
-    refreshEnemyIntent();
+    refreshEnemyIntents();
     beginPlayerTurn();
 }
 
@@ -68,8 +79,8 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
     }
 
     if (card->target() == TargetType::Enemy) {
-        const Actor* target = state_->findActor(targetId);
-        if (target == nullptr || !target->alive() || target == &state_->player()) {
+        Enemy* target = state_->enemy(targetId);
+        if (target == nullptr || !target->alive()) {
             return CommandResult::fail("目标无效");
         }
     }
@@ -84,7 +95,7 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
     state_->deck().moveToDiscard(card);
 
     // 玩家操作可能改变敌人的判断条件，立即刷新意图，保证“看到的就是要执行的”。
-    refreshEnemyIntent();
+    refreshEnemyIntents();
     checkBattleEnd();
     return CommandResult::success();
 }
@@ -122,23 +133,35 @@ CommandResult BattleEngine::endTurn() {
 
 void BattleEngine::beginEnemyTurn() {
     state_->addLog("敌方回合");
-    state_->enemy().clearBlock();  // 敌人上一回合的护盾只保护玩家回合
-    executeEnemyIntent();
 
-    checkBattleEnd();
-    if (state_->phase() == BattlePhase::Defeat) {
-        return;
+    // 按数组顺序行动；已经倒下的敌人跳过。
+    for (auto& enemy : state_->enemies()) {
+        if (!enemy || !enemy->alive()) {
+            continue;
+        }
+        enemy->clearBlock();  // 敌人上一回合的护盾只保护玩家回合
+        executeEnemyIntent(*enemy);
+        checkBattleEnd();
+        if (state_->phase() == BattlePhase::Defeat) {
+            return;
+        }
     }
 
-    // 敌人中毒：敌方回合结束时结算，无视护盾。
-    const int poison = state_->enemy().status(StatusType::Poison);
-    if (poison > 0) {
-        const int hpBefore = state_->enemy().hp();
-        state_->enemy().tickPoison();
-        const int lost = hpBefore - state_->enemy().hp();
-        state_->addLog(state_->enemy().name() + " 中毒发作：失去 " + std::to_string(lost) +
+    // 所有敌人行动完后，再统一结算敌方中毒。
+    for (auto& enemy : state_->enemies()) {
+        if (!enemy || !enemy->alive()) {
+            continue;
+        }
+        const int poison = enemy->status(StatusType::Poison);
+        if (poison <= 0) {
+            continue;
+        }
+        const int hpBefore = enemy->hp();
+        enemy->tickPoison();
+        const int lost = hpBefore - enemy->hp();
+        state_->addLog(enemy->name() + " 中毒发作：失去 " + std::to_string(lost) +
                        " 点生命（无视护盾），剩余 " +
-                       std::to_string(state_->enemy().status(StatusType::Poison)) + " 层");
+                       std::to_string(enemy->status(StatusType::Poison)) + " 层");
     }
 
     checkBattleEnd();
@@ -149,69 +172,72 @@ void BattleEngine::beginEnemyTurn() {
     state_->nextTurn();
     state_->setPhase(BattlePhase::PlayerTurn);
     beginPlayerTurn();
-    refreshEnemyIntent();
+    refreshEnemyIntents();
 }
 
-void BattleEngine::executeEnemyIntent() {
-    const Intent intent = state_->enemy().intent();
-    const int strength = state_->enemy().status(StatusType::Strength);
+void BattleEngine::executeEnemyIntent(Enemy& enemy) {
+    const Intent intent = enemy.intent();
+    const int strength = enemy.status(StatusType::Strength);
 
     switch (intent.kind) {
         case IntentKind::Attack: {
             const int damage = intent.damage + strength;
             for (int i = 0; i < intent.hits; ++i) {
                 const int dealt = state_->player().takeDamage(damage);
-                state_->addLog(state_->enemy().name() + " 使用「" + intent.label + "」，造成 " +
+                state_->addLog(enemy.name() + " 使用「" + intent.label + "」，造成 " +
                                std::to_string(dealt) + " 点伤害");
             }
             break;
         }
         case IntentKind::Defend: {
-            state_->enemy().gainBlock(intent.block);
-            state_->addLog(state_->enemy().name() + " 获得 " + std::to_string(intent.block) +
-                           " 点护盾");
+            enemy.gainBlock(intent.block);
+            state_->addLog(enemy.name() + " 获得 " + std::to_string(intent.block) + " 点护盾");
             break;
         }
         case IntentKind::Buff: {
-            state_->enemy().addStatus(StatusType::Strength, intent.strength);
-            state_->addLog(state_->enemy().name() + " 的力量 +" + std::to_string(intent.strength));
+            enemy.addStatus(StatusType::Strength, intent.strength);
+            state_->addLog(enemy.name() + " 的力量 +" + std::to_string(intent.strength));
             break;
         }
         case IntentKind::Debuff: {
             state_->player().addStatus(StatusType::Poison, intent.poison);
-            state_->addLog(state_->enemy().name() + " 施加了 " + std::to_string(intent.poison) +
-                           " 层中毒");
+            state_->addLog(enemy.name() + " 施加了 " + std::to_string(intent.poison) + " 层中毒");
             break;
         }
         case IntentKind::AttackDefend: {
             const int damage = intent.damage + strength;
             const int dealt = state_->player().takeDamage(damage);
-            state_->enemy().gainBlock(intent.block);
-            state_->addLog(state_->enemy().name() + " 使用「" + intent.label + "」，造成 " +
+            enemy.gainBlock(intent.block);
+            state_->addLog(enemy.name() + " 使用「" + intent.label + "」，造成 " +
                            std::to_string(dealt) + " 点伤害并获得 " + std::to_string(intent.block) +
                            " 点护盾");
             break;
         }
         case IntentKind::Heal: {
-            const int healed = state_->enemy().heal(intent.heal);
+            const int healed = enemy.heal(intent.heal);
             if (intent.block > 0) {
-                state_->enemy().gainBlock(intent.block);
+                enemy.gainBlock(intent.block);
             }
-            state_->addLog(
-                state_->enemy().name() + " 恢复 " + std::to_string(healed) + " 点生命" +
-                (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾" : ""));
+            state_->addLog(enemy.name() + " 恢复 " + std::to_string(healed) + " 点生命" +
+                           (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾"
+                                             : ""));
             break;
         }
         case IntentKind::Unknown:
             break;
     }
 
-    state_->enemy().advanceIntent();
+    enemy.advanceIntent();
 }
 
-void BattleEngine::refreshEnemyIntent() {
-    if (state_ && state_->enemy().alive()) {
-        state_->enemy().planIntent(*state_);
+void BattleEngine::refreshEnemyIntents() {
+    if (!state_) {
+        return;
+    }
+    for (auto& enemy : state_->enemies()) {
+        if (enemy && enemy->alive()) {
+            enemy->planIntent(*state_);
+        }
     }
 }
 
@@ -244,7 +270,7 @@ void BattleEngine::checkBattleEnd() {
         return;
     }
 
-    if (!state_->enemy().alive()) {
+    if (state_->allEnemiesDead()) {
         state_->setPhase(BattlePhase::Victory);
         state_->addLog("战斗胜利");
     } else if (!state_->player().alive()) {

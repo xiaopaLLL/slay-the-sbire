@@ -26,7 +26,13 @@ BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std
         }
     }
 
-    setup.enemy = createEnemy(encounter.enemyId, encounter.hpBonus, encounter.strengthBonus);
+    for (std::size_t i = 0; i < encounter.enemies.size(); ++i) {
+        const EnemySpawn& spawn = encounter.enemies[i];
+        if (auto enemy = createEnemy(spawn.id, "enemy_" + std::to_string(i), spawn.hpBonus,
+                                     spawn.strengthBonus)) {
+            setup.enemies.push_back(std::move(enemy));
+        }
+    }
 
     for (const auto& id : run.relics()) {
         if (auto relic = createRelic(id)) {
