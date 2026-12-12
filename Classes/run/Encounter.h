@@ -9,9 +9,9 @@ namespace sbire {
 
 class Rng;
 
-// 一个敌人的生成参数：模板 ID + 该场战斗中的唯一 actorId。
+// 这里仅保存敌人模板 ID 和数值修正。makeBattleSetup() 按列表位置分配本场实例 ID。
 struct EnemySpawn {
-    std::string id;
+    std::string id;  // 例如 ash_wolf。出牌时使用的 enemy_0 则由战斗组装生成。
     int hpBonus = 0;
     int strengthBonus = 0;
 };

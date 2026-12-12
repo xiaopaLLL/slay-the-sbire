@@ -37,7 +37,7 @@ int Actor::takeDamage(int amount, bool ignoreBlock) {
     return dealt;
 }
 
-// 护盾只增不减；清零由 clearBlock/setBlock 在回合开始时处理。
+// 这里只累加正数。承伤时 takeDamage 消耗护盾，跨回合保留量由引擎决定。
 void Actor::gainBlock(int amount) {
     if (amount > 0) {
         block_ += amount;

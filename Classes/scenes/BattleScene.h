@@ -27,10 +27,11 @@ public:
     CREATE_FUNC(BattleScene);
 
 private:
+    // 仅描述画面。能否继续出牌还要看引擎阶段与挂起的结束回合请求。
     enum class ResolveVisualState {
-        Idle,
-        FlyingIn,
-        Finishing,
+        Idle,       // 下一帧检查队首或结束回合请求。
+        FlyingIn,   // 正在展示队首，尚未扣血或加盾。
+        Finishing,  // 这一张已出队，等待画面退场。
     };
 
     void buildUi();
@@ -85,5 +86,6 @@ private:
     ResolveVisualState visualState_ = ResolveVisualState::Idle;
     float resolveTimer_ = 0.0f;
     std::string activeCardName_;
+    // 按成功入队顺序记录手牌坐标，开始飞入就取走一个，长度可能与引擎队列不同。
     std::deque<cocos2d::Vec2> queuedStartPositions_;
 };

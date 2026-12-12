@@ -59,6 +59,8 @@ public:
             return;
         }
 
+        // 牌效可能已击倒原目标，自身技能也可能没有传入目标。此时按列表顺序找活敌人。
+        // 若调用方为自身技能传了有效的敌人 ID，毒瓶仍会优先使用它。
         Actor* target = state.findActor(targetId);
         if (target == nullptr || target == &state.player() || !target->alive()) {
             const auto alive = state.aliveEnemies();

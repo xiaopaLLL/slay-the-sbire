@@ -29,12 +29,14 @@ BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std
     setup.playerHp = run.hp();
     setup.seed = seed;
 
+    // 整局按张保存 ID，重复 ID 也要逐张创建。战斗中洗牌、弃牌不改变整局牌组。
     for (const auto& id : run.deck()) {
         if (auto card = CardLibrary::create(id)) {
             setup.deck.push_back(std::move(card));
         }
     }
 
+    // 同种敌人也能靠原始位置区分。未知模板会被跳过，因此实例 ID 的数字可能不连续。
     for (std::size_t i = 0; i < encounter.enemies.size(); ++i) {
         const EnemySpawn& spawn = encounter.enemies[i];
         if (auto enemy = createEnemy(spawn.id, "enemy_" + std::to_string(i), spawn.hpBonus,
@@ -43,6 +45,7 @@ BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std
         }
     }
 
+    // 保持获得顺序，供引擎依次分发回调。获得时增加的生命上限已经计入 run.maxHp()。
     for (const auto& id : run.relics()) {
         if (auto relic = createRelic(id)) {
             setup.relics.push_back(std::move(relic));

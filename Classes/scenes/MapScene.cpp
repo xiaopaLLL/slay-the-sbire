@@ -98,7 +98,7 @@ bool MapScene::init() {
     hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 586.0f));
     addChild(hint, 10);
 
-    // 可滚动地图：ClippingNode 只显示窗口区域，mapLayer_ 在窗口内上下移动。
+    // 可视区域由上下两块遮罩限定。遮罩只负责显示，点击范围另由 isNodeVisible() 判断。
     const float viewportHeight = kViewportTop - kViewportBottom;
     const float contentHeight = kBaseY + map.bossRow() * kRowGap + 50.0f;
     maxScroll_ = std::max(0.0f, contentHeight - viewportHeight);
@@ -235,7 +235,7 @@ void MapScene::onExit() {
 
 void MapScene::updateScrollPosition() {
     if (mapLayer_ != nullptr) {
-        // scrollOffset_ 0 = 看底部起点；越大，地图越往上移。
+        // 偏移量为 0 时显示底部起点。偏移越大，地图层向下移动，露出更高的行。
         mapLayer_->setPositionY(kViewportBottom - scrollOffset_);
     }
     if (scrollThumb_ != nullptr) {

@@ -1,7 +1,7 @@
 // =============================================================================
 // 文件：Classes/run/ActRunner.cpp
 // 职责：控制台版单层流程控制器实现。
-// 说明：沿 RunMap 单条直线依次处理战斗/精英/宝箱/营火/首领，战后发卡和遗物。
+// 说明：沿 RunMap 的可选分支推进，处理战斗、营火、宝箱和战后奖励。
 // 调用关系：main_console -> ActRunner -> RunMap/Encounter/BattleBuilder/
 //           BattleEngine/CardLibrary/RelicLibrary。
 // =============================================================================
@@ -37,9 +37,8 @@ ActRunner::ActRunner(std::istream& in, std::ostream& out, bool autoPlay, std::ui
 
 ActRunner::~ActRunner() = default;
 
-// 控制台版的“总流程”。
-// 它等价于 GUI 的 MainMenu -> MapScene -> BattleScene/RestScene/TreasureScene
-// -> RewardScene -> MapScene -> ... -> ResultScene，只是用循环和终端输出实现。
+// 控制台用循环驱动整局，独立于图形版 GameSession。
+// 两端共用地图和单场战斗引擎，也共用结算规则。目标和奖励的选择方式各自实现。
 bool ActRunner::run() {
     // 读取角色定义，仅用于打印标题和最终统计。
     const CharacterDef& character = characterDef(run_.character());
@@ -54,7 +53,7 @@ bool ActRunner::run() {
     // 主循环：只要首领还没被访问、玩家还活着，就继续走下一个节点。
     // 每次循环对应 GUI 中 MapScene 的一次节点选择。
     while (!map_.bossVisited() && run_.hp() > 0) {
-        // 函数调用：RunMap::available() 返回当前唯一可进入的节点。
+        // 初始只能进入起点，之后可选当前节点的未访问后继。自动模式取第一项。
         const auto options = map_.available();
         if (options.empty()) {
             out_ << "\n[错误] 地图没有可前进的节点。\n";
@@ -237,7 +236,7 @@ bool ActRunner::runBattle(const Encounter& encounter) {
     return false;
 }
 
-// 打印 5 行地图、已访问标记和当前可选节点。
+// 从起点行打印到首领行，行数随地图配置变化。
 // 对应 GUI MapScene 的节点/连线绘制。
 void ActRunner::printMap() const {
     out_ << "\n----------------------------------------\n";
@@ -475,8 +474,8 @@ int ActRunner::chooseAutoCard() const {
     return -1;
 }
 
-// 自动/控制台目标选择：优先集火血量最低的存活敌人，减少每回合受击次数。
-// GUI 中由玩家点击 EnemyWidget 选择目标，不走这个函数。
+// 手动和自动模式都选生命最低的存活敌人，同血量取列表中靠前的一个。
+// 自身牌也会带这个 ID。图形版自身牌传空串，两端的「毒瓶」可能因此选中不同敌人。
 std::string ActRunner::firstAliveEnemyId() const {
     const auto alive = engine_->state().aliveEnemies();
     if (alive.empty()) {

@@ -42,13 +42,13 @@ void GameSession::startNewRun(CharacterId character, std::uint32_t seed) {
     bossDefeated_ = false;
 }
 
-// 地图节点入口：标记节点；战斗节点创建 Encounter + BattleEngine，
-// 营火/宝箱只返回 true，由对应 Scene 处理。
+// MapScene 负责界面可见性与切场景，RunMap 决定此刻能沿哪条边走。
 bool GameSession::enterNode(int nodeId) {
     if (!map_.canEnter(nodeId)) {
         return false;
     }
 
+    // 地图记录的是“已进入”。进入首领节点时战斗尚未开始，通关要看战斗结果。
     map_.enter(nodeId);
     battle_.reset();
     encounter_ = Encounter{};
@@ -58,10 +58,12 @@ bool GameSession::enterNode(int nodeId) {
         return true;
     }
 
-    encounter_ = rollEncounter(type, rng_);// 生成敌人数组和显示名，encounter里包含敌人id、生命加成、力量加成等信息
-    BattleSetup setup = makeBattleSetup(run_, encounter_, rng_.nextInt(1, 1000000));// 组装战斗设置，包括角色、生命、牌组、遗物和敌人数组，保存为setup，作为start函数的参数
-    battle_ = std::make_unique<BattleEngine>();// 创建战斗引擎对象，保存为battle_，作为GameSession的成员变量
-    battle_->start(std::move(setup));// 创建战斗引擎并启动战斗，传入组装好的setup
+    // 整局随机数决定遭遇并给本场分配种子。之后洗牌、抽牌使用 BattleState 自己的 Rng。
+    encounter_ = rollEncounter(type, rng_);
+    BattleSetup setup = makeBattleSetup(run_, encounter_, rng_.nextInt(1, 1000000));
+    battle_ = std::make_unique<BattleEngine>();
+    // 这里依赖遭遇至少组装出一个敌人。空列表会让 start() 提前返回，无法读取 state()。
+    battle_->start(std::move(setup));
     return true;
 }
 

@@ -16,7 +16,7 @@
 
 namespace sbire {
 
-// 把卡牌放入抽牌堆；BattleEngine::start 在洗牌前批量调用。
+// BattleState 构造时逐张装入抽牌堆，随后 BattleEngine::start 洗牌。
 void Deck::addCard(std::shared_ptr<Card> card) {
     if (card) {
         drawPile_.push_back(std::move(card));

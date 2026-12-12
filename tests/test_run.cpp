@@ -92,7 +92,16 @@ void testRunState() {
     expect(!run.addRelic("ash_charm"), "duplicate relic should be rejected");
     expect(!run.addRelic("not_a_relic"), "unknown relic should be rejected");
 
+    expect(run.addCard("heavy_strike"), "another copy of a known card should be accepted");
+    expect(std::count(run.deck().begin(), run.deck().end(), "heavy_strike") == 2 &&
+               run.cardsAdded() == 2,
+           "duplicate cards count as separate additions");
+
+    run.setHp(-1);
+    expect(run.hp() == 0, "negative hp should clamp to zero");
     run.setHp(20);
+    run.heal(-5);
+    expect(run.hp() == 20, "non-positive healing should have no effect");
     run.heal(100);
     expect(run.hp() == 78, "heal should clamp to max");
     run.setHp(200);

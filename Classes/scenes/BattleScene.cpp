@@ -63,7 +63,8 @@ bool BattleScene::init() {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
-    engine_ = &session_->battle();// session_->battle() 返回 BattleEngine*，指向当前战斗的引擎实例。
+    // battle() 返回引用。场景只借用地址，引擎的所有权仍归 GameSession。
+    engine_ = &session_->battle();
 
     sbireui::addBackground(this);
     buildUi();
@@ -239,7 +240,8 @@ void BattleScene::buildEnemyWidgets() {
     }
 }
 
-// 每帧驱动异步出牌：FlyingIn 计时 → resolveNextCard() → 下一张/结束回合。
+// 出牌分帧推进，全部在主线程执行。FlyingIn 时牌仍在队首，Finishing 时已完成规则结算。
+// 只有飞入计时结束和空队列处理挂起的结束回合两处会调用 resolveNextCard()。
 void BattleScene::update(float dt) {
     if (engine_ == nullptr || !engine_->started()) {
         return;
@@ -278,6 +280,7 @@ void BattleScene::update(float dt) {
             if (step.battleEnded) {
                 queuedStartPositions_.clear();
             }
+            // 以实际结算结果为准。队尾被胜利取消的牌不会触发音效。
             if (step.resolved && step.card) {
                 sbireui::AudioService::instance().playCardSfx(*step.card);
                 showHint("已结算「" + step.card->name() + "」");
@@ -542,6 +545,7 @@ void BattleScene::onPlaySelected(Ref* /*sender*/) {
         return;
     }
 
+    // 自身牌的效果按 sourceId 找玩家。空目标也会传给出牌遗物，毒瓶会另选存活敌人。
     playSelectedCard({});
 }
 
@@ -563,6 +567,7 @@ void BattleScene::playSelectedCard(const std::string& targetId) {
         return;
     }
 
+    // 入队成功后手牌下标已变化。这里只保存动画起点，真正的牌由引擎队列持有。
     queuedStartPositions_.push_back(startPos);
     clearSelection();
     showHint("已加入结算队列（待结算 " + std::to_string(engine_->playQueue().size()) + " 张）");
@@ -596,7 +601,7 @@ void BattleScene::beginResolveVisual(const sbire::Card& card, const Vec2& startP
     activeCardNode_->runAction(flyIn);
 }
 
-// 飞牌结束：销毁临时节点，进入 Finishing 状态。
+// 规则结算已结束。这里只启动退场动画，update() 计时结束后再移除临时节点。
 void BattleScene::finishActiveCardVisual() {
     if (activeCardNode_ == nullptr) {
         return;

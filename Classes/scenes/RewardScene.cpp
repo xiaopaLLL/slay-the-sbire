@@ -167,7 +167,7 @@ void RewardScene::finishChoice(const std::string& message) {
     }
 }
 
-// 回 MapScene，继续直线路线。
+// 回到地图，沿刚完成的节点选择下一条分支。
 void RewardScene::onContinue(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }

@@ -2,7 +2,7 @@
 // 文件：Classes/core/BattleState.cpp
 // 职责：单场战斗状态容器实现。
 // 说明：保存玩家、敌人数组、牌堆、遗物、能量、阶段和日志，并提供 actor 查找。
-// 调用关系：由 BattleEngine 独占修改；UI/控制台只读访问。
+// 调用关系：BattleEngine 持有并调度。牌效和遗物通过可写引用修改战况，界面读取结果。
 // =============================================================================
 
 #include "core/BattleState.h"
@@ -14,7 +14,7 @@
 
 namespace sbire {
 
-// 构造：玩家 Actor 用最大生命初始化；敌人/牌组/遗物从 BattleSetup 移动进来。
+// 玩家沿用开战前的剩余生命。战斗中的受伤和治疗要等流程层显式写回才会影响 RunState。
 BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp,
                          int playerHp, std::vector<std::unique_ptr<Enemy>> enemies,
                          std::vector<std::shared_ptr<Card>> deck,

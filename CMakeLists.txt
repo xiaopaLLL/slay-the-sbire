@@ -255,7 +255,6 @@ endif()
 # 无图形界面的完整一层流程：sbire_console.exe
 #   sbire_console.exe                         手动玩（守灯人）
 #   sbire_console.exe --auto --seed 42        自动演示 / 回归
-#   sbire_console.exe --character incense     选择焚香师
 # ---------------------------------------------------------------------------
 add_executable(sbire_console
     Classes/console/main_console.cpp

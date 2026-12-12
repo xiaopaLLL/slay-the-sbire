@@ -12,7 +12,7 @@
 
 namespace sbire {
 
-// 建立新战斗，重置上一场的队列和结束回合请求，再进入首个玩家回合。
+// 空敌人列表会原样返回，已有战斗也不会被重置。新引擎须成功开战后才能读取 state()。
 void BattleEngine::start(BattleSetup setup) {
     if (setup.enemies.empty()) {
         return;
@@ -131,6 +131,7 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
             return step;
         }
 
+        // 同一目标可能被前一张牌击倒。单体敌人牌仅在结算前检查并按需改选，牌内各效果共用该 ID。
         std::string targetId = entry.targetId;
         if (entry.card->target() == TargetType::Enemy) {
             const Enemy* target = state_->enemy(targetId);
@@ -353,7 +354,8 @@ void BattleEngine::refreshEnemyIntents() {
     }
 }
 
-// 按获得顺序调用对应的遗物回调，出牌回调需要卡牌和实际目标 ID。
+// switch 看的是引擎传入的事件。每件遗物都收到对应回调，未重写时执行基类空实现。
+// Relic::trigger() 只提供标记，在这里不参与筛选。
 void BattleEngine::triggerRelics(RelicTrigger trigger, const Card* card,
                                  const std::string& targetId) {
     for (auto& relic : state_->relics()) {
