@@ -88,9 +88,9 @@ bool ActRunner::run() {
         }
 
         // 场景分支 1：营火。对应 GUI 的 RestScene。
-        // 函数调用：RunState::heal() 恢复 30% 最大生命。
+        // 输出实际恢复量，接近满血时不能把整份基础恢复量都记入日志。
         if (node.type == NodeType::Rest) {
-            const int healed = std::max(1, run_.maxHp() * 3 / 10);
+            const int healed = run_.restHealAmount();
             run_.heal(healed);
             out_ << "营火：恢复 " << healed << " 点生命，当前 " << run_.hp() << "/" << run_.maxHp()
                  << "\n";
@@ -110,16 +110,15 @@ bool ActRunner::run() {
         out_ << "遭遇：" << encounter.name << "\n";
 
         // 函数调用：runBattle() 创建 BattleEngine、组装 BattleSetup、跑完整场战斗。
-        if (!runBattle(encounter)) {
+        const bool won = runBattle(encounter);
+        // 与图形版共用一次性结算。未分胜负时不会写入进度。
+        run_.settleBattle(nodeId, engine_->state());
+        if (!won) {
             out_ << "\n[失败] " << encounter.name << " 击败了你。\n";
             out_ << "本次挑战结束。\n";
             return false;
         }
 
-        // 战斗胜利：把战斗内 HP 同步回 RunState，并记录胜场。
-        // 对应 GUI 中 GameSession::syncBattleHp()/recordBattleWin()。
-        run_.setHp(engine_->state().player().hp());
-        run_.recordBattleWon();
         out_ << "\n[胜利] 当前生命：" << run_.hp() << "/" << run_.maxHp() << "\n";
 
         // 场景分支 4：首领胜利 -> 通关结算（GUI 为 ResultScene(true)）。

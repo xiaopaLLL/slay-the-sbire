@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "core/BattleState.h"
 #include "data/CardLibrary.h"
 #include "data/CharacterLibrary.h"
 #include "data/RelicLibrary.h"
@@ -32,6 +33,7 @@ void RunState::startNewRun(CharacterId character) {
     relics_.clear();
     cardsAdded_ = 0;
     battlesWon_ = 0;
+    settledBattleNodes_.clear();
 
     if (!def.startingRelic.empty()) {
         addRelic(def.startingRelic);
@@ -43,11 +45,34 @@ void RunState::setHp(int hp) {
     hp_ = std::max(0, std::min(hp, maxHp_));
 }
 
-// 营火/卡牌治疗；不超过最大生命。
+// 营火等战斗外治疗，最多回满。
 void RunState::heal(int amount) {
     if (amount > 0) {
         hp_ = std::min(maxHp_, hp_ + amount);
     }
+}
+
+int RunState::restHealAmount() const {
+    const int base = std::max(1, maxHp_ * 3 / 10);
+    return std::min(base, maxHp_ - hp_);
+}
+
+bool RunState::settleBattle(int nodeId, const BattleState& battle) {
+    const auto phase = battle.phase();
+    if (nodeId < 0 || (phase != BattlePhase::Victory && phase != BattlePhase::Defeat)) {
+        return false;
+    }
+
+    // insert 的第二个返回值表示是否首次插入。先防重再写生命，防止旧战斗
+    // 覆盖领奖后的生命加成，也避免同一场胜利被累计两次。
+    if (!settledBattleNodes_.insert(nodeId).second) {
+        return false;
+    }
+    setHp(battle.player().hp());
+    if (phase == BattlePhase::Victory) {
+        ++battlesWon_;
+    }
+    return true;
 }
 
 // 战后加卡：先校验 ID 合法，再写入牌组并增加 cardsAdded_。

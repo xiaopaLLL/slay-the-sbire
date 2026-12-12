@@ -1,7 +1,7 @@
 // =============================================================================
 // 文件：tests/test_run.cpp
 // 职责：关卡流程与内容库测试。
-// 说明：覆盖角色、卡牌奖励池、RunState、RunMap、Encounter、BattleBuilder。
+// 说明：覆盖角色、卡牌奖励池、地图、战斗组装和跨战斗结算。
 // 调用关系：链接 core + data + run；不依赖 Cocos2d-x。
 // =============================================================================
 
@@ -10,6 +10,7 @@
 #include <iostream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/BattleEngine.h"
@@ -20,6 +21,7 @@
 #include "data/RelicLibrary.h"
 #include "run/BattleBuilder.h"
 #include "run/Encounter.h"
+#include "run/GameSession.h"
 #include "run/RunMap.h"
 #include "run/RunState.h"
 
@@ -217,6 +219,104 @@ void testBattleSetup() {
     expect(setup.relics.size() == run.relics().size(), "setup copies relics");
 }
 
+void testRestHealing() {
+    auto& session = sbire::GameSession::instance();
+    session.startNewRun(sbire::CharacterId::LanternKeeper, 42);
+    auto& run = session.run();
+    for (const int hp : {40, 68, 70}) {
+        run.setHp(hp);
+        const int preview = session.restHealAmount();
+        expect(preview == std::min(21, 70 - hp), "rest preview uses missing hp");
+        session.rest();
+        expect(run.hp() - hp == preview, "rest preview equals actual healing");
+    }
+    run.addRelic("ash_charm");
+    run.setHp(40);
+    expect(session.restHealAmount() == 23, "rest uses the increased maximum and rounds down");
+}
+
+void testSettlementLifecycle() {
+    sbire::RunState run;
+    sbire::BattleState result(run.character(), "守灯人", 70, 48, {}, {}, {}, 42);
+    result.setPhase(sbire::BattlePhase::PlayerTurn);
+    expect(!run.settleBattle(3, result) && run.hp() == 70, "ignore an unfinished fight");
+    result.setPhase(sbire::BattlePhase::Victory);
+    expect(!run.settleBattle(-1, result), "a missing node cannot be settled");
+    expect(run.settleBattle(3, result), "the first win counts");
+    result.player().takeDamage(11);
+    expect(run.settleBattle(6, result) && run.battlesWon() == 2, "another node counts");
+    expect(!run.settleBattle(3, result) && run.battlesWon() == 2, "an earlier node stays settled");
+
+    run.startNewRun(sbire::CharacterId::LanternKeeper);
+    result.setPhase(sbire::BattlePhase::Defeat);
+    result.player().takeDamage(result.player().hp());
+    expect(run.settleBattle(3, result), "new runs can reuse node ids");
+    expect(run.hp() == 0 && run.battlesWon() == 0, "defeat writes hp without a win");
+    expect(!run.settleBattle(3, result), "defeat is only settled once");
+}
+
+// 用一只 6 点生命的灰烬狼固定胜负。空过一回合再打斩击，确保战斗和整局生命不同。
+void testRunStateAcrossBattles() {
+    auto& session = sbire::GameSession::instance();
+    session.startNewRun(sbire::CharacterId::LanternKeeper, 42);
+    auto& run = session.run();
+    const auto initialDeck = run.deck();
+    const auto initialRelics = run.relics();
+    expect(!session.settleBattle(), "no battle to settle before entering a node");
+    run.setHp(50);
+    session.enterNode(session.map().startNodeId());
+    const auto options = session.map().available();
+    if (options.empty() || !session.enterNode(options.front()) || !session.hasBattle()) {
+        expect(false, "first map branch should start a battle");
+        return;
+    }
+
+    sbire::Encounter first;
+    first.enemies.push_back({"ash_wolf", -38, 0});
+    auto setup = sbire::makeBattleSetup(run, first, 42);
+    setup.deck = {sbire::CardLibrary::create("strike")};
+    auto& battle = session.battle();
+    battle.start(std::move(setup));
+    expect(battle.endTurn().ok, "let the wolf attack");
+    expect(!session.settleBattle() && run.hp() == 50, "no writeback during player turn");
+    expect(battle.playCard(0, "enemy_0").ok, "play the finishing strike");
+    battle.resolveNextCard();
+    expect(session.settleBattle() && run.hp() == 48, "write back remaining hp on victory");
+    expect(!session.bossDefeated(), "a regular win is not a boss clear");
+    expect(session.claimCard("heavy_strike"), "claim the card reward");
+    expect(session.claimRelic("ash_charm"), "claim the relic reward");
+    expect(!session.claimRelic("ash_charm"), "a duplicate charm should have no effect");
+    expect(!session.settleBattle(), "reject a second settlement after rewards");
+    expect(run.hp() == 56 && run.maxHp() == 78, "a stale battle cannot overwrite the charm");
+    expect(run.cardsAdded() == 1 && run.battlesWon() == 1, "count this battle only once");
+    expect(run.relics() == std::vector<std::string>{"ember_lamp", "ash_charm"},
+           "relic order should follow acquisition order");
+
+    sbire::Encounter encounter;
+    encounter.enemies.push_back({"ash_wolf", 0, 0});
+    sbire::BattleEngine engine;
+    engine.start(sbire::makeBattleSetup(run, encounter, 42));
+    expect(engine.started(), "the next battle should start");
+    if (!engine.started()) {
+        return;
+    }
+    const auto& state = engine.state();
+    expect(state.player().hp() == 56 && state.player().maxHp() == 78,
+           "the new battle inherits hp without applying the charm again");
+    expect(state.deck().totalSize() == static_cast<int>(initialDeck.size()) + 1,
+           "the next battle includes the reward card");
+    // 空过一轮，灰烬狼攻击 7，余烬灯给的 5 点护盾先抵扣。
+    expect(engine.endTurn().ok, "the wolf should get a turn");
+    expect(state.player().hp() == 54 && run.hp() == 56,
+           "damage changes only the combat actor until the caller writes hp back");
+
+    session.startNewRun(sbire::CharacterId::LanternKeeper, 42);
+    expect(run.hp() == 70 && run.maxHp() == 70, "restart clears the charm bonus");
+    expect(run.deck() == initialDeck && run.relics() == initialRelics,
+           "restart restores the original cards and relics");
+    expect(run.cardsAdded() == 0 && run.battlesWon() == 0, "restart clears both counters");
+}
+
 }  // namespace
 
 // 测试入口：覆盖内容库、RunState、地图、遭遇和 BattleBuilder。
@@ -227,6 +327,9 @@ int main() {
     testRunMap();
     testEncounters();
     testBattleSetup();
+    testRestHealing();
+    testSettlementLifecycle();
+    testRunStateAcrossBattles();
 
     if (g_failures == 0) {
         std::cout << "All run tests passed.\n";

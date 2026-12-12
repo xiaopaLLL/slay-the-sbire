@@ -231,10 +231,11 @@ if(MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
-# 一层通关流程测试：角色 / 卡库 / RunState / 地图 / BattleSetup。
+# 一层流程测试，含图形版会话的战斗结算。GameSession 本身不依赖 Cocos。
 # ---------------------------------------------------------------------------
 add_executable(run_tests
     tests/test_run.cpp
+    Classes/run/GameSession.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}

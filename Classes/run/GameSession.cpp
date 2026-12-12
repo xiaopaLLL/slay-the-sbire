@@ -70,19 +70,19 @@ NodeType GameSession::currentNodeType() const {
     return current < 0 ? NodeType::Start : map_.node(current).type;
 }
 
-// 战斗结束把 BattleState 的玩家 HP 写回 RunState。
-void GameSession::syncBattleHp() {
-    if (battle_) {
-        run_.setHp(battle_->state().player().hp());
+// 先让 RunState 统一写回生命和胜场。首领标记属于图形版会话，只有首领胜利才更新。
+bool GameSession::settleBattle() {
+    if (!battle_ || !battle_->started()) {
+        return false;
     }
-}
-
-// 记录胜场；首领胜利时设置 bossDefeated_。
-void GameSession::recordBattleWin() {
-    run_.recordBattleWon();
-    if (encounter_.boss && battle_ && battle_->state().phase() == BattlePhase::Victory) {
+    const auto& state = battle_->state();
+    if (!run_.settleBattle(map_.currentNode(), state)) {
+        return false;
+    }
+    if (encounter_.boss && state.phase() == BattlePhase::Victory) {
         bossDefeated_ = true;
     }
+    return true;
 }
 
 // 战后奖励：用 GameSession 的 Rng 从角色奖励池抽 count 张。
@@ -115,9 +115,9 @@ bool GameSession::claimRelic(const std::string& id) {
     return run_.addRelic(id);
 }
 
-// 营火恢复量：最大生命的 30%，至少 1。
+// 界面显示本次实际能恢复的点数。
 int GameSession::restHealAmount() const {
-    return std::max(1, run_.maxHp() * 3 / 10);
+    return run_.restHealAmount();
 }
 
 // 执行营火恢复；RestScene 调用后回地图。

@@ -1,11 +1,14 @@
 #pragma once
 
+#include <set>
 #include <string>
 #include <vector>
 
 #include "core/BattleTypes.h"
 
 namespace sbire {
+
+class BattleState;
 
 // 一整层（Act）的持久状态：角色、生命、牌组、遗物。
 // 单场战斗的临时状态在 BattleState 里，战斗结束后只把 hp 带回 RunState。
@@ -27,6 +30,9 @@ public:
     void setHp(int hp);
     void heal(int amount);
 
+    // 营火预览、实际治疗和控制台日志共用此值。满血时返回 0。
+    int restHealAmount() const;
+
     const std::vector<std::string>& deck() const {
         return deck_;
     }
@@ -44,9 +50,9 @@ public:
     int battlesWon() const {
         return battlesWon_;
     }
-    void recordBattleWon() {
-        ++battlesWon_;
-    }
+    // 同一局的每个地图节点只能进入一次，因此用节点 ID 识别战斗。
+    // 首次结算胜利或失败才写回生命，只有胜利才计数。返回 false 表示没有改动。
+    bool settleBattle(int nodeId, const BattleState& battle);
 
 private:
     CharacterId character_ = CharacterId::LanternKeeper;
@@ -56,6 +62,7 @@ private:
     std::vector<std::string> relics_;
     int cardsAdded_ = 0;
     int battlesWon_ = 0;
+    std::set<int> settledBattleNodes_;  // 含胜利和失败，重开后节点 ID 可以重新使用。
 };
 
 }  // namespace sbire

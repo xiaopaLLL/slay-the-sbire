@@ -700,26 +700,21 @@ void BattleScene::onEndTurn(Ref* /*sender*/) {
     checkOutcome();
 }
 
-// 胜负检查：胜利/失败后禁用输入，延时切到 RewardScene/ResultScene。
+// 出牌和结束回合都可能触发检查。会话只接受一次结算，场景只安排一次转场。
 void BattleScene::checkOutcome() {
-    const auto phase = engine_->state().phase();
-    if (phase == sbire::BattlePhase::Victory && !transitioning_) {
-        transitioning_ = true;
-        pendingClickIndex_ = -1;
-        queuedStartPositions_.clear();
-        clearSelection();
-        session_->syncBattleHp();
-        session_->recordBattleWin();
-        refresh();
+    if (transitioning_ || !session_->settleBattle()) {
+        return;
+    }
+
+    transitioning_ = true;
+    pendingClickIndex_ = -1;
+    queuedStartPositions_.clear();
+    clearSelection();
+    refresh();
+    if (engine_->state().phase() == sbire::BattlePhase::Victory) {
         hintLabel_->setString("战斗胜利！");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onVictoryTransition, this), 0.9f, "victory");
-    } else if (phase == sbire::BattlePhase::Defeat && !transitioning_) {
-        transitioning_ = true;
-        pendingClickIndex_ = -1;
-        queuedStartPositions_.clear();
-        clearSelection();
-        session_->syncBattleHp();
-        refresh();
+    } else {
         hintLabel_->setString("战斗失败……");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onDefeatTransition, this), 1.0f, "defeat");
     }

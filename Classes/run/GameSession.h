@@ -51,8 +51,8 @@ public:
     bool hasBattle() const {
         return battle_ != nullptr;
     }
-    void syncBattleHp();
-    void recordBattleWin();
+    // 仅首次结算已分胜负的本场战斗时返回 true。场景据此安排转场。
+    bool settleBattle();
     bool bossDefeated() const {
         return bossDefeated_;
     }
