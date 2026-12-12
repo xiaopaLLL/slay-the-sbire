@@ -5,41 +5,26 @@
 ```mermaid
 graph TD
     CLIENT["界面 / 控制台"] -->|调用| ENGINE["BattleEngine"]
-    TYPES["BattleTypes.h"] -. 提供共用类型 .-> ENGINE
-    ENGINE -->|持有并读写| STATE["BattleState<br/>phase、turn、单位、牌堆、能量"]
-    ENGINE -->|持有| QUEUE["playQueue_ 和 pendingEndTurn_<br/>queueState() 返回 CardPlayQueueState"]
+    TYPES["BattleTypes.h<br/>阶段枚举和返回类型"] -. 提供类型 .-> ENGINE
+    ENGINE -->|"phase() / turn() 读取，setPhase() / nextTurn() 更新"| STATE["BattleState<br/>phase：BattlePhase · turn：int"]
+    ENGINE -->|对外查询| VIEW["state() → const BattleState&amp;<br/>queueState() → CardPlayQueueState"]
 
-    ENGINE --> START["start()"]
-    START -->|有敌人条目| INIT["创建 State → setPhase(PlayerTurn) → beginPlayerTurn()"]
-    START -->|敌人列表为空| STOP["直接返回"]
+    ENGINE -->|"start(BattleSetup)，敌人列表非空"| PLAYER["创建 BattleState<br/>BattleStart → PlayerTurn · turn = 1"]
+    PLAYER --> PLAY["playCard(handIndex, targetId)<br/>校验通过则扣费入队<br/>返回 CommandResult"]
+    PLAYER --> END_TURN{"endTurn() 受理后<br/>待结算队列为空？<br/>返回 CommandResult"}
+    END_TURN -->|队列空：当次执行| ENEMY_TURN["executeEndTurnNow()<br/>setPhase(EnemyTurn) · turn 保持当轮"]
+    END_TURN -->|有牌：先登记等待，仍在 PlayerTurn| STEP["resolveNextCard()<br/>有牌时结算一张<br/>返回 CardPlayStepResult"]
+    PLAY -->|入队后由调用方推进| STEP
+    STEP -->|队列空、有等待请求且仍在 PlayerTurn| ENEMY_TURN
 
-    ENGINE --> PLAY["playCard()"]
-    PLAY -->|校验通过| ENQUEUE["takeFromHand() → spendEnergy() → enqueueBack()<br/>返回 CommandResult"]
-    ENGINE --> END_TURN{"endTurn() 受理后<br/>待结算队列为空？"}
-    END_TURN -->|空：当次调用| MERGE["executeEndTurnNow()"]
-    END_TURN -->|有牌：登记等待| WAIT["pendingEndTurn_ = true<br/>phase 保持 PlayerTurn，先返回 CommandResult"]
-
-    ENQUEUE -->|调用方推进| STEP{"resolveNextCard()<br/>按分支返回 CardPlayStepResult"}
-    WAIT -->|调用方推进| STEP
-    STEP -->|战斗已结束| CANCEL["cancelPendingPlays()<br/>清除等待标记"]
-    STEP -->|队列有牌| RESOLVE["popFront() → Card::play() → triggerRelics(CardPlayed, …)<br/>moveToDiscard() → refreshEnemyIntents() → checkBattleEnd()"]
-    RESOLVE -->|分出胜负| CANCEL
-    RESOLVE -->|战斗继续：下次推进| STEP
-    STEP -->|队列空、仍在 PlayerTurn、有等待请求| CLEAR["pendingEndTurn_ = false"]
-    STEP -->|尚未开战或暂无操作| DEFAULT_STEP["返回默认单步结果"]
-    CLEAR --> MERGE
-
-    MERGE --> CLOSE["setPhase(EnemyTurn) → discardHand() → triggerRelics(TurnEnd)<br/>结算玩家中毒 → checkBattleEnd()"]
-    CLOSE -->|玩家败北| FINISH["战斗结束：Victory 或 Defeat"]
-    CLOSE -->|阶段为非 Defeat| ENEMY["beginEnemyTurn()<br/>逐个 executeEnemyIntent() 并检查胜负<br/>敌方中毒 → checkBattleEnd()"]
-    ENEMY -->|分出胜负| FINISH
-    ENEMY -->|仍在 EnemyTurn| NEXT["nextTurn() → setPhase(PlayerTurn)<br/>beginPlayerTurn() → refreshEnemyIntents()"]
-    CANCEL --> FINISH
+    STEP -->|结算时分出胜负| FINISH["checkBattleEnd()<br/>phase = Victory / Defeat · turn 保持当轮"]
+    ENEMY_TURN -->|分出胜负| FINISH
+    ENEMY_TURN -->|敌方结算完，战斗继续| NEXT["nextTurn() → setPhase(PlayerTurn)<br/>turn 加 1"]
 
     classDef engine fill:#eaf2ff,stroke:#456796,color:#172739
     classDef merge fill:#e3f3e8,stroke:#2b7351,stroke-width:2px,color:#163522
-    class ENGINE,STEP,END_TURN engine
-    class MERGE merge
+    class ENGINE engine
+    class ENEMY_TURN merge
 ```
 
 **两条路都在 `executeEndTurnNow()` 汇合。** 队列起初为空，由 `endTurn()` 当次调用执行。队列起初有牌，最后一张结算后若战斗继续，由下一次 `resolveNextCard()` 调用执行。[立即执行](../Classes/core/BattleEngine.cpp#L198) · [等待后执行](../Classes/core/BattleEngine.cpp#L162)
