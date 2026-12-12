@@ -1,3 +1,12 @@
+// =============================================================================
+// 文件：tests/test_run.cpp
+// 职责：关卡流程与内容库测试。
+// 说明：覆盖角色、卡牌奖励池、RunState、RunMap、Encounter、BattleBuilder。
+// 调用关系：链接 core + data + run；不依赖 Cocos2d-x。
+// =============================================================================
+
+#include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <set>
 #include <string>
@@ -89,36 +98,82 @@ void testRunState() {
 }
 
 void testRunMap() {
-    sbire::RunMap map = sbire::RunMap::generate();
-    expect(map.nodes().size() == 5, "map should have 5 nodes");
-    expect(map.bossNodeId() == 4, "boss node id");
+    sbire::RunMap map = sbire::RunMap::generate(42);
 
-    auto start = map.available();
-    expect(start.size() == 1, "straight line has one start node");
-    expect(map.canEnter(0), "start node is reachable");
+    std::string reason;
+    expect(map.validate(&reason), "generated map should validate: " + reason);
+    expect(map.rows() == 15, "StS-style map should have 15 floors");
+    expect(map.columns() == 7, "StS-style map should have 7 columns");
+    expect(map.nodes().size() >= 20, "generated map should have enough nodes");
 
-    map.enter(0);
-    expect(map.currentNode() == 0, "current node is 0");
-    auto row1 = map.available();
-    expect(row1.size() == 1 && row1.front() == 1, "node 0 leads to node 1");
+    int startCount = 0;
+    int bossCount = 0;
+    for (const auto& node : map.nodes()) {
+        if (node.type == sbire::NodeType::Start) {
+            ++startCount;
+        }
+        if (node.type == sbire::NodeType::Boss) {
+            ++bossCount;
+        }
+    }
+    expect(startCount == 1, "map should have exactly one start");
+    expect(bossCount == 1, "map should have exactly one boss");
 
-    map.enter(1);
-    auto row2 = map.available();
-    expect(row2.size() == 1 && row2.front() == 2, "node 1 leads to node 2");
+    const int startId = map.startNodeId();
+    expect(startId >= 0, "start node should exist");
+    auto first = map.available();
+    expect(first.size() == 1 && first.front() == startId, "only the start node is initially available");
 
-    map.enter(2);
-    auto row3 = map.available();
-    expect(row3.size() == 1 && row3.front() == 3, "node 2 leads to node 3");
+    map.enter(startId);
+    auto branches = map.available();
+    expect(branches.size() >= 2, "start should branch into at least two paths");
+    expect(branches.size() <= 3, "start should have at most three branches");
 
-    map.enter(3);
-    auto row4 = map.available();
-    expect(row4.size() == 1 && row4.front() == 4, "node 3 leads to boss");
-
-    map.enter(4);
-    expect(map.bossVisited(), "boss becomes visited after entering");
+    int guard = 0;
+    while (!map.bossVisited() && guard++ < 100) {
+        const auto options = map.available();
+        expect(!options.empty(), "every visited node should have a path to the boss");
+        if (options.empty()) {
+            break;
+        }
+        map.enter(options.front());
+    }
+    expect(map.bossVisited(), "walking available nodes should reach the boss");
     expect(map.available().empty(), "no nodes after boss");
 
-    expect(!map.canEnter(0), "cannot go back to a visited node");
+    sbire::RunMap again = sbire::RunMap::generate(42);
+    expect(again.nodes().size() == map.nodes().size(), "same seed should generate the same node count");
+    bool same = again.nodes().size() == map.nodes().size();
+    for (std::size_t i = 0; same && i < again.nodes().size(); ++i) {
+        const auto& a = again.nodes()[i];
+        const auto& b = map.nodes()[i];
+        same = a.row == b.row && a.column == b.column && a.type == b.type &&
+               a.next == b.next;
+    }
+    expect(same, "same seed should generate the same topology and types");
+
+    // 多随机种子回归：生成器必须稳定，不能偶尔产出坏图。
+    for (std::uint32_t seed = 1; seed <= 100; ++seed) {
+        sbire::RunMap candidate = sbire::RunMap::generate(seed);
+        std::string candidateReason;
+        expect(candidate.validate(&candidateReason),
+               "seed " + std::to_string(seed) + " should validate: " + candidateReason);
+        expect(candidate.nodes().size() >= 20,
+               "seed " + std::to_string(seed) + " should have enough nodes");
+
+        int maxRowNodes = 0;
+        for (int row = 0; row <= candidate.bossRow(); ++row) {
+            int rowNodes = 0;
+            for (const auto& node : candidate.nodes()) {
+                if (node.row == row) {
+                    ++rowNodes;
+                }
+            }
+            maxRowNodes = std::max(maxRowNodes, rowNodes);
+        }
+        expect(maxRowNodes >= 3,
+               "seed " + std::to_string(seed) + " should not fall back to two lanes");
+    }
 }
 
 void testEncounters() {
@@ -164,6 +219,7 @@ void testBattleSetup() {
 
 }  // namespace
 
+// 测试入口：覆盖内容库、RunState、地图、遭遇和 BattleBuilder。
 int main() {
     testCharacters();
     testCardLibrary();
