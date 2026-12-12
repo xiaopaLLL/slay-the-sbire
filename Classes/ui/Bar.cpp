@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/ui/Bar.cpp
+// 职责：血条控件实现。
+// 说明：用背景层和按比例缩放的填充层显示 HP 比例。
+// 调用关系：被 BattleScene（玩家血条）和 EnemyWidget（敌人血条）创建。
+// =============================================================================
+
 #include "ui/Bar.h"
 
 #include <algorithm>
@@ -5,6 +12,7 @@
 
 namespace sbireui {
 
+// 控件工厂：创建背景 + 填充层。
 Bar* Bar::create(float width, float height, const cocos2d::Color4B& fillColor) {
     auto* bar = new (std::nothrow) Bar();
     if (bar && bar->initWith(width, height, fillColor)) {
@@ -36,6 +44,7 @@ bool Bar::initWith(float width, float height, const cocos2d::Color4B& fillColor)
     return true;
 }
 
+// 按比例缩放填充层宽度；ratio 自动夹在 [0,1]。
 void Bar::setRatio(float ratio) {
     if (fill_ == nullptr) {
         return;

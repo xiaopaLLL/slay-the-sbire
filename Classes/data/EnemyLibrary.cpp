@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/data/EnemyLibrary.cpp
+// 职责：敌人内容库实现。
+// 说明：定义灰烬狼/腐化藤蔓/余烬骑士的 AI 与意图循环，按模板 ID + actor ID 创建敌人。
+// 调用关系：被 Encounter、BattleBuilder、ActRunner 和测试调用。
+// =============================================================================
+
 #include "data/EnemyLibrary.h"
 
 #include <memory>
@@ -122,6 +129,7 @@ public:
 
 }  // namespace
 
+// 敌人工厂：模板 ID 决定 AI 类，actorId 决定场上唯一身份（enemy_0/1）。
 std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::string& actorId,
                                    int hpBonus, int strengthBonus) {
     if (templateId == "ash_wolf") {
@@ -136,10 +144,12 @@ std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::str
     return nullptr;
 }
 
+// 普通敌人模板列表；Encounter 用它随机组合双敌人。
 std::vector<std::string> normalEnemyIds() {
     return {"ash_wolf", "corrupt_vine"};
 }
 
+// 模板 ID → 显示名；日志/地图/遭遇名使用。
 std::string enemyName(const std::string& id) {
     if (id == "ash_wolf") {
         return "灰烬狼";

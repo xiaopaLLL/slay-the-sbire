@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/ui/CardWidget.cpp
+// 职责：手牌卡牌控件实现。
+// 说明：绘制费用/名称/类型/描述，处理触摸点击和选中高亮。
+// 调用关系：被 BattleScene 和 RewardScene 创建；点击回调驱动选牌/奖励选择。
+// =============================================================================
+
 #include "ui/CardWidget.h"
 
 #include <new>
@@ -5,13 +12,18 @@
 #include <utility>
 
 #include "core/Card.h"
+#include "services/ResourcePackManager.h"
 #include "ui/Theme.h"
 
 namespace sbireui {
 namespace {
 
 constexpr float kCardWidth = 118.0f;
-constexpr float kCardHeight = 164.0f;
+constexpr float kCardHeight = 168.0f;
+constexpr float kArtWidth = 104.0f;
+constexpr float kArtHeight = 60.0f;
+constexpr float kArtX = (kCardWidth - kArtWidth) / 2.0f;
+constexpr float kArtY = 74.0f;
 
 cocos2d::Color4B cardColor(sbire::CardType type, bool playable) {
     if (!playable) {
@@ -28,8 +40,39 @@ cocos2d::Color4B cardColor(sbire::CardType type, bool playable) {
     return kPanel;
 }
 
+// 按插画框宽高比居中裁切并等比缩放，避免任意尺寸原图变形或溢出。
+void fitSpriteToBox(cocos2d::Sprite* sprite, float boxWidth, float boxHeight) {
+    if (sprite == nullptr) {
+        return;
+    }
+    const cocos2d::Size rawSize = sprite->getContentSize();
+    if (rawSize.width <= 0.0f || rawSize.height <= 0.0f) {
+        return;
+    }
+
+    const float targetAspect = boxWidth / boxHeight;
+    const float rawAspect = rawSize.width / rawSize.height;
+    float cropX = 0.0f;
+    float cropY = 0.0f;
+    float cropW = rawSize.width;
+    float cropH = rawSize.height;
+
+    if (rawAspect > targetAspect) {
+        cropW = rawSize.height * targetAspect;
+        cropX = (rawSize.width - cropW) * 0.5f;
+    } else if (rawAspect < targetAspect) {
+        cropH = rawSize.width / targetAspect;
+        cropY = (rawSize.height - cropH) * 0.5f;
+    }
+
+    sprite->setTextureRect(cocos2d::Rect(cropX, cropY, cropW, cropH));
+    sprite->setScaleX(boxWidth / cropW);
+    sprite->setScaleY(boxHeight / cropH);
+}
+
 }  // namespace
 
+// 手牌控件工厂：创建费用/名称/类型/描述和触摸监听。
 CardWidget* CardWidget::create(const sbire::Card& card, bool playable, Callback onClick) {
     auto* widget = new (std::nothrow) CardWidget();
     if (widget && widget->initWith(card, playable, std::move(onClick))) {
@@ -49,6 +92,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     onClick_ = std::move(onClick);
     setContentSize(cocos2d::Size(kCardWidth, kCardHeight));
     setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+    setCascadeOpacityEnabled(true);
 
     border_ = cocos2d::LayerColor::create(kCardBorder, kCardWidth + 6.0f, kCardHeight + 6.0f);
     border_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
@@ -60,30 +104,79 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     background->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
     addChild(background);
 
-    auto* costCircle = cocos2d::LayerColor::create(cocos2d::Color4B(18, 16, 22, 230), 28.0f, 28.0f);
-    costCircle->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
-    costCircle->setPosition(cocos2d::Vec2(4.0f, kCardHeight - 32.0f));
-    addChild(costCircle);
+    // 顶部栏：左侧能量费用 + 右侧卡牌名称。
+    auto* costBadge = cocos2d::LayerColor::create(cocos2d::Color4B(18, 16, 22, 235), 24.0f, 24.0f);
+    costBadge->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    costBadge->setPosition(cocos2d::Vec2(4.0f, kCardHeight - 28.0f));
+    addChild(costBadge);
 
-    auto* costLabel = makeLabel(std::to_string(card.cost()), 18, kAccent);
-    costLabel->setPosition(cocos2d::Vec2(18.0f, kCardHeight - 18.0f));
+    auto* costLabel = makeLabel(std::to_string(card.cost()), 15, kAccent);
+    costLabel->setPosition(cocos2d::Vec2(16.0f, kCardHeight - 16.0f));
     addChild(costLabel);
 
-    auto* nameLabel = makeLabel(card.name(), 16, playable ? kText : kMuted);
-    nameLabel->setWidth(kCardWidth - 12.0f);
+    auto* nameLabel = makeLabel(card.name(), 13, playable ? kText : kMuted);
+    nameLabel->setWidth(kCardWidth - 34.0f);
     nameLabel->setAlignment(cocos2d::TextHAlignment::CENTER);
-    nameLabel->setPosition(cocos2d::Vec2(kCardWidth / 2.0f, kCardHeight - 52.0f));
+    nameLabel->setPosition(cocos2d::Vec2(72.0f, kCardHeight - 16.0f));
     addChild(nameLabel);
 
-    auto* typeLabel = makeLabel(card.typeName(), 11, kMuted);
-    typeLabel->setPosition(cocos2d::Vec2(kCardWidth / 2.0f, kCardHeight - 76.0f));
+    // 中部插画框：暗色外框 + 卡牌插画（缺失时退回纯色占位）。
+    auto* artBorder =
+        cocos2d::LayerColor::create(cocos2d::Color4B(20, 18, 26, 255), kArtWidth + 4.0f,
+                                    kArtHeight + 4.0f);
+    artBorder->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    artBorder->setPosition(cocos2d::Vec2(kArtX - 2.0f, kArtY - 2.0f));
+    addChild(artBorder);
+
+    auto* artBackdrop =
+        cocos2d::LayerColor::create(cocos2d::Color4B(32, 28, 40, 255), kArtWidth, kArtHeight);
+    artBackdrop->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    artBackdrop->setPosition(cocos2d::Vec2(kArtX, kArtY));
+    addChild(artBackdrop);
+
+    const std::string resolvedImage = ResourcePackManager::instance().resolveCardImage(card);
+    if (!resolvedImage.empty()) {
+        artworkSprite_ = cocos2d::Sprite::create(resolvedImage);
+    }
+    if (artworkSprite_ != nullptr) {
+        fitSpriteToBox(artworkSprite_, kArtWidth, kArtHeight);
+        artworkSprite_->setPosition(
+            cocos2d::Vec2(kArtX + kArtWidth * 0.5f, kArtY + kArtHeight * 0.5f));
+        if (!playable) {
+            artworkSprite_->setColor(cocos2d::Color3B(135, 130, 145));
+        }
+        addChild(artworkSprite_);
+    } else {
+        auto* placeholder = makeLabel(card.typeName(), 12, kMuted);
+        placeholder->setPosition(
+            cocos2d::Vec2(kArtX + kArtWidth * 0.5f, kArtY + kArtHeight * 0.5f));
+        addChild(placeholder);
+    }
+
+    // 插画框下方类型标签条。
+    auto* typeStrip =
+        cocos2d::LayerColor::create(cocos2d::Color4B(24, 20, 32, 220), 46.0f, 15.0f);
+    typeStrip->setIgnoreAnchorPointForPosition(false);
+    typeStrip->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
+    typeStrip->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 64.0f));
+    addChild(typeStrip);
+
+    auto* typeLabel = makeLabel(card.typeName(), 10, kMuted);
+    typeLabel->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 64.0f));
     addChild(typeLabel);
 
-    auto* descriptionLabel = makeLabel(card.description(), 13, playable ? kText : kMuted);
-    descriptionLabel->setWidth(kCardWidth - 16.0f);
+    // 底部效果说明框（深色底板保证文字清晰）。
+    auto* descBox =
+        cocos2d::LayerColor::create(cocos2d::Color4B(18, 16, 24, 195), kCardWidth - 12.0f, 48.0f);
+    descBox->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    descBox->setPosition(cocos2d::Vec2(6.0f, 6.0f));
+    addChild(descBox);
+
+    auto* descriptionLabel = makeLabel(card.description(), 11, playable ? kText : kMuted);
+    descriptionLabel->setWidth(kCardWidth - 20.0f);
     descriptionLabel->setAlignment(cocos2d::TextHAlignment::LEFT);
     descriptionLabel->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
-    descriptionLabel->setPosition(cocos2d::Vec2(8.0f, kCardHeight - 88.0f));
+    descriptionLabel->setPosition(cocos2d::Vec2(10.0f, 51.0f));
     addChild(descriptionLabel);
 
     if (!playable) {
@@ -119,6 +212,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     return true;
 }
 
+// 选中时放大并高亮边框；BattleScene 用它表示当前选牌。
 void CardWidget::setSelected(bool selected) {
     selected_ = selected;
     refreshVisual();

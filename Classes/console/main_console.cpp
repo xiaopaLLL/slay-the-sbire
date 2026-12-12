@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/console/main_console.cpp
+// 职责：无图形界面入口。
+// 说明：解析 --auto / --seed，创建 ActRunner 并返回进程退出码。
+// 调用关系：main -> ActRunner::run；ActRunner 再驱动 RunMap/BattleEngine。
+// =============================================================================
+
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -8,6 +15,10 @@
 #include <windows.h>
 #endif
 
+// 控制台主入口。
+// 1) Windows 下切换 UTF-8 代码页，保证中文输出；
+// 2) 解析 --auto / --seed；
+// 3) 创建 ActRunner，返回 0=通关 / 1=失败。
 int main(int argc, char** argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);

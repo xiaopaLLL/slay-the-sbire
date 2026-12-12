@@ -1,8 +1,16 @@
+// =============================================================================
+// 文件：Classes/scenes/MainMenuScene.cpp
+// 职责：主菜单场景实现。
+// 说明：显示标题与开始/退出按钮，开始冒险时创建新 Run 并切到 MapScene。
+// 调用关系：使用 GameSession::startNewRun；通过 Director::replaceScene 切场景。
+// =============================================================================
+
 #include "scenes/MainMenuScene.h"
 
 #include "core/BattleTypes.h"
 #include "run/GameSession.h"
 #include "scenes/MapScene.h"
+#include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -11,6 +19,7 @@ Scene* MainMenuScene::createScene() {
     return MainMenuScene::create();
 }
 
+// 主菜单 UI：标题、说明、开始/退出按钮。
 bool MainMenuScene::init() {
     if (!Scene::init()) {
         return false;
@@ -28,7 +37,7 @@ bool MainMenuScene::init() {
     addChild(subtitle);
 
     auto* description = sbireui::makeWrappedLabel(
-        "单角色、单层直线冒险：使用守灯人依次挑战敌人，在回合制战斗中使用卡牌与遗物，"
+        "单角色、单层分支冒险：使用守灯人沿分支路线挑战敌人，在回合制战斗中使用卡牌与遗物，"
         "战后调整牌组，最终击败首领「余烬骑士」。",
         18, 720.0f, sbireui::kText);
     description->setAlignment(TextHAlignment::CENTER);
@@ -37,26 +46,50 @@ bool MainMenuScene::init() {
 
     auto* startItem =
         sbireui::makeButton("开始冒险", 30, CC_CALLBACK_1(MainMenuScene::onStart, this));
-    auto* quitItem = sbireui::makeButton("退出游戏", 26, CC_CALLBACK_1(MainMenuScene::onQuit, this),
+    auto* settingsItem =
+        sbireui::makeButton("游戏设置", 26, CC_CALLBACK_1(MainMenuScene::onSettings, this),
+                            sbireui::kText);
+    auto* quitItem = sbireui::makeButton("退出游戏", 24, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
-    auto* menu = Menu::create(startItem, quitItem, nullptr);
-    menu->alignItemsVerticallyWithPadding(28.0f);
-    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 260.0f));
+    auto* menu = Menu::create(startItem, settingsItem, quitItem, nullptr);
+    menu->alignItemsVerticallyWithPadding(24.0f);
+    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 240.0f));
     addChild(menu);
 
-    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 单层直线版", 14, sbireui::kMuted);
+    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 分支地图版", 14, sbireui::kMuted);
     hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 36.0f));
     addChild(hint);
 
     return true;
 }
 
+// 开始冒险：创建守灯人新局，切到 MapScene。
 void MainMenuScene::onStart(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
     sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
+void MainMenuScene::onSettings(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
+    settingsOpen_ = true;
+    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
+    if (dialog != nullptr) {
+        addChild(dialog, 100);
+    } else {
+        settingsOpen_ = false;
+    }
+}
+
+// 退出：Director::end()。
 void MainMenuScene::onQuit(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
     Director::getInstance()->end();
 }

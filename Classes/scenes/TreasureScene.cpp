@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/TreasureScene.cpp
+// 职责：宝箱场景实现。
+// 说明：随机展示一件未拥有遗物，拾取后回到 MapScene。
+// 调用关系：使用 GameSession::rollRelicRewards/claimRelic；Director::replaceScene 回地图。
+// =============================================================================
+
 #include "scenes/TreasureScene.h"
 
 #include <string>
@@ -14,6 +21,7 @@ Scene* TreasureScene::createScene() {
     return TreasureScene::create();
 }
 
+// 宝箱 UI：随机未拥有遗物，展示名称/描述。
 bool TreasureScene::init() {
     if (!Scene::init()) {
         return false;
@@ -72,6 +80,7 @@ bool TreasureScene::init() {
     return true;
 }
 
+// 拾取：GameSession::claimRelic，按钮改为「继续前进」。
 void TreasureScene::onPickup(Ref* /*sender*/) {
     if (picked_ || relicId_.empty()) {
         return;
@@ -86,6 +95,7 @@ void TreasureScene::onPickup(Ref* /*sender*/) {
     }
 }
 
+// 离开宝箱，回 MapScene。
 void TreasureScene::onLeave(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }

@@ -19,4 +19,8 @@ bool isKnownCard(const std::string& id);
 // 返回全部牌种的 ID，包括初始牌和奖励牌。
 std::vector<std::string> allCardIds();
 
+// 按统一命名约定生成卡牌相对资源路径，不含具体纹理包前缀。
+std::string defaultCardImagePath(const std::string& id);
+std::string defaultCardSoundPath(const std::string& id);
+
 }  // namespace sbire

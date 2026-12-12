@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/data/RelicLibrary.cpp
+// 职责：遗物内容库实现。
+// 说明：实现余烬灯/毒瓶/发条心脏/灰烬护符，并提供遗物工厂与获得时加成。
+// 调用关系：被 RunState、BattleBuilder、ActRunner、奖励/宝箱场景和测试调用。
+// =============================================================================
+
 #include "data/RelicLibrary.h"
 
 #include <memory>
@@ -105,6 +112,7 @@ public:
 
 }  // namespace
 
+// 遗物工厂：把 ID 转成具体 Relic 子类。
 std::unique_ptr<Relic> createRelic(const std::string& id) {
     if (id == "ember_lamp") {
         return std::make_unique<EmberLamp>();
@@ -121,6 +129,7 @@ std::unique_ptr<Relic> createRelic(const std::string& id) {
     return nullptr;
 }
 
+// 全部遗物 ID；奖励/宝箱用它过滤未拥有遗物。
 std::vector<std::string> allRelicIds() {
     return {"ember_lamp", "poison_vial", "clockwork_heart", "ash_charm"};
 }
@@ -134,6 +143,7 @@ bool isKnownRelic(const std::string& id) {
     return false;
 }
 
+// 遗物 ID → 显示名；找不到时返回“未知遗物”。
 std::string relicName(const std::string& id) {
     if (auto relic = createRelic(id)) {
         return relic->name();
@@ -141,6 +151,7 @@ std::string relicName(const std::string& id) {
     return "未知遗物";
 }
 
+// 获得时永久加成；当前只有灰烬护符 +8 最大生命。
 int relicMaxHpBonus(const std::string& id) {
     return id == "ash_charm" ? 8 : 0;
 }

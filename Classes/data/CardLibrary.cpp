@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/data/CardLibrary.cpp
+// 职责：卡牌内容库实现。
+// 说明：按 ID 造卡，提供初始牌组和角色奖励池。
+// 调用关系：被 RunState、BattleBuilder、ActRunner、RewardScene 和测试调用。
+// =============================================================================
+
 #include "data/CardLibrary.h"
 
 #include <algorithm>
@@ -12,20 +19,24 @@
 
 namespace sbire {
 
+// 内容库入口：把卡牌 ID 转成 Card；未知 ID 返回 nullptr。
 std::shared_ptr<Card> CardLibrary::create(const std::string& id) {
     return createCard(id);
 }
 
+// 从角色定义读取初始牌组 ID 列表。
 std::vector<std::string> CardLibrary::startingDeck(CharacterId character) {
     return characterDef(character).startingDeck;
 }
 
+// 当前版本的奖励池；角色参数保留，方便以后按角色分池。
 std::vector<std::string> CardLibrary::rewardPool(CharacterId /*character*/) {
     // 初始牌斩击、防御和余烬打击不进入战后奖池。
     return {"heavy_strike", "twin_strike", "iron_wall",   "bandage",      "ember_veil",
             "quick_step",   "poison",      "venom_blade", "poison_cloud", "detonate"};
 }
 
+// 洗牌后取前 count 张，保证三选一不重复；数量不足时自动截断。
 std::vector<std::string> CardLibrary::rewardChoices(Rng& rng, CharacterId character, int count) {
     // 在本次调用的候选列表上洗牌，取前 count 项即可避免重复抽取同一项。
     std::vector<std::string> pool = rewardPool(character);
