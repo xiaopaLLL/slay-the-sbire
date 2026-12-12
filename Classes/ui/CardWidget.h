@@ -24,6 +24,7 @@ private:
     void refreshVisual();
 
     cocos2d::LayerColor* border_ = nullptr;
+    cocos2d::Sprite* artworkSprite_ = nullptr;
     bool playable_ = false;
     bool selected_ = false;
     Callback onClick_;

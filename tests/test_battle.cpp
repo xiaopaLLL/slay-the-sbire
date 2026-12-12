@@ -517,6 +517,35 @@ void testQueuedCardRedirectsWhenTargetDiesMidQueue() {
            "redirected strike should damage enemy_1");
 }
 
+void testCardsExposeDefaultAssetPaths() {
+    const auto ids = sbire::allCardIds();
+    expect(!ids.empty(), "card factory should expose card ids");
+    for (const auto& id : ids) {
+        const auto card = sbire::createCard(id);
+        expect(card != nullptr, "allCardIds entry should be creatable: " + id);
+        if (!card) {
+            continue;
+        }
+        expect(card->hasImage(), "card should have image path: " + id);
+        expect(card->hasSound(), "card should have sound path: " + id);
+        expect(card->imagePath() == sbire::defaultCardImagePath(id),
+               "card imagePath should match convention: " + id);
+        expect(card->soundPath() == sbire::defaultCardSoundPath(id),
+               "card soundPath should match convention: " + id);
+    }
+
+    sbire::CardDef customDef;
+    customDef.id = "custom_card";
+    customDef.name = "自定义牌";
+    customDef.imagePath = "images/cards/custom.png";
+    customDef.soundPath = "audio/cards/custom.ogg";
+    sbire::Card customCard(std::move(customDef));
+    expect(customCard.imagePath() == "images/cards/custom.png",
+           "custom CardDef imagePath should be preserved");
+    expect(customCard.soundPath() == "audio/cards/custom.ogg",
+           "custom CardDef soundPath should be preserved");
+}
+
 }  // namespace
 
 int main() {
@@ -540,6 +569,7 @@ int main() {
     testPendingEndTurnWaitsForQueueToFinish();
     testMultipleEnemiesTargetAndVictory();
     testQueuedCardRedirectsWhenTargetDiesMidQueue();
+    testCardsExposeDefaultAssetPaths();
 
     if (g_failures == 0) {
         std::cout << "All battle tests passed.\n";

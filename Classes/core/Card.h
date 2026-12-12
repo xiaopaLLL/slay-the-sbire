@@ -18,6 +18,8 @@ struct CardDef {
     CardType type = CardType::Attack;  // 攻击、技能或能力等类型。
     TargetType target = TargetType::Enemy;  // 出牌时所需的目标类型。
     std::vector<std::shared_ptr<Effect>> effects;  // 工厂按结算顺序填入效果对象。
+    std::string imagePath;  // 相对纹理包根目录的插画路径，例如 "images/cards/strike.png"。
+    std::string soundPath;  // 相对纹理包根目录的音效路径，例如 "audio/cards/strike.mp3"。
 };
 
 // 持有一份卡牌定义，为界面和战斗规则提供属性、说明与效果执行接口。
@@ -42,6 +44,20 @@ public:
     }
     const std::vector<std::shared_ptr<Effect>>& effects() const {
         return def_.effects;
+    }
+    // 返回相对纹理包根目录的插画路径；实际文件位置由客户端资源包解析器决定。
+    const std::string& imagePath() const {
+        return def_.imagePath;
+    }
+    // 返回相对纹理包根目录的音效路径；实际文件位置由客户端资源包解析器决定。
+    const std::string& soundPath() const {
+        return def_.soundPath;
+    }
+    bool hasImage() const {
+        return !def_.imagePath.empty();
+    }
+    bool hasSound() const {
+        return !def_.soundPath.empty();
     }
 
     // 自动出牌用它判断一张牌是否包含护盾、抽牌等效果。

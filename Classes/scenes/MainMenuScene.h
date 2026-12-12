@@ -12,5 +12,8 @@ public:
 
 private:
     void onStart(Ref* sender);
+    void onSettings(Ref* sender);
     void onQuit(Ref* sender);
+
+    bool settingsOpen_ = false;
 };
