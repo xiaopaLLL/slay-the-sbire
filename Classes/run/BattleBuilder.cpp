@@ -2,13 +2,14 @@
 // 文件：Classes/run/BattleBuilder.cpp
 // 职责：战斗组装函数实现。
 // 说明：把 RunState 的角色/生命/牌组/遗物和 Encounter 的敌人数组组装成 BattleSetup。
-// 调用关系：被 ActRunner 和 GameSession 调用，结果交给 BattleEngine::start。
+// 调用关系：GameSession 调用 createBattle，先组装并校验，再交给新引擎开战。
 // =============================================================================
 
 #include "run/BattleBuilder.h"
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "core/Card.h"
 #include "data/CardLibrary.h"
@@ -53,6 +54,24 @@ BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std
     }
 
     return setup;
+}
+
+// 组装函数允许单独检查有效对象；正式开战必须完整创建遭遇、牌组和遗物。
+// 使用新引擎启动，失败不会把上一场的 started() 误当成本次的结果。
+std::unique_ptr<BattleEngine> createBattle(const RunState& run, const Encounter& encounter,
+                                           std::uint32_t seed) {
+    auto setup = makeBattleSetup(run, encounter, seed);
+    if (setup.enemies.empty() || setup.enemies.size() != encounter.enemies.size() ||
+        setup.deck.size() != run.deck().size() || setup.relics.size() != run.relics().size()) {
+        return nullptr;
+    }
+
+    auto engine = std::make_unique<BattleEngine>();
+    engine->start(std::move(setup));
+    if (!engine->started()) {
+        return nullptr;
+    }
+    return engine;
 }
 
 }  // namespace sbire

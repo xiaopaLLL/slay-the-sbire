@@ -4,7 +4,7 @@
 
 `BattleState` 保存**一场战斗的当前数据**。它持有玩家、敌人、牌堆和遗物，也记录能量、随机数生成器、阶段、轮次和日志。想知道某个值存在哪里，先看下面的[函数表](#完整函数表)。想知道谁在什么时候改了它，先看 [Engine 和 State 的分工](README.md#先分清-engine-和-state)，再查[引擎分支图](battle-engine.md#战斗总览)。
 
-本场的 HP 由 `BattleState::player()` 记录。开战时从 `RunState` 复制当前值，图形版在 [BattleScene::checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709) 发起检查，通过 [RunState 的统一结算](../run/run-state.md#一次战斗只结算一次)写回生命。出牌队列在 `BattleEngine` 中，查本场总牌数时还需计入已离手、尚未结算的牌。参见[整局与单场的分工](../run/game-session.md#哪些数据能带到下一场)。
+本场的 HP 由 `BattleState::player()` 记录。开战时从 `RunState` 复制当前值，图形版在 [BattleScene::checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709) 发起检查，两端都由 [GameSession](../run/game-session.md#结果如何回到地图) 调用 [RunState 的统一结算](../run/run-state.md#一次战斗只结算一次)写回生命。出牌队列在 `BattleEngine` 中，查本场总牌数时还需计入已离手、尚未结算的牌。参见[整局与单场的分工](../run/game-session.md#哪些数据能带到下一场)。
 
 ## 谁在用这一份战况
 

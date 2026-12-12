@@ -231,6 +231,6 @@ public:
 
 ## 对外使用
 
-- 守灯人的初始牌组里有 `defend`。开战时，`BattleBuilder` 读取这个 ID 并调用 `CardLibrary::create("defend")`，牌库转给 `createCard("defend")`，工厂再用 `makeCard()` 组装出本场可用的「防御」。[角色配置](../../../Classes/data/CharacterLibrary.cpp#L26) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L34)
+- 守灯人的初始牌组里有 `defend`。开战时，`BattleBuilder` 读取这个 ID 并调用 `CardLibrary::create("defend")`，牌库转给 `createCard("defend")`，工厂再用 `makeCard()` 组装出本场可用的「防御」。[角色配置](../../../Classes/data/CharacterLibrary.cpp#L26) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L35)
 - **提交出牌。** [BattleEngine::playCard](../../../Classes/core/BattleEngine.cpp#L74) 校验后移出手牌、扣费并入队。`CommandResult::ok` 只表示请求受理，此刻「防御」还没加盾。
 - **结算牌效。** [resolveNextCard](../../../Classes/core/BattleEngine.cpp#L114) 取出队首，必要时重选敌人，调用 `Card::play()`，触发出牌遗物，再弃牌。图形版在飞入计时结束时推进，控制台用 `flushPlayQueue()` 连续推进。详见[出牌队列](../core/card-play-queue.md)和[防御示例](../run/game-session.md#一张防御如何改变战况)。

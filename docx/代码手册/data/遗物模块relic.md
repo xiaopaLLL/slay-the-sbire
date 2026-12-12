@@ -116,7 +116,7 @@ flowchart TD
 | `trigger()` | 无 | `RelicTrigger` | 返回 `RelicTrigger::CardPlayed`。 |
 | [onCardPlayed](../../../Classes/data/RelicLibrary.cpp#L57) | `BattleState& state`、`const Card& card`、`const std::string& targetId` | `void` | 技能牌结算后施加 1 层中毒。目标无效、是玩家自身或已倒下时，改选第一名存活敌人。没有存活敌人时跳过。 |
 
-「防御」按出牌者 ID 加盾，但毒瓶读取的是出牌时传入的目标。图形版提交空目标，控制台会附带最低生命敌人的 ID。双敌人场景下，两者可能让不同敌人中毒。见[同一张防御的两种结果](../run/game-session.md#一张防御如何改变战况)。
+「防御」按出牌者 ID 加盾，但毒瓶读取的是出牌时传入的目标。两端打自身牌时都传空目标，毒瓶会选择列表里第一名存活敌人。只有单体敌人牌才由入口提供目标。见[图形版和控制台的目标规则](../run/game-session.md#一张防御如何改变战况)。
 
 ### ClockworkHeart（发条心脏）
 
@@ -160,4 +160,4 @@ int relicMaxHpBonus(const std::string& id);
 
 ## 对外使用
 
-- `RunState` 保存整局拥有的遗物 ID，初始遗物来自 `CharacterDef::startingRelic`。开战时，`BattleBuilder` 用 `createRelic(id)` 为本场战斗创建遗物对象。[开局初始化](../../../Classes/run/RunState.cpp#L25) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L50)
+- `RunState` 保存整局拥有的遗物 ID，初始遗物来自 `CharacterDef::startingRelic`。开战时，`BattleBuilder` 用 `createRelic(id)` 为本场战斗创建遗物对象。[开局初始化](../../../Classes/run/RunState.cpp#L25) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L51)

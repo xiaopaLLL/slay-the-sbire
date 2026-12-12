@@ -1,8 +1,8 @@
 // =============================================================================
 // 文件：Classes/scenes/TreasureScene.cpp
 // 职责：宝箱场景实现。
-// 说明：随机展示一件未拥有遗物，拾取后回到 MapScene。
-// 调用关系：使用 GameSession::rollRelicRewards/claimRelic；Director::replaceScene 回地图。
+// 说明：展示会话准备的一件未拥有遗物，拾取后可以继续前进。
+// 调用关系：使用 GameSession::relicRewards/claimRelic；Director::replaceScene 回地图。
 // =============================================================================
 
 #include "scenes/TreasureScene.h"
@@ -35,7 +35,8 @@ bool TreasureScene::init() {
     panel->setPosition(Vec2(sbireui::kWidth / 2.0f, 380.0f));
     addChild(panel);
 
-    const auto relics = session.rollRelicRewards(1);
+    // 重建场景仍然读取同一件遗物，按钮只复制显示所需的 ID。
+    const auto& relics = session.relicRewards();
     if (!relics.empty()) {
         relicId_ = relics.front();
     }
@@ -97,5 +98,9 @@ void TreasureScene::onPickup(Ref* /*sender*/) {
 
 // 离开宝箱，回 MapScene。
 void TreasureScene::onLeave(Ref* /*sender*/) {
-    Director::getInstance()->replaceScene(MapScene::createScene());
+    // 已拾取时会话已经回到 Map。未拾取（含空宝箱）则显式放弃本次机会。
+    auto& session = sbire::GameSession::instance();
+    if (picked_ ? session.phase() == sbire::RunPhase::Map : session.leaveRoom()) {
+        Director::getInstance()->replaceScene(MapScene::createScene());
+    }
 }

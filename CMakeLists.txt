@@ -77,6 +77,7 @@ set(DATA_HEADERS
 
 # 关卡流程：跨战斗状态、分支地图、遭遇、战斗组装。
 set(RUN_SOURCES
+    Classes/run/GameSession.cpp
     Classes/run/BattleBuilder.cpp
     Classes/run/Encounter.cpp
     Classes/run/RunMap.cpp
@@ -84,6 +85,7 @@ set(RUN_SOURCES
 )
 
 set(RUN_HEADERS
+    Classes/run/GameSession.h
     Classes/run/BattleBuilder.h
     Classes/run/Encounter.h
     Classes/run/RunMap.h
@@ -95,7 +97,6 @@ set(GAME_SOURCE
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}
-    Classes/run/GameSession.cpp
     Classes/scenes/BattleScene.cpp
     Classes/scenes/MainMenuScene.cpp
     Classes/scenes/MapScene.cpp
@@ -119,7 +120,6 @@ set(GAME_HEADER
     ${CORE_HEADERS}
     ${DATA_HEADERS}
     ${RUN_HEADERS}
-    Classes/run/GameSession.h
     Classes/scenes/BattleScene.h
     Classes/scenes/MainMenuScene.h
     Classes/scenes/MapScene.h
@@ -231,11 +231,11 @@ if(MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
-# 一层流程测试，含图形版会话的战斗结算。GameSession 本身不依赖 Cocos。
+# 一层流程测试同时验证两端共享的 GameSession 和控制台入口，均不依赖 Cocos。
 # ---------------------------------------------------------------------------
 add_executable(run_tests
     tests/test_run.cpp
-    Classes/run/GameSession.cpp
+    Classes/run/ActRunner.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}

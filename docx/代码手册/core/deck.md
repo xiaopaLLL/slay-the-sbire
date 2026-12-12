@@ -4,7 +4,7 @@
 
 ## Deck 是什么
 
-`Deck` 管理**本场战斗的牌**。整局牌组由 `RunState` 保存为卡牌 ID，开战时再按这些 ID 创建本场使用的卡牌对象。[Deck.h](../../../Classes/core/Deck.h#L13) · [整局牌组](../../../Classes/run/RunState.h#L58) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L24)
+`Deck` 管理**本场战斗的牌**。整局牌组由 `RunState` 保存为卡牌 ID，开战时再按这些 ID 创建本场使用的卡牌对象。[Deck.h](../../../Classes/core/Deck.h#L13) · [整局牌组](../../../Classes/run/RunState.h#L58) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L25)
 
 **看牌的位置，先把三个牌堆和引擎队列分开。** 绿色节点属于 `Deck`。橙色节点由引擎管理，暂时离手的牌要等到结算或取消后才回到弃牌堆。
 

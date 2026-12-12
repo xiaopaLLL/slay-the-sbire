@@ -1,7 +1,6 @@
 #pragma once
 
 #include <string>
-#include <vector>
 
 #include "cocos2d.h"
 
@@ -20,8 +19,7 @@ private:
     void finishChoice(const std::string& message);
     void grantEliteRelic();
 
-    std::vector<std::string> choices_;
-    std::string eliteRelic_;
+    // 候选与领取资格保存在 GameSession。场景只记录展示结果和按钮状态。
     std::string acquiredRelic_;
     bool chosen_ = false;
     cocos2d::Node* cardLayer_ = nullptr;

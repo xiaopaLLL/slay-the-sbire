@@ -1,50 +1,46 @@
-# GameSession 怎样把图形界面的各个场景接起来
+# GameSession 怎样管理一整局游戏
 
-[run 入门](README.md) · [GameSession.h](../../../Classes/run/GameSession.h#L19) · [GameSession.cpp](../../../Classes/run/GameSession.cpp#L22) · [控制台 ActRunner](act-runner.md)
+[run 入门](README.md) · [GameSession.h](../../../Classes/run/GameSession.h#L32) · [GameSession.cpp](../../../Classes/run/GameSession.cpp#L16) · [控制台 ActRunner](act-runner.md)
 
-**场景接收输入、刷新画面和决定转场，`GameSession` 保留跨场景的数据。** 从地图切到战斗，再从奖励页返回地图，前后的场景对象会变化，但它们通过 [GameSession::instance()](../../../Classes/run/GameSession.cpp#L22) 取得的是同一份会话。
+**界面决定怎样呈现选择，会话决定这次选择能否生效。** 图形版的各个场景通过 [instance()](../../../Classes/run/GameSession.cpp#L16) 共用一个会话。[ActRunner](../../../Classes/run/ActRunner.h#L39) 自己持有另一个会话。两者的地图、随机数、战斗和奖励互不影响。
 
 ## 跟一次地图点击
 
-[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L68)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L34) 初始化进度和地图，同时清空上场战斗、遭遇和首领标记。传入非零种子可复现相同的初始地图，传入零时会另取随机种子。
+[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L68)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L30) 重置进度、地图、引擎和待领奖励。该接口传零时随机开局。控制台[构造会话](../../../Classes/run/GameSession.cpp#L22)时使用指定种子，包括零。
 
-[MapScene::onNodeClicked](../../../Classes/scenes/MapScene.cpp#L258) 先检查节点是否在可视区域内。通过后由 [GameSession::enterNode](../../../Classes/run/GameSession.cpp#L46) 处理。下图画出进入有效战斗和其他房间时的区别。
+[MapScene](../../../Classes/scenes/MapScene.cpp#L258) 先检查节点可见性。进入房间后，场景根据会话返回的阶段决定接下来显示什么。图中最重要的是 **写入访问标记的时机**。
 
 ```mermaid
 sequenceDiagram
     participant M as MapScene
     participant G as GameSession
     participant R as RunMap
-    participant B as BattleEngine
-    participant S as BattleScene
+    participant B as BattleBuilder
     M->>G: enterNode(nodeId)
-    G->>R: canEnter(nodeId)
-    alt 当前不可达
-        G-->>M: false，保留原位置和战斗
-    else 当前可达
-        G->>R: enter(nodeId)
-        Note over G: 清空旧引擎和遭遇
-        alt 起点、营火或宝箱
-            G-->>M: true
-            M->>M: 刷新地图或进入对应场景
-        else 普通战、精英战或首领战
-            Note over G: 生成遭遇，组装战斗，创建引擎
-            G->>B: start(setup)
-            G-->>M: true
-            M->>S: 创建战斗场景
-            S->>G: 取得本场引擎
-            S->>B: 读取首轮战况
+    G->>R: 在 Map 阶段检查可达性
+    alt 阶段或路线不允许
+        G-->>M: 拒绝，原房间不变
+    else 战斗节点
+        G->>B: 用临时随机数生成的遭遇和种子开战
+        alt 组装或启动失败
+            B-->>G: 返回空指针
+            G-->>M: 保留位置、引擎和随机数
+        else 开战成功
+            B-->>G: 已启动的引擎
+            G->>R: enter(nodeId)
+            G-->>M: 进入 Battle
         end
+    else 起点、营火或宝箱
+        G->>R: enter(nodeId)
+        G-->>M: 进入 Map、Rest 或 Treasure
     end
 ```
 
-[进入节点成功](../../../Classes/run/GameSession.cpp#L57)后，起点、营火和宝箱也会清理旧战斗。只有战斗节点才会[生成遭遇并组装开战参数](../../../Classes/run/GameSession.cpp#L62)。最后由 [MapScene 按类型切换场景](../../../Classes/scenes/MapScene.cpp#L268)。
-
 ### 开战前提
 
-`enterNode` 返回 `true` 表示成功进入节点，`hasBattle()` 表示已持有引擎，`battle().started()` 才能说明这个新引擎已完成开战。
+[enterNode](../../../Classes/run/GameSession.cpp#L43) 在随机数副本上生成遭遇和本场种子。[createBattle](battle-builder.md#最容易漏掉的失败路径) 检查对象是否齐全，用新引擎开战。只有成功后，才保存这次随机数进度并[标记节点已访问](../../../Classes/run/GameSession.cpp#L79)。
 
-如果[所有敌人模板都无法创建](battle-builder.md#最容易漏掉的失败路径)，引擎会提前返回。[场景初始化](../../../Classes/scenes/BattleScene.cpp#L62)只检查指针，随后[刷新界面](../../../Classes/scenes/BattleScene.cpp#L326)就要读取战况。[逐帧更新](../../../Classes/scenes/BattleScene.cpp#L246)和结算时的 `started()` 检查都更晚。新增遭遇时要确认至少能创建一名有效敌人。
+[战斗场景初始化](../../../Classes/scenes/BattleScene.cpp#L62)同时检查 `Battle` 阶段与 `hasBattle()`。结算后仍可能保留已启动的旧引擎供动画读取，所以判断是否还在战斗要看 `phase()`。
 
 ## 哪些数据能带到下一场
 
@@ -55,9 +51,10 @@ sequenceDiagram
 | `rng_` | 整局的随机数引擎 | 决定遭遇顺序、分配本场种子、抽奖励，开新局时重新初始化 |
 | [Encounter](encounter.md) | 敌人配置和精英、首领标记 | 本次战斗和战后奖励共用。下次成功进节点或重开时清空 |
 | [BattleEngine](../core/battle-engine.md) | 本场 [BattleState](../core/battle-state.md)、出牌队列、挂起的结束回合请求 | 战斗节点创建。进入下一节点或重开会销毁原引擎，手牌、护盾和中毒不带到下一场 |
-| `bossDefeated_` | 是否已击败首领 | 只在首领胜利首次结算后设为真，新局清零 |
+| `phase_` | 当前能执行的操作 | 开局为 `Map`。`bossDefeated()` 直接判断是否已进入 `Victory` |
+| `cardRewards_`、`relicRewards_` | 本次候选 | 确认后清空对应列表。离开宝箱或重开也会清空待领内容 |
 
-`GameSession` 通过 `unique_ptr` 拥有引擎。[BattleScene::init](../../../Classes/scenes/BattleScene.cpp#L56) 取 `&session_->battle()` 借用地址。不要把这个地址或本场对象的引用留给下一场。战后切到奖励场景时旧引擎仍在，领取奖励应修改 `RunState`。
+`GameSession` 通过 `unique_ptr` 拥有引擎。[BattleScene::init](../../../Classes/scenes/BattleScene.cpp#L56) 取 `&session_->battle()` 借用地址。不要把这个地址或本场对象的引用留给下一场。战后切到奖励场景时旧引擎仍在，领取奖励通过会话更新 `RunState`。
 
 ## 为什么按了结束回合还在出牌
 
@@ -95,31 +92,34 @@ flowchart TD
 
 ## 结果如何回到地图
 
-[单牌结算](../../../Classes/scenes/BattleScene.cpp#L289)、[延迟结束回合](../../../Classes/scenes/BattleScene.cpp#L319)和[点击结束回合](../../../Classes/scenes/BattleScene.cpp#L705)都可能调用 [checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709)。同一场战斗可能检查多次，只有首次成功结算才安排转场。
+[单牌结算](../../../Classes/scenes/BattleScene.cpp#L289)、[延迟结束回合](../../../Classes/scenes/BattleScene.cpp#L319)和[点击结束回合](../../../Classes/scenes/BattleScene.cpp#L705)都可能触发 [checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709)。同一场战斗可以检查多次，只有首次写回成功才会安排转场。
 
-| 检查位置 | 检查什么 | 通过后做什么 |
-| --- | --- | --- |
-| `BattleScene` | `transitioning_` 是否已设置 | 尚未转场时，向会话请求结算 |
-| [GameSession::settleBattle](../../../Classes/run/GameSession.cpp#L76) | 是否存在已启动的战斗 | 将当前节点 ID 和本场状态传给进度层 |
-| [RunState::settleBattle](run-state.md#一次战斗只结算一次) | 是否已分胜负且首次结算 | 写回生命，胜利才增加胜场 |
+| 谁负责 | 这一步检查什么 |
+| --- | --- |
+| `BattleScene` | `transitioning_` 保证当前画面只安排一次转场 |
+| [GameSession::settleBattle](../../../Classes/run/GameSession.cpp#L98) | 必须处在 `Battle` 且引擎已启动，使用当前节点提交战果 |
+| [RunState::settleBattle](run-state.md#一次战斗只结算一次) | 确认已分胜负、节点尚未登记，写回生命并按胜负更新统计 |
 
-会话收到结算成功的返回值后，只有首领胜利才设置 `bossDefeated_`。场景设置 `transitioning_`，清除选择，再按[战果转场](../../../Classes/scenes/BattleScene.cpp#L729)。败北和击败首领都进入结果页，普通战与精英战胜利进入奖励页。主动[回主菜单](../../../Classes/scenes/BattleScene.cpp#L747)会放弃本局。
+写回成功后，败北进入 `Defeat`，击败首领进入 `Victory`，这两种情况都[打开结果页](../../../Classes/scenes/BattleScene.cpp#L730)。其他胜利进入 `Reward`，此时就生成候选。控制台由 [runBattle](../../../Classes/run/ActRunner.cpp#L192) 调用同一个结算入口，回到外层循环再读阶段。
 
 ## 候选、领取与防止重复点击
 
-[rollCardRewards](../../../Classes/run/GameSession.cpp#L91) 和 [rollRelicRewards](../../../Classes/run/GameSession.cpp#L96) 生成候选 ID，后者先排除已持有的遗物。场景保存这次抽取的结果。只有 [claimCard](../../../Classes/run/GameSession.cpp#L111) 或 [claimRelic](../../../Classes/run/GameSession.cpp#L116) 成功后，整局持有列表才会改变。
+[卡牌和遗物候选](../../../Classes/run/GameSession.h#L62)保存在会话中。打开页面或刷新显示只读列表，确认选择才会消耗整批候选。确认前若要保留名称，先复制 ID。把列表内的引用带到领取之后会失效。
 
-| 场景 | 玩家能做什么 | 哪一步真正改进度 |
+| 阶段 | 允许的选择 | 后续去向 |
 | --- | --- | --- |
-| [战后奖励](../../../Classes/scenes/RewardScene.cpp#L44) | 从候选牌中选一张或跳过 | [确认选牌](../../../Classes/scenes/RewardScene.cpp#L102)才加牌，`chosen_` 防止重复确认 |
-| 精英战的额外奖励 | 选牌和[跳过](../../../Classes/scenes/RewardScene.cpp#L120)都会继续处理遗物 | [grantEliteRelic](../../../Classes/scenes/RewardScene.cpp#L130) 尝试发放预抽的一件遗物，没有候选就结束 |
-| [宝箱](../../../Classes/scenes/TreasureScene.cpp#L38) | 有候选时可领取，也可离开 | [拾取](../../../Classes/scenes/TreasureScene.cpp#L84)时才加入遗物，`picked_` 记录领取状态 |
-| [营火](../../../Classes/scenes/RestScene.cpp#L46) | 查看恢复量，休息或离开 | [执行休息](../../../Classes/run/GameSession.cpp#L126)时才按预览使用的同一规则恢复生命 |
+| `Reward` | [选一张候选牌](../../../Classes/run/GameSession.cpp#L144)或[跳过](../../../Classes/run/GameSession.cpp#L155) | 有精英遗物进入 `RelicReward`，否则返回 `Map` |
+| `RelicReward` | [领取一件候选遗物](../../../Classes/run/GameSession.cpp#L164) | 图形版[自动领取](../../../Classes/scenes/RewardScene.cpp#L121)，控制台可以选。领取后回到 `Map` |
+| `Treasure` | [拾取](../../../Classes/scenes/TreasureScene.cpp#L85)或[直接离开](../../../Classes/run/GameSession.cpp#L190) | 两条路径都清空候选并返回 `Map`，空宝箱也能离开 |
+| `Rest` | [休息一次](../../../Classes/run/GameSession.cpp#L180)或离开 | 只有休息才治疗，满血也能结束房间 |
+| `Victory`、`Defeat` | 查看结果，重开新局 | 不能再进入下一节点、休息或领奖 |
 
-**同一场战斗只结算一次，同一页奖励只确认一次，分别由进度层和场景保证。** 会话的领取接口不会再核对传入的 ID 是否属于当次候选。新增领奖入口时，也要处理候选范围和重复提交。
+[奖励页](../../../Classes/scenes/RewardScene.cpp#L96)的 `chosen_` 和宝箱的 `picked_` 只处理按钮与提示。即使绕过按钮直接调用会话，阶段不对或 ID 不在候选中也会被拒绝。失败不会消耗有效的领取机会。
 
 ## 一张防御如何改变战况
 
-对比两端的自身技能时，先分清 `sourceId` 和 `targetId`。「防御」的[加盾效果](../../../Classes/core/Effect.cpp#L52)按 `sourceId` 找玩家。随后触发的[毒瓶](../../../Classes/data/RelicLibrary.cpp#L57)却会读取 `targetId`，优先使用仍存活的指定敌人，否则取列表里第一名存活敌人。
+「防御」的[加盾效果](../../../Classes/core/Effect.cpp#L52)按出牌者 ID 找玩家。[图形版](../../../Classes/scenes/BattleScene.cpp#L549)和[控制台](../../../Classes/run/ActRunner.cpp#L430)打自身牌时都传空目标。若持有[毒瓶](../../../Classes/data/RelicLibrary.cpp#L57)，它会按敌人列表顺序选择第一名存活敌人。只有单体敌人牌需要入口提供敌人 ID。
 
-图形版点[打出选中](../../../Classes/scenes/BattleScene.cpp#L549)时，自身牌传空串。控制台即使打自身牌也会传入[生命最低的存活敌人](../../../Classes/run/ActRunner.cpp#L479)。当它和列表中第一名存活敌人不同，玩家得到的护盾相同，中毒目标却可能不同。
+## 怎样验证一整局
+
+[阶段与候选校验](../../../tests/test_run.cpp#L388) · [营火、宝箱和精英遗物](../../../tests/test_run.cpp#L432) · [胜负与重开](../../../tests/test_run.cpp#L493) · [两端会话隔离](../../../tests/test_run.cpp#L525)

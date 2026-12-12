@@ -2,7 +2,7 @@
 
 [run 入门](README.md) · [RunMap.h](../../../Classes/run/RunMap.h#L43) · [RunMap.cpp](../../../Classes/run/RunMap.cpp#L535)
 
-**选路看连线，进度看访问标记。** 开局时生成整张地图。之后每走一步，`RunMap` 只更新当前位置和访问标记。节点里的战斗、休息与领奖由 [GameSession 和场景](game-session.md) 或 [ActRunner](act-runner.md) 处理。
+**选路看连线，进度看访问标记。** 开局时生成整张地图。之后每走一步，`RunMap` 只更新当前位置和访问标记。两个入口都通过 [GameSession](game-session.md) 进入节点。地图负责检查路线，会话还要检查上一间房是否已经处理完。
 
 ## 一次移动如何改变可选路线
 
@@ -29,9 +29,9 @@ flowchart TD
     class X outcome
 ```
 
-[canEnter(id)](../../../Classes/run/RunMap.cpp#L607) 只查询。[enter(id)](../../../Classes/run/RunMap.cpp#L612) 会再检查一次，合法才修改地图。它返回 `void`，图形版的 [GameSession::enterNode](../../../Classes/run/GameSession.cpp#L46) 另有布尔返回值。
+[canEnter(id)](../../../Classes/run/RunMap.cpp#L607) 只查询。[enter(id)](../../../Classes/run/RunMap.cpp#L612) 会再检查一次，合法才修改地图。它返回 `void`，两端都调用 [GameSession::enterNode](../../../Classes/run/GameSession.cpp#L43)。只有 `Map` 阶段才允许前进，战斗节点还要先成功开战。
 
-**进入首领房间时，[bossVisited()](../../../Classes/run/RunMap.cpp#L620) 就会变为真。** 要判断是否通关，图形版查 `bossDefeated()`，控制台查首领战是否取胜。
+**进入首领房间时，[bossVisited()](../../../Classes/run/RunMap.cpp#L620) 就会变为真。** 要判断是否通关，两端都查 `RunPhase::Victory`。`bossDefeated()` 也读取这个阶段。
 
 ## 一个节点里有什么
 
@@ -91,7 +91,7 @@ flowchart TD
 
 ## 改地图时先检查什么
 
-[testRunMap](../../../tests/test_run.cpp#L111) 覆盖固定种子复现、多组默认地图和走到首领的路线。改了配置，建议再对返回的地图执行 [validate(&reason)](../../../Classes/run/RunMap.cpp#L644)。它会报告首个失败原因，包括编号、连边、交叉、可达性和房间限制。
+[testRunMap](../../../tests/test_run.cpp#L113) 覆盖固定种子复现、多组默认地图和走到首领的路线。改了配置，建议再对返回的地图执行 [validate(&reason)](../../../Classes/run/RunMap.cpp#L644)。它会报告首个失败原因，包括编号、连边、交叉、可达性和房间限制。
 
 1. **配置可能互相冲突。** 起点至少需要两个出口。若 `maxOutDegree` 小于这个下限，常规生成无法通过。次数用尽后，[备用地图](../../../Classes/run/RunMap.cpp#L464) 会直接返回两条路线，返回前没有再次验证。
 2. **查询前先确认 ID 有效。** [node(id)](../../../Classes/run/RunMap.cpp#L574) 找不到节点时返回首个节点。空地图没有可读的首项。判断能否进入时应调用 `canEnter`。

@@ -4,7 +4,7 @@
 
 `CardPlayQueue` 是 `BattleEngine` 持有的**待结算出牌队列**。出牌通过校验后，引擎从 `Deck` 取走手牌并扣费，再把这次出牌排进队列。轮到它时，引擎取出记录，执行牌效和出牌遗物，最后把牌送入弃牌堆。[出牌入队](../../../Classes/core/BattleEngine.cpp#L105) · [出队与结算](../../../Classes/core/BattleEngine.cpp#L127) · [三堆牌](deck.md)
 
-两个入口使用同一条队列。图形版 [BattleScene::update](../../../Classes/scenes/BattleScene.cpp#L245) 按动画进度分帧调用 `resolveNextCard()`。控制台 [ActRunner::runBattle](../../../Classes/run/ActRunner.cpp#L162) 每次成功出牌后就调用 `flushPlayQueue()`。队列本身运行在调用方线程上。
+两个入口使用同一条队列。图形版 [BattleScene::update](../../../Classes/scenes/BattleScene.cpp#L245) 按动画进度分帧调用 `resolveNextCard()`。控制台 [ActRunner::runBattle](../../../Classes/run/ActRunner.cpp#L126) 每次成功出牌后就调用 `flushPlayQueue()`。队列本身运行在调用方线程上。
 
 ## 队首由谁取走
 

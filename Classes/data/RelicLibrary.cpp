@@ -2,7 +2,7 @@
 // 文件：Classes/data/RelicLibrary.cpp
 // 职责：遗物内容库实现。
 // 说明：实现余烬灯/毒瓶/发条心脏/灰烬护符，并提供遗物工厂与获得时加成。
-// 调用关系：被 RunState、BattleBuilder、ActRunner、奖励/宝箱场景和测试调用。
+// 调用关系：GameSession 筛选候选，RunState 登记加成，BattleBuilder、两端界面和测试读取遗物。
 // =============================================================================
 
 #include "data/RelicLibrary.h"

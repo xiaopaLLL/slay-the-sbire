@@ -40,7 +40,7 @@ flowchart TD
 **上一场打出的牌，下一场还能抽到。上一场损失的生命，却不会自动补满。**
 
 - [RunState](run/run-state.md) 保存整局的**牌组清单**。每次开战，[BattleBuilder](run/battle-builder.md) 都根据清单重新创建本场的牌。抽牌和弃牌只改变[本场牌堆](core/deck.md)，战后确认领取的新牌才会加入整局牌组。
-- [BattleState](core/battle-state.md) 记录战斗中玩家的**当前生命**。分出胜负后，`run` 把剩余生命写回整局进度。之后如果在营火休息，下一场就从恢复后的生命值开始。
+- [BattleState](core/battle-state.md) 记录战斗中玩家的**当前生命**。分出胜负后，`GameSession` 把剩余生命写回整局进度。之后如果在营火休息，下一场就从恢复后的生命值开始。
 
 ## 按模块找文档
 
@@ -54,9 +54,9 @@ flowchart TD
 
 ## 玩家操作从哪里进来
 
-图形版和控制台都在本地运行，共用战斗规则，各自保存一局进度。跟代码时，先选自己正在使用的入口。
+图形版和控制台各自持有一份 [GameSession](run/game-session.md)，共用同一套[整局阶段](run/README.md#怎样判断下一步能做什么)。地图上有路可走时，还要等当前房间处理完，才能进入下一站。
 
 - **图形版**从 [AppDelegate](../../Classes/AppDelegate.cpp) 启动。[场景](../../Classes/scenes)接收点击、切换页面，[界面控件](../../Classes/ui)显示手牌和敌人。[GameSession](run/game-session.md) 让不同场景共用同一份地图和进度。
-- **控制台**从 [main_console](../../Classes/console/main_console.cpp) 启动。[ActRunner](run/act-runner.md) 读取输入或自动选择，循环处理选路、战斗和领奖。
+- **控制台**从 [main_console](../../Classes/console/main_console.cpp) 启动。[ActRunner](run/act-runner.md) 读取输入或自动选择，根据会话阶段循环处理选路、战斗和领奖。
 
 找插画、音效和设置，见[资源服务](../../Classes/services)和[资源包](../../Resources/packs)。准备提交改动时，见[改动检查](改动检查.md)。

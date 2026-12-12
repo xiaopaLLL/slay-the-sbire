@@ -59,7 +59,7 @@ bool BattleScene::init() {
     }
 
     session_ = &sbire::GameSession::instance();
-    if (!session_->hasBattle()) {
+    if (session_->phase() != sbire::RunPhase::Battle || !session_->hasBattle()) {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
@@ -716,7 +716,8 @@ void BattleScene::checkOutcome() {
     queuedStartPositions_.clear();
     clearSelection();
     refresh();
-    if (engine_->state().phase() == sbire::BattlePhase::Victory) {
+    // 结算后按整局阶段安排转场，旧引擎保留给退场动画读取。
+    if (session_->phase() != sbire::RunPhase::Defeat) {
         hintLabel_->setString("战斗胜利！");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onVictoryTransition, this), 0.9f, "victory");
     } else {
@@ -727,7 +728,7 @@ void BattleScene::checkOutcome() {
 
 // 胜利场景切换：首领 -> ResultScene(true)，普通/精英 -> RewardScene。
 void BattleScene::onVictoryTransition(float /*dt*/) {
-    if (session_->encounter().boss) {
+    if (session_->phase() == sbire::RunPhase::Victory) {
         Director::getInstance()->replaceScene(ResultScene::createScene(true));
     } else {
         Director::getInstance()->replaceScene(RewardScene::createScene());

@@ -261,25 +261,26 @@ void MapScene::onNodeClicked(int nodeId) {
     }
 
     auto& session = sbire::GameSession::instance();
-    const sbire::NodeType type = session.map().node(nodeId).type;
+    // 只有会话准备好房间后才切场景。失败时保留原地图和可选路线。
     if (!session.enterNode(nodeId)) {
         return;
     }
-    switch (type) {
-        case sbire::NodeType::Start:
+    switch (session.phase()) {
+        case sbire::RunPhase::Map:
             // 起点只是入口：进入后重新加载地图，展示第一层可选分支。
             Director::getInstance()->replaceScene(MapScene::createScene());
             break;
-        case sbire::NodeType::Battle:
-        case sbire::NodeType::Elite:
-        case sbire::NodeType::Boss:
+        case sbire::RunPhase::Battle:
             Director::getInstance()->replaceScene(BattleScene::createScene());
             break;
-        case sbire::NodeType::Rest:
+        case sbire::RunPhase::Rest:
             Director::getInstance()->replaceScene(RestScene::createScene());
             break;
-        case sbire::NodeType::Treasure:
+        case sbire::RunPhase::Treasure:
             Director::getInstance()->replaceScene(TreasureScene::createScene());
+            break;
+        default:
+            // 领奖和终局只能由战斗结算触发。
             break;
     }
 }

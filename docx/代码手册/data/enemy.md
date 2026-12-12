@@ -90,12 +90,12 @@ protected:
 ### `templateId` 和 `actorId`
 
 - **`templateId` 决定创建哪一种敌人。** `ash_wolf` 对应灰烬狼，决定构造哪一个 C++ 类，以及它用哪套行动规则。[按模板选择类型](../../../Classes/data/EnemyLibrary.cpp#L133)
-- **`actorId` 决定在本场战斗里找到哪一只。** `BattleBuilder` 按遭遇里的位置编号为 `enemy_0`、`enemy_1`。这个 ID 存在敌人的 `Actor` 基类里，`BattleState::enemy()` 用它定位出牌目标。灰烬狼排在第一个就是 `enemy_0`，排在第二个就是 `enemy_1`，两次创建都用 `ash_wolf`。[实例编号](../../../Classes/run/BattleBuilder.cpp#L42) · [保存实例 ID](../../../Classes/core/Actor.cpp#L16) · [查找战斗目标](../../../Classes/core/BattleState.cpp#L34)
+- **`actorId` 决定在本场战斗里找到哪一只。** `BattleBuilder` 按遭遇里的位置编号为 `enemy_0`、`enemy_1`。这个 ID 存在敌人的 `Actor` 基类里，`BattleState::enemy()` 用它定位出牌目标。灰烬狼排在第一个就是 `enemy_0`，排在第二个就是 `enemy_1`，两次创建都用 `ash_wolf`。[实例编号](../../../Classes/run/BattleBuilder.cpp#L43) · [保存实例 ID](../../../Classes/core/Actor.cpp#L16) · [查找战斗目标](../../../Classes/core/BattleState.cpp#L34)
 
 ### 灰烬狼是怎么创建出来的
 
-1. **遭遇先记录生成参数。** 假设普通战的第一个 `EnemySpawn` 是灰烬狼。它的 `id` 是 `ash_wolf`，`hpBonus` 是 `-8`，`strengthBonus` 是 `0`。[EnemySpawn](../../../Classes/run/Encounter.h#L13) · [普通战生成参数](../../../Classes/run/Encounter.cpp#L36)
-2. **组装战斗时创建对象。** `makeBattleSetup()` 根据位置生成 `enemy_0`，调用 `createEnemy("ash_wolf", "enemy_0", -8, 0)`。敌人库构造 `AshWolf`，初始最大生命和当前生命都是 `44 - 8 = 36`，再通过 `std::unique_ptr<Enemy>` 返回这个对象。创建成功后，它被移入 `BattleSetup::enemies`。[组装敌人](../../../Classes/run/BattleBuilder.cpp#L42) · [灰烬狼构造函数](../../../Classes/data/EnemyLibrary.cpp#L23)
+1. **遭遇先记录生成参数。** 假设普通战的第一个 `EnemySpawn` 是灰烬狼。它的 `id` 是 `ash_wolf`，`hpBonus` 是 `-8`，`strengthBonus` 是 `0`。[EnemySpawn](../../../Classes/run/Encounter.h#L13) · [普通战生成参数](../../../Classes/run/Encounter.cpp#L45)
+2. **组装战斗时创建对象。** `makeBattleSetup()` 根据位置生成 `enemy_0`，调用 `createEnemy("ash_wolf", "enemy_0", -8, 0)`。敌人库构造 `AshWolf`，初始最大生命和当前生命都是 `44 - 8 = 36`，再通过 `std::unique_ptr<Enemy>` 返回这个对象。创建成功后，它被移入 `BattleSetup::enemies`。[组装敌人](../../../Classes/run/BattleBuilder.cpp#L43) · [灰烬狼构造函数](../../../Classes/data/EnemyLibrary.cpp#L23)
 3. **开战后交给 State 持有。** `BattleEngine::start()` 把 `BattleSetup::enemies` 移入 `BattleState`。Engine 第一次调用这只敌人的 `planIntent()` 时，实际执行 `AshWolf` 的版本，生成开局意图。[创建 BattleState](../../../Classes/core/BattleEngine.cpp#L32) · [刷新敌人意图](../../../Classes/core/BattleEngine.cpp#L346)
 
 ## 三种敌人的行动规则

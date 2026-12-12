@@ -2,7 +2,7 @@
 // 文件：Classes/data/EnemyLibrary.cpp
 // 职责：敌人内容库实现。
 // 说明：定义灰烬狼/腐化藤蔓/余烬骑士的 AI 与意图循环，按模板 ID + actor ID 创建敌人。
-// 调用关系：被 Encounter、BattleBuilder、ActRunner 和测试调用。
+// 调用关系：Encounter 查询敌人模板，BattleBuilder 创建本场敌人，测试覆盖两条路径。
 // =============================================================================
 
 #include "data/EnemyLibrary.h"

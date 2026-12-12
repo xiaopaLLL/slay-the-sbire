@@ -10,8 +10,8 @@
 
 ```mermaid
 flowchart TD
-    Run(["RunState、Encounter 与 data"]) -->|"BattleBuilder 组装"| Ready{"敌人列表为空？"}
-    Ready -->|"是"| Skip(["返回，保留原战况"])
+    Run(["RunState、Encounter 与 data"]) -->|"BattleBuilder 组装"| Ready{"敌人为空或组装不完整？"}
+    Ready -->|"是"| Skip(["拒绝进房，保留原进度"])
     Ready -->|"否"| Start["BattleEngine · 开战"]
     Start -->|"创建并持有"| State["BattleState · 本场战况"]
     State -.->|"阶段与能量"| Engine["BattleEngine · 玩家阶段"]
@@ -79,13 +79,13 @@ flowchart TD
 
 | 图中的类或系统 | 它们怎样配合 | 继续看 |
 | --- | --- | --- |
-| `RunState`、`Encounter`、`data` | `BattleBuilder` 按整局进度和遭遇配置创建本场对象，流程层把开战参数交给引擎。 | [组装战斗](../run/battle-builder.md#从三个输入得到一份开战参数) · [内容定义](../data/README.md) |
+| `RunState`、`Encounter`、`data` | `BattleBuilder` 按整局进度和遭遇配置创建本场对象，`createBattle` 检查内容完整后把开战参数交给新引擎。 | [组装战斗](../run/battle-builder.md#从三个输入得到一份开战参数) · [内容定义](../data/README.md) |
 | `BattleEngine`、`BattleState` | 引擎持有战况和出牌队列，界面与控制台通过引擎提交操作、读取结果。 | [对象归属图](#先分清-engine-和-state) · [引擎分支图](battle-engine.md#战斗总览) |
 | `Deck`、`CardPlayQueue` | 出牌请求通过后，队列暂存已离手的牌。引擎取出并结算后，再把牌交回弃牌堆。 | [牌堆流转](deck.md#三堆牌怎样流转) · [谁取队首](card-play-queue.md#队首由谁取走) · [等待结束回合](#结束回合与出牌队列怎样衔接) |
 | `Card`、`Effect` | 卡牌决定效果顺序。效果通过本场战况找到单位或牌堆，执行各自的规则。 | [出牌时序](#出牌从受理到生效) · [卡牌定义](../data/卡牌card模块.md#card) · [效果循环](效果effect.md#effect) |
 | `Relic`、`BattleState` | 引擎在开战、牌效完成和玩家回合结束时分发事件，遗物按获得顺序响应。 | [遗物回调](../data/遗物模块relic.md#引擎如何选择回调) |
 | `Enemy`、`Actor` | 敌人根据战况选择意图，引擎在敌方阶段执行。玩家和敌人共用单位的生命、护盾和状态规则。 | [伤害判定](#扣血和判定胜负由谁负责) · [意图刷新与执行](../data/enemy.md#什么时候刷新什么时候执行) · [单位关系](战斗单位actor.md#玩家和敌人怎样共用一套接口) |
-| `BattleState`、`RunState` | 引擎把胜负写进本场阶段，`GameSession` 或 `ActRunner` 再把结果交回整局。 | [胜负分支](battle-engine.md#结束回合与胜负分支) · [战后写回](../run/run-state.md#一次战斗只结算一次) |
+| `BattleState`、`RunState` | 引擎把胜负写进本场阶段，图形版与控制台都通过 `GameSession` 把结果交回整局。 | [胜负分支](battle-engine.md#结束回合与胜负分支) · [战后写回](../run/run-state.md#一次战斗只结算一次) |
 
 ## 先分清 Engine 和 State
 
@@ -220,7 +220,7 @@ flowchart TD
 
 如果提交 `endTurn()` 时队列本来就空，引擎会[当次执行收尾](../../../Classes/core/BattleEngine.cpp#L213)。表中后两行对应两次 `resolveNextCard()` 调用。结算最后一张牌的那次返回 `resolved = true`，下一次执行等待请求才返回 `endTurnExecuted = true`。
 
-[图形版](../../../Classes/scenes/BattleScene.cpp#L279)配合画面分步推进，队列空了还会[检查等待请求](../../../Classes/scenes/BattleScene.cpp#L314)。[控制台](../../../Classes/run/ActRunner.cpp#L207)通常用 `flushPlayQueue()` 连续推进。两端共用相同的结算规则。
+[图形版](../../../Classes/scenes/BattleScene.cpp#L279)配合画面分步推进，队列空了还会[检查等待请求](../../../Classes/scenes/BattleScene.cpp#L314)。[控制台](../../../Classes/run/ActRunner.cpp#L167)通常用 `flushPlayQueue()` 连续推进。两端共用相同的结算规则。
 
 [登记请求](../../../Classes/core/BattleEngine.cpp#L206) · [执行等待请求](../../../Classes/core/BattleEngine.cpp#L170) · [对照测试](../../../tests/test_battle.cpp#L416)
 

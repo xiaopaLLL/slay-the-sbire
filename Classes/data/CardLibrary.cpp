@@ -2,7 +2,7 @@
 // 文件：Classes/data/CardLibrary.cpp
 // 职责：卡牌内容库实现。
 // 说明：按 ID 造卡，提供初始牌组和角色奖励池。
-// 调用关系：被 RunState、BattleBuilder、ActRunner、RewardScene 和测试调用。
+// 调用关系：GameSession 抽候选，RunState 校验入组，BattleBuilder、两端界面和测试按 ID 造牌。
 // =============================================================================
 
 #include "data/CardLibrary.h"

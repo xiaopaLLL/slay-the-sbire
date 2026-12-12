@@ -11,8 +11,8 @@ namespace sbire {
 class BattleState;
 
 // 一局冒险中，玩家从一个地图节点带到下一个节点的数据。
-// 图形版的 GameSession 和控制台的 ActRunner 各自持有一个 RunState 成员。
-// 地图、随机数、当前战斗都由它们另行管理，切场景时无需重建玩家进度。
+// 图形版与控制台各自的 GameSession 持有一份 RunState，只向界面提供只读访问。
+// 地图、随机数、当前战斗由会话另行管理，切场景时无需重建玩家进度。
 //
 // 生命有两份。开战时 makeBattleSetup 复制本局生命，战斗中由玩家 Actor 承受伤害。
 // 流程层将本场结果交给 settleBattle，首次结算写回生命后再发放奖励。

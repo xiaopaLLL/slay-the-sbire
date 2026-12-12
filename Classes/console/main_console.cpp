@@ -2,7 +2,7 @@
 // 文件：Classes/console/main_console.cpp
 // 职责：无图形界面入口。
 // 说明：解析 --auto / --seed，创建 ActRunner 并返回进程退出码。
-// 调用关系：main -> ActRunner::run；ActRunner 再驱动 RunMap/BattleEngine。
+// 调用关系：main 创建 ActRunner，由它通过 GameSession 选路、推进战斗与领奖。
 // =============================================================================
 
 #include <cstdint>

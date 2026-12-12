@@ -4,7 +4,7 @@
 
 **`RunState` 保存下一场要继承的进度，`BattleState` 保存正在进行的战况。** 战斗中两边的生命值可以不同。读战斗面板时看本场玩家，查下一场的开局生命时看整局进度。
 
-图形版 [GameSession](../../../Classes/run/GameSession.h#L78) 和控制台 [ActRunner](../../../Classes/run/ActRunner.h#L42) 各自持有一个 `run_`。地图、遭遇和引擎由入口另行管理。当前进度保存在内存中，图形版切换场景时仍然可用。
+[GameSession](../../../Classes/run/GameSession.h#L78) 持有一份整局进度，`run()` 只提供只读访问。图形版跨场景共用一个会话，[ActRunner](../../../Classes/run/ActRunner.h#L39) 单独持有另一个会话。地图、遭遇、候选和引擎都由会话管理。
 
 ## 两份生命分别由谁改
 
@@ -18,7 +18,7 @@
 
 ## 一次战斗只结算一次
 
-图形版由 [GameSession::settleBattle](../../../Classes/run/GameSession.cpp#L76) 取得当前地图节点和战斗状态。[控制台](../../../Classes/run/ActRunner.cpp#L114)直接传入这两个参数。两端最终都调用 [RunState::settleBattle](../../../Classes/run/RunState.cpp#L69)。
+图形版和[控制台](../../../Classes/run/ActRunner.cpp#L192)都调用 [GameSession::settleBattle](../../../Classes/run/GameSession.cpp#L98)。会话先确认阶段是 `Battle`、引擎已启动，再把当前节点 ID 和战况传给 [RunState::settleBattle](../../../Classes/run/RunState.cpp#L69)。
 
 ```mermaid
 flowchart TD
@@ -56,11 +56,11 @@ flowchart TD
 | [addCard](../../../Classes/run/RunState.cpp#L87) | 追加能由工厂创建的卡牌 | 保存 ID 并累计新增张数，允许同名牌 |
 | [addRelic](../../../Classes/run/RunState.cpp#L101) | 加入已登记且[尚未持有](../../../Classes/run/RunState.cpp#L122)的遗物 | 按获得顺序保存 ID。若有永久生命加成，同时增加上限和当前生命，缺失量不变 |
 
-`addCard` 和 `addRelic` 只判断该内容能否加入进度。本次有哪些候选、玩家能确认几次，由[图形版奖励场景](game-session.md#候选领取与防止重复点击)或[控制台领奖流程](act-runner.md#胜负和奖励)决定。
+`addCard` 和 `addRelic` 只判断内容能否加入进度。[会话](game-session.md#候选领取与防止重复点击)先验证阶段和候选，写入成功才清空这一批选项。这样既允许整局里有同名牌，又能阻止同一场奖励重复领取。
 
 ## 八个字段与对应接口
 
-[默认构造](../../../Classes/run/RunState.cpp#L21)和[重开进度](../../../Classes/run/RunState.cpp#L25)共用初始化逻辑。重开整个图形版流程时用 [GameSession::startNewRun](../../../Classes/run/GameSession.cpp#L34)，它还会重建地图并清理旧战斗。
+[默认构造](../../../Classes/run/RunState.cpp#L21)和[重开进度](../../../Classes/run/RunState.cpp#L25)共用初始化逻辑。重开整个图形版流程时用 [GameSession::startNewRun](../../../Classes/run/GameSession.cpp#L30)，它还会重建地图并清理旧战斗。
 
 | 字段 | 读取位置 | 开局与后续变化 |
 | --- | --- | --- |
@@ -83,8 +83,8 @@ flowchart TD
 
 | 原先的触发条件和原因 | 现在应验证的行为 | 回归测试 |
 | --- | --- | --- |
-| 接近满血时，营火直接展示基础恢复量，忽略生命上限 | 预览和实际恢复共用同一计算，满血时都为零 | [testRestHealing](../../../tests/test_run.cpp#L231) |
-| 获得生命加成后再次同步旧战果，覆盖了刚增加的当前生命 | 再次结算被拒绝，下一场继承领奖后的生命和上限 | [testRunStateAcrossBattles](../../../tests/test_run.cpp#L268) |
-| 旧的记胜接口每调用一次就累加一次 | 同一节点只计一次，其他节点可继续计胜，败北不计胜，新局允许复用编号 | [testSettlementLifecycle](../../../tests/test_run.cpp#L247) |
+| 接近满血时，营火直接展示基础恢复量，忽略生命上限 | 预览和实际恢复共用同一计算，满血时都为零 | [testRestHealing](../../../tests/test_run.cpp#L234) |
+| 获得生命加成后再次同步旧战果，覆盖了刚增加的当前生命 | 再次结算被拒绝，下一场继承领奖后的生命和上限 | [testRunStateAcrossBattles](../../../tests/test_run.cpp#L269) |
+| 旧的记胜接口每调用一次就累加一次 | 同一节点只计一次，其他节点可继续计胜，败北不计胜，新局允许复用编号 | [testSettlementLifecycle](../../../tests/test_run.cpp#L248) |
 
-初始进度和奖励接口的常规检查见 [testRunState](../../../tests/test_run.cpp#L74)。
+初始进度和奖励接口的常规检查见 [testRunState](../../../tests/test_run.cpp#L76)。

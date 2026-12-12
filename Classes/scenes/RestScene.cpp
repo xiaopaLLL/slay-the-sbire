@@ -74,11 +74,16 @@ bool RestScene::init() {
 
 // 休息：GameSession::rest 恢复生命，回 MapScene。
 void RestScene::onRest(Ref* /*sender*/) {
-    sbire::GameSession::instance().rest();
-    Director::getInstance()->replaceScene(MapScene::createScene());
+    // 同一营火只能成功一次，过期回调不能重复治疗或转场。
+    if (sbire::GameSession::instance().rest()) {
+        Director::getInstance()->replaceScene(MapScene::createScene());
+    }
 }
 
 // 不恢复，直接回 MapScene。
 void RestScene::onLeave(Ref* /*sender*/) {
-    Director::getInstance()->replaceScene(MapScene::createScene());
+    // 主动离开也会结束房间。
+    if (sbire::GameSession::instance().leaveRoom()) {
+        Director::getInstance()->replaceScene(MapScene::createScene());
+    }
 }
