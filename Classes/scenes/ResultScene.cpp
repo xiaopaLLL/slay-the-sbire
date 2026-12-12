@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/ResultScene.cpp
+// 职责：结算场景实现。
+// 说明：展示通关/失败统计、遗物和最终牌组，支持再来一局或返回主菜单。
+// 调用关系：读取 GameSession::run；切换 MapScene/MainMenuScene。
+// =============================================================================
+
 #include "scenes/ResultScene.h"
 
 #include <map>
@@ -36,6 +43,7 @@ std::string deckSummary(const std::vector<std::string>& deck) {
 
 }  // namespace
 
+// 自定义场景工厂：victory 决定标题/文案；不用 CREATE_FUNC。
 ResultScene* ResultScene::createScene(bool victory) {
     auto* scene = new ResultScene();
     if (scene->initWithVictory(victory)) {
@@ -46,6 +54,7 @@ ResultScene* ResultScene::createScene(bool victory) {
     return nullptr;
 }
 
+// 结算 UI：读取 RunState 统计、遗物、最终牌组。
 bool ResultScene::initWithVictory(bool victory) {
     if (!Scene::init()) {
         return false;
@@ -117,11 +126,13 @@ bool ResultScene::initWithVictory(bool victory) {
     return true;
 }
 
+// 再来一局：新建守灯人 Run，切到 MapScene。
 void ResultScene::onRestart(Ref* /*sender*/) {
     sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
+// 回主菜单。
 void ResultScene::onMenu(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MainMenuScene::createScene());
 }

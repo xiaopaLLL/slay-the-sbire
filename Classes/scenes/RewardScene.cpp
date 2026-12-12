@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/RewardScene.cpp
+// 职责：战后奖励场景实现。
+// 说明：展示三选一卡牌，精英战额外给遗物，确认后回到 MapScene。
+// 调用关系：使用 GameSession 的奖励/领取接口；Director::replaceScene 回地图。
+// =============================================================================
+
 #include "scenes/RewardScene.h"
 
 #include <string>
@@ -16,6 +23,7 @@ Scene* RewardScene::createScene() {
     return RewardScene::create();
 }
 
+// 奖励 UI：抽 3 张卡显示 CardWidget；精英额外准备 1 件遗物。
 bool RewardScene::init() {
     if (!Scene::init()) {
         return false;
@@ -90,6 +98,7 @@ bool RewardScene::init() {
     return true;
 }
 
+// 选卡：GameSession::claimCard 写入牌组，隐藏卡牌并启用继续。
 void RewardScene::chooseCard(const std::string& id) {
     if (chosen_) {
         return;
@@ -107,6 +116,7 @@ void RewardScene::chooseCard(const std::string& id) {
     finishChoice(message);
 }
 
+// 跳过卡牌奖励，但精英遗物仍发放。
 void RewardScene::skip(Ref* /*sender*/) {
     if (chosen_) {
         return;
@@ -116,6 +126,7 @@ void RewardScene::skip(Ref* /*sender*/) {
     finishChoice("已跳过卡牌奖励。");
 }
 
+// 精英奖励：领取随机未拥有遗物并记录显示名。
 void RewardScene::grantEliteRelic() {
     if (eliteRelic_.empty()) {
         return;
@@ -126,6 +137,7 @@ void RewardScene::grantEliteRelic() {
     eliteRelic_.clear();
 }
 
+// 结束选择：更新提示/牌组数量，启用「继续前进」。
 void RewardScene::finishChoice(const std::string& message) {
     if (cardLayer_ != nullptr) {
         cardLayer_->setVisible(false);
@@ -155,6 +167,7 @@ void RewardScene::finishChoice(const std::string& message) {
     }
 }
 
+// 回 MapScene，继续直线路线。
 void RewardScene::onContinue(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }

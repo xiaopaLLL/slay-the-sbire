@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/Deck.cpp
+// 职责：牌堆实现。
+// 说明：管理抽牌堆、手牌、弃牌堆，处理抽牌、洗回、弃手牌和手牌上限。
+// 调用关系：被 BattleState 持有；BattleEngine/Effect 调用抽牌、弃牌和洗牌。
+// =============================================================================
+
 #include "core/Deck.h"
 
 #include <algorithm>
@@ -9,14 +16,15 @@
 
 namespace sbire {
 
-//将有效卡牌放到抽牌堆末尾。
+// 把卡牌放入抽牌堆；BattleEngine::start 在洗牌前批量调用。
 void Deck::addCard(std::shared_ptr<Card> card) {
     if (card) {
         drawPile_.push_back(std::move(card));
     }
 }
 
-//尝试抽 count 张，返回实际抽到的张数。需要重洗时使用 rng。
+// 抽牌：手牌上限 10；抽牌堆空时把弃牌堆洗回；两边都空则停止。
+// 返回实际抽到的张数，供日志/UI 显示。
 int Deck::draw(int count, Rng& rng) {
     int drawn = 0;
     for (int i = 0; i < count; ++i) {
@@ -38,7 +46,7 @@ int Deck::draw(int count, Rng& rng) {
     return drawn;
 }
 
-//把全部手牌移入弃牌堆，返回弃掉的张数。
+// 回合结束弃掉全部手牌，返回弃牌张数。
 int Deck::discardHand() {
     const int count = static_cast<int>(hand_.size());
     for (auto& card : hand_) {
@@ -48,12 +56,12 @@ int Deck::discardHand() {
     return count;
 }
 
-//洗乱当前抽牌堆
+// 只洗抽牌堆；使用外部 Rng 保证同种子可复现。
 void Deck::shuffle(Rng& rng) {
     std::shuffle(drawPile_.begin(), drawPile_.end(), rng.engine());
 }
 
-//按从 0 开始的下标移出一张手牌并返回，余下牌的下标随之更新。下标越界时返回 nullptr。
+// 出牌时从手牌移除；返回 shared_ptr 让 BattleEngine 入队/弃牌。
 std::shared_ptr<Card> Deck::takeFromHand(int index) {
     if (index < 0 || index >= static_cast<int>(hand_.size())) {
         return nullptr;
@@ -63,7 +71,7 @@ std::shared_ptr<Card> Deck::takeFromHand(int index) {
     return card;  // 引擎将这张牌入队，并负责后续弃置。
 }
 
-//将有效卡牌追加到弃牌堆。
+// 结算完成/被取消的卡牌进入弃牌堆。
 void Deck::moveToDiscard(std::shared_ptr<Card> card) {
     if (card) {
         discardPile_.push_back(std::move(card));

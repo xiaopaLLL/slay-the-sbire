@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：proj.win32/main.cpp
+// 职责：Win32 进程入口。
+// 说明：创建 AppDelegate 并进入 Cocos2d-x Application::run 主循环。
+// 调用关系：OS -> _tWinMain -> AppDelegate -> Application::run。
+// =============================================================================
+
 /****************************************************************************
  Copyright (c) 2017-2018 Xiamen Yaji Software Co., Ltd.
  
@@ -28,6 +35,8 @@
 
 USING_NS_CC;
 
+// Win32 进程入口：创建 AppDelegate，交给 Cocos2d-x Application 主循环。
+// 具体窗口/场景初始化在 AppDelegate::applicationDidFinishLaunching。
 int WINAPI _tWinMain(HINSTANCE hInstance,
                        HINSTANCE hPrevInstance,
                        LPTSTR    lpCmdLine,
@@ -37,6 +46,6 @@ int WINAPI _tWinMain(HINSTANCE hInstance,
     UNREFERENCED_PARAMETER(lpCmdLine);
 
     // create the application instance
-    AppDelegate app;
-    return Application::getInstance()->run();
+    AppDelegate app;// 创建 AppDelegate 实例，交给 Cocos2d-x Application 主循环。
+    return Application::getInstance()->run();// 进入 Cocos2d-x Application 主循环。
 }

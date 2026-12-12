@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/RestScene.cpp
+// 职责：营火场景实现。
+// 说明：展示恢复量，调用 GameSession::rest 后回到 MapScene。
+// 调用关系：使用 GameSession::run/rest；Director::replaceScene 回地图。
+// =============================================================================
+
 #include "scenes/RestScene.h"
 
 #include <string>
@@ -13,6 +20,7 @@ Scene* RestScene::createScene() {
     return RestScene::create();
 }
 
+// 营火 UI：显示恢复量和当前 HP。
 bool RestScene::init() {
     if (!Scene::init()) {
         return false;
@@ -64,11 +72,13 @@ bool RestScene::init() {
     return true;
 }
 
+// 休息：GameSession::rest 恢复生命，回 MapScene。
 void RestScene::onRest(Ref* /*sender*/) {
     sbire::GameSession::instance().rest();
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
+// 不恢复，直接回 MapScene。
 void RestScene::onLeave(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }

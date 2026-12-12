@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/data/CharacterLibrary.cpp
+// 职责：角色定义库实现。
+// 说明：提供角色生命、初始牌组、专属机制说明和初始遗物。
+// 调用关系：被 RunState、BattleBuilder、ActRunner、角色/地图/结算场景和测试读取。
+// =============================================================================
+
 #include "data/CharacterLibrary.h"
 
 #include <vector>
@@ -5,6 +12,8 @@
 namespace sbire {
 namespace {
 
+// 角色静态数据：生命、初始牌组、机制说明、初始遗物。
+// 当前只有守灯人；完整版双角色数据在归档中。
 const std::vector<CharacterDef>& buildCharacters() {
     static const std::vector<CharacterDef> kCharacters = {
         {
@@ -24,11 +33,12 @@ const std::vector<CharacterDef>& buildCharacters() {
 
 }  // namespace
 
+// 场景/测试遍历所有可玩角色。
 const std::vector<CharacterDef>& allCharacters() {
     return buildCharacters();
 }
 
-// 按 ID 查找角色，找不到时返回角色库第一项。
+// 按 CharacterId 查定义；找不到时回退到第一个角色，避免空引用。
 const CharacterDef& characterDef(CharacterId id) {
     for (const auto& def : buildCharacters()) {
         if (def.id == id) {

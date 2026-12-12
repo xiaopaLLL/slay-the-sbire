@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/run/RunState.cpp
+// 职责：跨战斗状态实现。
+// 说明：保存角色、生命、牌组 ID、遗物 ID 和统计，处理加卡/加遗物/治疗。
+// 调用关系：被 ActRunner/GameSession/BattleBuilder/场景和测试使用。
+// =============================================================================
+
 #include "run/RunState.h"
 
 #include <algorithm>
@@ -10,10 +17,12 @@
 
 namespace sbire {
 
+// 默认构造为守灯人新局，保证 GameSession/测试拿到可用状态。
 RunState::RunState() {
     startNewRun(CharacterId::LanternKeeper);
 }
 
+// 新局初始化：角色生命、初始牌组、初始遗物、统计清零。
 void RunState::startNewRun(CharacterId character) {
     const CharacterDef& def = characterDef(character);
     character_ = character;
@@ -29,16 +38,19 @@ void RunState::startNewRun(CharacterId character) {
     }
 }
 
+// 战斗后同步 HP；限制在 [0,maxHp]。
 void RunState::setHp(int hp) {
     hp_ = std::max(0, std::min(hp, maxHp_));
 }
 
+// 营火/卡牌治疗；不超过最大生命。
 void RunState::heal(int amount) {
     if (amount > 0) {
         hp_ = std::min(maxHp_, hp_ + amount);
     }
 }
 
+// 战后加卡：先校验 ID 合法，再写入牌组并增加 cardsAdded_。
 bool RunState::addCard(const std::string& id) {
     if (!CardLibrary::create(id)) {
         return false;
@@ -48,6 +60,7 @@ bool RunState::addCard(const std::string& id) {
     return true;
 }
 
+// 获得遗物：去重、写入列表，并应用 relicMaxHpBonus（灰烬护符 +8）。
 bool RunState::addRelic(const std::string& id) {
     if (!isKnownRelic(id) || hasRelic(id)) {
         return false;
@@ -62,6 +75,7 @@ bool RunState::addRelic(const std::string& id) {
     return true;
 }
 
+// 遗物奖励过滤已拥有项。
 bool RunState::hasRelic(const std::string& id) const {
     return std::find(relics_.begin(), relics_.end(), id) != relics_.end();
 }

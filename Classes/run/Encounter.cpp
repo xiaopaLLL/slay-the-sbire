@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/run/Encounter.cpp
+// 职责：遭遇生成实现。
+// 说明：按节点类型生成普通/精英/首领敌人数组，并设置显示名。
+// 调用关系：被 ActRunner 和 GameSession 调用，结果传给 BattleBuilder。
+// =============================================================================
+
 #include "run/Encounter.h"
 
 #include <string>
@@ -8,6 +15,8 @@
 
 namespace sbire {
 
+// 按节点类型生成遭遇：首领单个；普通/精英两个不同普通敌人。
+// 精英只给少量生命加成，避免双敌人难度过高。
 Encounter rollEncounter(NodeType type, Rng& rng) {
     Encounter encounter;
 

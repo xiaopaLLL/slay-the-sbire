@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/run/BattleBuilder.cpp
+// 职责：战斗组装函数实现。
+// 说明：把 RunState 的角色/生命/牌组/遗物和 Encounter 的敌人数组组装成 BattleSetup。
+// 调用关系：被 ActRunner 和 GameSession 调用，结果交给 BattleEngine::start。
+// =============================================================================
+
 #include "run/BattleBuilder.h"
 
 #include <memory>
@@ -12,6 +19,8 @@
 
 namespace sbire {
 
+// 纯组装函数：RunState（角色/生命/牌组/遗物）+ Encounter（敌人数组）→ BattleSetup。
+// 不修改 RunState；调用方把结果交给 BattleEngine::start。
 BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std::uint32_t seed) {
     BattleSetup setup;
     setup.character = run.character();

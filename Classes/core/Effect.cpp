@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/Effect.cpp
+// 职责：具体卡牌效果实现。
+// 说明：伤害、护盾、中毒、治疗、引爆、抽牌各自实现 apply()，并写入战斗日志。
+// 调用关系：由 Card::play 逐个调用；通过 BattleState 找到 Actor 并修改数值。
+// =============================================================================
+
 #include "core/Effect.h"
 
 #include <algorithm>
@@ -9,6 +16,7 @@
 
 namespace sbire {
 
+// 伤害效果：目标 id → Actor；伤害先扣护盾，日志记录实际扣血/护盾吸收。
 void DamageEffect::apply(BattleState& state, const std::string& sourceId,
                          const std::string& targetId) const {
     Actor* target = state.findActor(targetId);
@@ -40,6 +48,7 @@ std::string DamageEffect::describe() const {
     return "造成 " + std::to_string(amount_) + " 点伤害";
 }
 
+// 护盾效果：作用于出牌者（sourceId），不关心目标。
 void BlockEffect::apply(BattleState& state, const std::string& sourceId,
                         const std::string& /*targetId*/) const {
     if (Actor* source = state.findActor(sourceId)) {
@@ -52,6 +61,7 @@ std::string BlockEffect::describe() const {
     return "获得 " + std::to_string(amount_) + " 点护盾";
 }
 
+// 中毒效果：给目标叠加层数；不立即扣血。
 void PoisonEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                          const std::string& targetId) const {
     if (Actor* target = state.findActor(targetId)) {
@@ -64,6 +74,7 @@ std::string PoisonEffect::describe() const {
     return "施加 " + std::to_string(stacks_) + " 层中毒";
 }
 
+// 治疗效果：作用于出牌者，不能超过最大生命。
 void HealEffect::apply(BattleState& state, const std::string& sourceId,
                        const std::string& /*targetId*/) const {
     if (Actor* source = state.findActor(sourceId)) {
@@ -78,6 +89,7 @@ std::string HealEffect::describe() const {
     return "恢复 " + std::to_string(amount_) + " 点生命";
 }
 
+// 引爆：消耗目标最多 maxStacks_ 层中毒，每层造成 damagePerStack_ 伤害。
 void DetonateEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                            const std::string& targetId) const {
     Actor* target = state.findActor(targetId);
@@ -103,6 +115,7 @@ std::string DetonateEffect::describe() const {
            std::to_string(damagePerStack_) + " 点伤害";
 }
 
+// 抽牌效果：调用 Deck::draw；手牌满/牌堆空时实际抽到的张数可能少于 count。
 void DrawEffect::apply(BattleState& state, const std::string& /*sourceId*/,
                        const std::string& /*targetId*/) const {
     const int drawn = state.deck().draw(count_, state.rng());

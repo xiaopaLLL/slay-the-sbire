@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/BattleScene.cpp
+// 职责：战斗场景实现。
+// 说明：创建敌人面板/手牌/日志，处理选牌、目标选择、异步出牌队列和胜负场景切换。
+// 调用关系：读取 GameSession::battle()；调用 BattleEngine 的 playCard/resolveNextCard/endTurn。
+// =============================================================================
+
 #include "scenes/BattleScene.h"
 
 #include <cstddef>
@@ -40,10 +47,12 @@ Vec2 calcHandCardPosition(int index, int count) {
 
 }  // namespace
 
+// 场景工厂：Director::replaceScene 用它进入战斗。
 Scene* BattleScene::createScene() {
     return BattleScene::create();
 }
 
+// 场景初始化：从 GameSession 取当前 BattleEngine，构建 UI 并首次刷新。
 bool BattleScene::init() {
     if (!Scene::init()) {
         return false;
@@ -54,7 +63,7 @@ bool BattleScene::init() {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
-    engine_ = &session_->battle();
+    engine_ = &session_->battle();// session_->battle() 返回 BattleEngine*，指向当前战斗的引擎实例。
 
     sbireui::addBackground(this);
     buildUi();
@@ -63,6 +72,7 @@ bool BattleScene::init() {
     return true;
 }
 
+// 创建玩家面板、日志、手牌区、按钮和敌人面板。
 void BattleScene::buildUi() {
     auto* title = sbireui::makeLabel("", 28, sbireui::kAccent);
     title->setPosition(Vec2(sbireui::kWidth / 2.0f, 692.0f));
@@ -171,6 +181,7 @@ void BattleScene::buildUi() {
     buildEnemyWidgets();
 }
 
+// 按敌人数量选择 1/2/3/4+ 布局，为每个敌人创建 EnemyWidget。
 void BattleScene::buildEnemyWidgets() {
     const auto& enemies = engine_->state().enemies();
     const int count = static_cast<int>(enemies.size());
@@ -228,6 +239,7 @@ void BattleScene::buildEnemyWidgets() {
     }
 }
 
+// 每帧驱动异步出牌：FlyingIn 计时 → resolveNextCard() → 下一张/结束回合。
 void BattleScene::update(float dt) {
     if (engine_ == nullptr || !engine_->started()) {
         return;
@@ -306,6 +318,7 @@ void BattleScene::update(float dt) {
     }
 }
 
+// 从 BattleState 全量刷新玩家/敌人/手牌/日志/队列面板。
 void BattleScene::refresh() {
     const auto& state = engine_->state();
 
@@ -369,6 +382,7 @@ void BattleScene::refresh() {
     }
 }
 
+// 显示待结算队列和挂起结束回合，解释“先入先出”的异步出牌。
 void BattleScene::refreshQueuePanel() {
     if (queueStatusLabel_ == nullptr || engine_ == nullptr) {
         return;
@@ -457,6 +471,7 @@ void BattleScene::refreshHand() {
     }
 }
 
+// 手牌点击：只记录待处理下标，实际选中在下一帧 selectCardAt() 执行。
 void BattleScene::onCardClicked(int index) {
     if (transitioning_ || pendingClickIndex_ >= 0) {
         return;
@@ -464,6 +479,7 @@ void BattleScene::onCardClicked(int index) {
     pendingClickIndex_ = index;
 }
 
+// 选中/取消卡牌；敌人目标卡要求玩家点击 EnemyWidget 选目标。
 void BattleScene::selectCardAt(int index) {
     if (transitioning_ || engine_->state().phase() != sbire::BattlePhase::PlayerTurn ||
         engine_->hasPendingEndTurn()) {
@@ -511,6 +527,7 @@ bool BattleScene::selectedCardNeedsTarget() const {
     return card && card->target() == sbire::TargetType::Enemy;
 }
 
+// “打出选中”只处理自己/无目标牌；敌人目标牌必须点敌人。
 void BattleScene::onPlaySelected(Ref* /*sender*/) {
     if (transitioning_ || selectedCardIndex_ < 0 || engine_->hasPendingEndTurn()) {
         return;
@@ -528,6 +545,7 @@ void BattleScene::onPlaySelected(Ref* /*sender*/) {
     playSelectedCard({});
 }
 
+// 调用 BattleEngine::playCard 入队；动画由 update() 逐张结算。
 void BattleScene::playSelectedCard(const std::string& targetId) {
     if (transitioning_ || selectedCardIndex_ < 0 || engine_->hasPendingEndTurn()) {
         return;
@@ -551,6 +569,7 @@ void BattleScene::playSelectedCard(const std::string& targetId) {
     refresh();
 }
 
+// 飞牌表现：创建临时卡牌节点，从手牌位置飞到战场中央。
 void BattleScene::beginResolveVisual(const sbire::Card& card, const Vec2& startPos) {
     clearActiveCardVisual();
 
@@ -577,6 +596,7 @@ void BattleScene::beginResolveVisual(const sbire::Card& card, const Vec2& startP
     activeCardNode_->runAction(flyIn);
 }
 
+// 飞牌结束：销毁临时节点，进入 Finishing 状态。
 void BattleScene::finishActiveCardVisual() {
     if (activeCardNode_ == nullptr) {
         return;
@@ -600,6 +620,7 @@ void BattleScene::clearActiveCardVisual() {
     activeCardName_.clear();
 }
 
+// 点击敌人：若当前选中的是敌人目标卡，则把 enemyId 传给 playSelectedCard。
 void BattleScene::onEnemyClicked(const std::string& enemyId) {
     if (transitioning_ || selectedCardIndex_ < 0 || !selectedCardNeedsTarget() ||
         engine_->hasPendingEndTurn()) {
@@ -614,6 +635,7 @@ void BattleScene::onEnemyClicked(const std::string& enemyId) {
     playSelectedCard(enemyId);
 }
 
+// 控制「打出选中」按钮：仅自己/无目标牌可用。
 void BattleScene::updateSelectionUi() {
     const auto& state = engine_->state();
     const auto& hand = state.deck().hand();
@@ -636,6 +658,7 @@ void BattleScene::updateSelectionUi() {
     }
 }
 
+// 敌人目标卡选中时，让所有存活 EnemyWidget 进入可点击高亮状态。
 void BattleScene::updateTargeting() {
     const auto& enemies = engine_->state().enemies();
     const bool targeting = selectedCardIndex_ >= 0 && selectedCardNeedsTarget();
@@ -647,12 +670,14 @@ void BattleScene::updateTargeting() {
     }
 }
 
+// 清除选牌、目标高亮和按钮状态。
 void BattleScene::clearSelection() {
     selectedCardIndex_ = -1;
     updateTargeting();
     updateSelectionUi();
 }
 
+// 结束回合：先取消选牌，再调用 BattleEngine::endTurn（可能挂起等待队列）。
 void BattleScene::onEndTurn(Ref* /*sender*/) {
     if (transitioning_) {
         return;
@@ -675,6 +700,7 @@ void BattleScene::onEndTurn(Ref* /*sender*/) {
     checkOutcome();
 }
 
+// 胜负检查：胜利/失败后禁用输入，延时切到 RewardScene/ResultScene。
 void BattleScene::checkOutcome() {
     const auto phase = engine_->state().phase();
     if (phase == sbire::BattlePhase::Victory && !transitioning_) {
@@ -699,6 +725,7 @@ void BattleScene::checkOutcome() {
     }
 }
 
+// 胜利场景切换：首领 -> ResultScene(true)，普通/精英 -> RewardScene。
 void BattleScene::onVictoryTransition(float /*dt*/) {
     if (session_->encounter().boss) {
         Director::getInstance()->replaceScene(ResultScene::createScene(true));
@@ -707,6 +734,7 @@ void BattleScene::onVictoryTransition(float /*dt*/) {
     }
 }
 
+// 失败场景切换：ResultScene(false)。
 void BattleScene::onDefeatTransition(float /*dt*/) {
     Director::getInstance()->replaceScene(ResultScene::createScene(false));
 }
@@ -715,6 +743,7 @@ void BattleScene::showHint(const std::string& text) {
     hintLabel_->setString(text);
 }
 
+// 主动退出战斗：回主菜单（放弃本局）。
 void BattleScene::onBack(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MainMenuScene::createScene());
 }
