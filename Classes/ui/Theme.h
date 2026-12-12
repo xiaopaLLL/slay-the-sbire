@@ -5,7 +5,7 @@
 
 #include "cocos2d.h"
 
-namespace sbireui {
+namespace sbireui {// UI 主题与控件工厂函数。
 
 constexpr float kWidth = 1280.0f;
 constexpr float kHeight = 720.0f;
@@ -55,8 +55,8 @@ inline cocos2d::LayerColor* makePanel(float width, float height,
 
 inline void addBackground(cocos2d::Node* parent) {
     auto* background = cocos2d::LayerColor::create(kBackground, kWidth, kHeight);
-    background->setPosition(cocos2d::Vec2(0.0f, 0.0f));
-    parent->addChild(background, -100);
+    background->setPosition(cocos2d::Vec2(0.0f, 0.0f));//把背景层放到场景原点
+    parent->addChild(background, -100);// 设定较低的绘制顺序，使它显示在其他场景子节点后面
 }
 
 inline void addTitle(cocos2d::Node* parent, const std::string& text, float y) {
