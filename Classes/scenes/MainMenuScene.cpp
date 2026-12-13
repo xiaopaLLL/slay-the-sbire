@@ -37,7 +37,7 @@ bool MainMenuScene::init() {
     addChild(subtitle);
 
     auto* description = sbireui::makeWrappedLabel(
-        "单角色、单层分支冒险：使用守灯人沿分支路线挑战敌人，在回合制战斗中使用卡牌与遗物，"
+        "单角色、单层直线冒险：使用守灯人依次挑战敌人，在回合制战斗中使用卡牌与遗物，"
         "战后调整牌组，最终击败首领「余烬骑士」。",
         18, 720.0f, sbireui::kText);
     description->setAlignment(TextHAlignment::CENTER);
@@ -57,7 +57,7 @@ bool MainMenuScene::init() {
     menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 240.0f));
     addChild(menu);
 
-    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 分支地图版", 14, sbireui::kMuted);
+    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 单层直线版", 14, sbireui::kMuted);
     hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 36.0f));
     addChild(hint);
 
@@ -71,19 +71,6 @@ void MainMenuScene::onStart(Ref* /*sender*/) {
     }
     sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
     Director::getInstance()->replaceScene(MapScene::createScene());
-}
-
-void MainMenuScene::onSettings(Ref* /*sender*/) {
-    if (settingsOpen_) {
-        return;
-    }
-    settingsOpen_ = true;
-    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
-    if (dialog != nullptr) {
-        addChild(dialog, 100);
-    } else {
-        settingsOpen_ = false;
-    }
 }
 
 // 退出：Director::end()。

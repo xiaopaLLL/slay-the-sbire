@@ -23,8 +23,7 @@ void Deck::addCard(std::shared_ptr<Card> card) {
     }
 }
 
-// 抽牌：手牌上限 10；抽牌堆空时把弃牌堆洗回；两边都空则停止。
-// 返回实际抽到的张数，供日志/UI 显示。
+//尝试抽 count 张，返回实际抽到的张数。需要重洗时使用 rng。
 int Deck::draw(int count, Rng& rng) {
     int drawn = 0;
     for (int i = 0; i < count; ++i) {
@@ -46,7 +45,7 @@ int Deck::draw(int count, Rng& rng) {
     return drawn;
 }
 
-// 回合结束弃掉全部手牌，返回弃牌张数。
+//把全部手牌移入弃牌堆，返回弃掉的张数。
 int Deck::discardHand() {
     const int count = static_cast<int>(hand_.size());
     for (auto& card : hand_) {
@@ -56,12 +55,12 @@ int Deck::discardHand() {
     return count;
 }
 
-// 只洗抽牌堆；使用外部 Rng 保证同种子可复现。
+//洗乱当前抽牌堆
 void Deck::shuffle(Rng& rng) {
     std::shuffle(drawPile_.begin(), drawPile_.end(), rng.engine());
 }
 
-// 出牌时从手牌移除；返回 shared_ptr 让 BattleEngine 入队/弃牌。
+//按从 0 开始的下标移出一张手牌并返回，余下牌的下标随之更新。下标越界时返回 nullptr。
 std::shared_ptr<Card> Deck::takeFromHand(int index) {
     if (index < 0 || index >= static_cast<int>(hand_.size())) {
         return nullptr;
@@ -71,7 +70,6 @@ std::shared_ptr<Card> Deck::takeFromHand(int index) {
     return card;  // 引擎将这张牌入队，并负责后续弃置。
 }
 
-// 结算完成/被取消的卡牌进入弃牌堆。
 void Deck::moveToDiscard(std::shared_ptr<Card> card) {
     if (card) {
         discardPile_.push_back(std::move(card));

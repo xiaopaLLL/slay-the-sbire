@@ -41,14 +41,14 @@ struct Builder {
         node.row = row;
         node.column = column;
         node.type = type;
-        lookup[{row, column}] = node.id;
+        lookup[{row, column}] = node.id;// 记录 (row,column) -> id 的映射，便于合并。
         nodes.push_back(node);
         return node.id;
     }
 
     int getOrCreate(int row, int column) {
         const auto it = lookup.find({row, column});
-        if (it != lookup.end()) {
+        if (it != lookup.end()) {//迭代器不等于 end，说明找到了对应的节点，直接返回其 ID。
             return it->second;
         }
         return addNode(row, column, NodeType::Battle);
@@ -182,57 +182,57 @@ bool mergeTooSoon(const std::vector<int>& currentSequence, int next, int row,
 // 每条路径记录节点序列，供“合并过早”判断使用。
 bool buildTopology(Builder& builder, const MapConfig& config, Rng& rng, int& startId,
                    int& bossId) {
-    startId = builder.addNode(0, config.columns / 2, NodeType::Start);
-    bossId = builder.addNode(config.rows + 1, config.columns / 2, NodeType::Boss);
+    startId = builder.addNode(0, config.columns / 2, NodeType::Start);// 起点固定在中间列，便于分叉。
+    bossId = builder.addNode(config.rows + 1, config.columns / 2, NodeType::Boss);// Boss 固定在中间列，便于合并。
 
-    const auto initialColumns = chooseInitialColumns(rng, config.columns);
+    const auto initialColumns = chooseInitialColumns(rng, config.columns);// 前两条路径从不同列出发，最多 3 个起点。
     if (initialColumns.size() < 2) {
         return false;
     }
 
     std::vector<std::vector<int>> sequences;
 
-    for (int path = 0; path < config.paths; ++path) {
+    for (int path = 0; path < config.paths; ++path) {// 生成每条路径的节点序列,只生成到 Boss 之前的普通层，Boss 节点在最后统一连接。
         // 前两条路径从不同列开始，后续路径从 3 个初始列中随机选。
-        const int initialIndex =
+        const int initialIndex =    
             path < 2 ? path : rng.nextInt(0, static_cast<int>(initialColumns.size()) - 1);
         int column = initialColumns[static_cast<std::size_t>(initialIndex)];
         int previous = startId;
         std::vector<int> sequence{startId};
         bool pathOk = true;
 
-        for (int row = 1; row <= config.rows; ++row) {
+        for (int row = 1; row <= config.rows; ++row) {// 生成每层的节点，按方向尝试，失败时再尝试剩余方向。
             bool added = false;
             const auto directions = directionOrder(rng);
 
             for (int direction : directions) {
-                int nextColumn = clampInt(column + direction, 0, config.columns - 1);
-                nextColumn = builder.snapTarget(row - 1, column, nextColumn);
-                if (nextColumn < 0 || nextColumn >= config.columns) {
+                int nextColumn = clampInt(column + direction, 0, config.columns - 1);// 先按方向尝试，失败时再尝试剩余方向。
+                nextColumn = builder.snapTarget(row - 1, column, nextColumn);// 原版规则：若新一步会与邻居交叉，就贴到邻居的目标列。
+                if (nextColumn < 0 || nextColumn >= config.columns) {// 超出边界，尝试下一个方向。
                     continue;
                 }
 
-                const int next = builder.getOrCreate(row, nextColumn);
-                if (next == previous) {
+                const int next = builder.getOrCreate(row, nextColumn);// 先尝试按方向生成新节点，若已存在则复用。
+                if (next == previous) {// 防止意外复用同一个节点
                     continue;
                 }
 
                 // 已存在的边表示这条路径沿着已有路线走，不增加度数，也不触发“合并过早”重掷。
                 const bool existingEdge = builder.hasEdge(previous, next);
                 if (!existingEdge) {
-                    if (builder.outDegree(previous) >= config.maxOutDegree) {
+                    if (builder.outDegree(previous) >= config.maxOutDegree) {// 超过最大出度，尝试下一个方向。
                         continue;
                     }
-                    if (builder.inDegree(next) >= config.maxInDegree) {
+                    if (builder.inDegree(next) >= config.maxInDegree) {// 超过最大入度，尝试下一个方向。
                         continue;
                     }
-                    if (mergeTooSoon(sequence, next, row, sequences, builder)) {
+                    if (mergeTooSoon(sequence, next, row, sequences, builder)) {// 与共同祖先相距不足 3 行的合并要重掷，尝试下一个方向。
                         continue;
                     }
                 }
 
                 builder.addEdge(previous, next);
-                sequence.push_back(next);
+                sequence.push_back(next);// 记录路径序列，供“合并过早”判断使用。
                 previous = next;
                 column = nextColumn;
                 added = true;
@@ -240,7 +240,7 @@ bool buildTopology(Builder& builder, const MapConfig& config, Rng& rng, int& sta
             }
 
             if (!added) {
-                pathOk = false;
+                pathOk = false;// 这条路径失败，放弃后续行，尝试下一条路径。
                 break;
             }
         }
@@ -249,60 +249,62 @@ bool buildTopology(Builder& builder, const MapConfig& config, Rng& rng, int& sta
             return false;
         }
 
-        builder.addEdge(previous, bossId);
+        builder.addEdge(previous, bossId);// 每条路径的终点都连接到 Boss 节点。节点的 next 向量是在添加边时增长的，Boss 节点的 parents 向量也会相应增长。
         sequence.push_back(bossId);
         sequences.push_back(std::move(sequence));
     }
 
     // 起点必须真正分叉；所有节点必须可达且都能到 Boss。
-    if (builder.outDegree(startId) < 2 || builder.outDegree(startId) > config.maxOutDegree) {
+    if (builder.outDegree(startId) < 2 || builder.outDegree(startId) > config.maxOutDegree) {// 起点必须真正分叉，且不超过最大出度。
         return false;
     }
-    if (builder.inDegree(bossId) < 2) {
+    if (builder.inDegree(bossId) < 2) {// Boss 必须有多个父节点，保证至少两条路径到达 Boss。
         return false;
     }
 
+    // 从起点沿正向边遍历，确认每个节点都能从起点到达。
     const int nodeCount = static_cast<int>(builder.nodes.size());
     std::vector<char> reachable(static_cast<std::size_t>(nodeCount), 0);
     std::queue<int> queue;
-    reachable[static_cast<std::size_t>(startId)] = 1;
+    reachable[static_cast<std::size_t>(startId)] = 1;// 标记起点为可达
     queue.push(startId);
     while (!queue.empty()) {
         const int current = queue.front();
         queue.pop();
-        for (int next : builder.nodes[current].next) {
-            if (!reachable[static_cast<std::size_t>(next)]) {
-                reachable[static_cast<std::size_t>(next)] = 1;
-                queue.push(next);
+        for (int next : builder.nodes[current].next) {// 遍历当前节点的所有子节点，next在添加边时增长的，表示当前节点的所有子节点。
+            if (!reachable[static_cast<std::size_t>(next)]) {// 如果子节点还没有被标记为可达，则标记为可达并加入队列继续遍历
+                reachable[static_cast<std::size_t>(next)] = 1;// 标记子节点为可达
+                queue.push(next);// 将子节点加入队列，继续遍历其子节点
             }
         }
     }
     for (char value : reachable) {
-        if (!value) {
+        if (!value) {// 存在起点无法到达的孤立节点，地图无效。
             return false;
         }
     }
 
+    // 从 Boss 沿反向父节点遍历，确认每个节点最终都能走到 Boss。
     std::vector<char> reachesBoss(static_cast<std::size_t>(nodeCount), 0);
     reachesBoss[static_cast<std::size_t>(bossId)] = 1;
     queue.push(bossId);
     while (!queue.empty()) {
         const int current = queue.front();
         queue.pop();
-        for (int parent : builder.nodes[current].parents) {
-            if (!reachesBoss[static_cast<std::size_t>(parent)]) {
-                reachesBoss[static_cast<std::size_t>(parent)] = 1;
-                queue.push(parent);
+        for (int parent : builder.nodes[current].parents) {// 遍历当前节点的所有父节点，parents在添加边时增长的，表示当前节点的所有父节点。
+            if (!reachesBoss[static_cast<std::size_t>(parent)]) {// 如果父节点还没有被标记为能到达 Boss，则标记为能到达 Boss 并加入队列继续遍历
+                reachesBoss[static_cast<std::size_t>(parent)] = 1;// 标记父节点为能到达 Boss
+                queue.push(parent);// 将父节点加入队列，继续遍历其父节点
             }
         }
     }
     for (char value : reachesBoss) {
-        if (!value) {
+        if (!value) {// 存在无法到达 Boss 的节点，地图无效。
             return false;
         }
     }
 
-    // 至少 2 个中间合并节点，避免 6 条完全平行的线。
+    // 统计有多个父节点的中间节点，作为路线汇合点；至少需要 2 个，避免路线完全平行。
     int mergeCount = 0;
     for (const auto& node : builder.nodes) {
         if (node.id != bossId && node.parents.size() >= 2) {
@@ -315,7 +317,7 @@ bool buildTopology(Builder& builder, const MapConfig& config, Rng& rng, int& sta
     return mergeCount >= 2;
 }
 
-bool sameTypeParent(const Builder& builder, int nodeId, NodeType type) {
+bool sameTypeParent(const Builder& builder, int nodeId, NodeType type) {// 检查父节点是否有相同类型，避免连续同类型节点。
     for (int parent : builder.nodes[nodeId].parents) {
         if (builder.nodes[parent].type == type) {
             return true;
@@ -324,7 +326,7 @@ bool sameTypeParent(const Builder& builder, int nodeId, NodeType type) {
     return false;
 }
 
-bool sameTypeSibling(const Builder& builder, int nodeId, NodeType type) {
+bool sameTypeSibling(const Builder& builder, int nodeId, NodeType type) {// 检查兄弟节点是否有相同类型，避免连续同类型节点。
     for (int parent : builder.nodes[nodeId].parents) {
         for (int sibling : builder.nodes[parent].next) {
             if (sibling != nodeId && builder.nodes[sibling].type == type) {
