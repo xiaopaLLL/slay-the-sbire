@@ -14,7 +14,7 @@ namespace {
 class AshWolf final : public Enemy {
 public:
     AshWolf(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "灰烬狼", 44 + hpBonus) {
+        : Enemy(std::move(actorId), "灰烬狼", 44 + hpBonus, -1, "ash_wolf") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -50,7 +50,7 @@ public:
 class CorruptVine final : public Enemy {
 public:
     CorruptVine(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "腐化藤蔓", 52 + hpBonus) {
+        : Enemy(std::move(actorId), "腐化藤蔓", 52 + hpBonus, -1, "corrupt_vine") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -85,7 +85,7 @@ public:
 class EmberKnight final : public Enemy {
 public:
     EmberKnight(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "余烬骑士", 120 + hpBonus) {
+        : Enemy(std::move(actorId), "余烬骑士", 120 + hpBonus, -1, "ember_knight") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }

@@ -7,9 +7,10 @@
 
 namespace sbire {
 
-// 角色定义：初始生命、初始牌组、专属机制、初始遗物。
+// 角色定义：初始生命、初始牌组、专属机制、初始遗物与稳定资源键。
 struct CharacterDef {
     CharacterId id = CharacterId::LanternKeeper; // 角色标识，默认是守灯人
+    std::string resourceKey; // 稳定资源键（如 "lantern_keeper"），供贴图等表现层查找
     std::string name;   // 显示名
     std::string subtitle; // 角色副标题
     int maxHp = 70;  // 开局生命上限
@@ -21,5 +22,6 @@ struct CharacterDef {
 
 const std::vector<CharacterDef>& allCharacters();
 const CharacterDef& characterDef(CharacterId id);
+std::string characterResourceKey(CharacterId id);
 
 }  // namespace sbire

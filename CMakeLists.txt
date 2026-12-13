@@ -107,11 +107,13 @@ set(GAME_SOURCE
     Classes/services/GameSettings.cpp
     Classes/services/ResourcePackManager.cpp
     Classes/ui/Bar.cpp
+    Classes/ui/BattleBoardView.cpp
     Classes/ui/CardWidget.cpp
     Classes/ui/CheckBoxWidget.cpp
     Classes/ui/EnemyWidget.cpp
     Classes/ui/SettingsDialog.cpp
     Classes/ui/SliderWidget.cpp
+    Classes/ui/UnitPieceWidget.cpp
 )
 
 set(GAME_HEADER
@@ -131,12 +133,14 @@ set(GAME_HEADER
     Classes/services/GameSettings.h
     Classes/services/ResourcePackManager.h
     Classes/ui/Bar.h
+    Classes/ui/BattleBoardView.h
     Classes/ui/CardWidget.h
     Classes/ui/CheckBoxWidget.h
     Classes/ui/EnemyWidget.h
     Classes/ui/SettingsDialog.h
     Classes/ui/SliderWidget.h
     Classes/ui/Theme.h
+    Classes/ui/UnitPieceWidget.h
 )
 
 set(GAME_RES_FOLDER "${CMAKE_CURRENT_SOURCE_DIR}/Resources")

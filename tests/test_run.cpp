@@ -31,6 +31,9 @@ void testCharacters() {
 
     const auto& keeper = sbire::characterDef(sbire::CharacterId::LanternKeeper);
     expect(keeper.name == "守灯人", "keeper name");
+    expect(keeper.resourceKey == "lantern_keeper", "keeper resourceKey");
+    expect(sbire::characterResourceKey(sbire::CharacterId::LanternKeeper) == "lantern_keeper",
+           "characterResourceKey helper");
     expect(keeper.startingDeck.size() == 10, "keeper starts with 10 cards");
     expect(keeper.startingRelic == "ember_lamp", "keeper starts with 余烬灯");
 }

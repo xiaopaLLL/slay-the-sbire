@@ -546,6 +546,16 @@ void testCardsExposeDefaultAssetPaths() {
            "custom CardDef soundPath should be preserved");
 }
 
+void testEnemyTemplateIds() {
+    const auto wolf = sbire::createEnemy("ash_wolf", "enemy_0");
+    const auto vine = sbire::createEnemy("corrupt_vine", "enemy_1");
+    const auto knight = sbire::createEnemy("ember_knight", "enemy_2");
+    expect(wolf && wolf->templateId() == "ash_wolf", "ash_wolf should expose templateId");
+    expect(vine && vine->templateId() == "corrupt_vine", "corrupt_vine should expose templateId");
+    expect(knight && knight->templateId() == "ember_knight",
+           "ember_knight should expose templateId");
+}
+
 }  // namespace
 
 int main() {
@@ -570,6 +580,7 @@ int main() {
     testMultipleEnemiesTargetAndVictory();
     testQueuedCardRedirectsWhenTargetDiesMidQueue();
     testCardsExposeDefaultAssetPaths();
+    testEnemyTemplateIds();
 
     if (g_failures == 0) {
         std::cout << "All battle tests passed.\n";

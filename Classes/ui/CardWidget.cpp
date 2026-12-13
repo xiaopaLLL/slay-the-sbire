@@ -80,6 +80,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
         return false;
     }
 
+    cardType_ = card.type();
     playable_ = playable;
     onClick_ = std::move(onClick);
     setContentSize(cocos2d::Size(kCardWidth, kCardHeight));
@@ -91,10 +92,10 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     border_->setPosition(cocos2d::Vec2(-3.0f, -3.0f));
     addChild(border_);
 
-    auto* background =
-        cocos2d::LayerColor::create(cardColor(card.type(), playable), kCardWidth, kCardHeight);
-    background->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
-    addChild(background);
+    background_ =
+        cocos2d::LayerColor::create(cardColor(cardType_, playable), kCardWidth, kCardHeight);
+    background_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    addChild(background_);
 
     // 顶部栏：左侧能量费用 + 右侧卡牌名称。
     auto* costBadge = cocos2d::LayerColor::create(cocos2d::Color4B(18, 16, 22, 235), 24.0f, 24.0f);
@@ -106,11 +107,11 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     costLabel->setPosition(cocos2d::Vec2(16.0f, kCardHeight - 16.0f));
     addChild(costLabel);
 
-    auto* nameLabel = makeLabel(card.name(), 13, playable ? kText : kMuted);
-    nameLabel->setWidth(kCardWidth - 34.0f);
-    nameLabel->setAlignment(cocos2d::TextHAlignment::CENTER);
-    nameLabel->setPosition(cocos2d::Vec2(72.0f, kCardHeight - 16.0f));
-    addChild(nameLabel);
+    nameLabel_ = makeLabel(card.name(), 13, playable ? kText : kMuted);
+    nameLabel_->setWidth(kCardWidth - 34.0f);
+    nameLabel_->setAlignment(cocos2d::TextHAlignment::CENTER);
+    nameLabel_->setPosition(cocos2d::Vec2(72.0f, kCardHeight - 16.0f));
+    addChild(nameLabel_);
 
     // 中部插画框：暗色外框 + 卡牌插画（缺失时退回纯色占位）。
     auto* artBorder =
@@ -164,19 +165,18 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     descBox->setPosition(cocos2d::Vec2(6.0f, 6.0f));
     addChild(descBox);
 
-    auto* descriptionLabel = makeLabel(card.description(), 11, playable ? kText : kMuted);
-    descriptionLabel->setWidth(kCardWidth - 20.0f);
-    descriptionLabel->setAlignment(cocos2d::TextHAlignment::LEFT);
-    descriptionLabel->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
-    descriptionLabel->setPosition(cocos2d::Vec2(10.0f, 51.0f));
-    addChild(descriptionLabel);
+    descriptionLabel_ = makeLabel(card.description(), 11, playable ? kText : kMuted);
+    descriptionLabel_->setWidth(kCardWidth - 20.0f);
+    descriptionLabel_->setAlignment(cocos2d::TextHAlignment::LEFT);
+    descriptionLabel_->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
+    descriptionLabel_->setPosition(cocos2d::Vec2(10.0f, 51.0f));
+    addChild(descriptionLabel_);
 
-    if (!playable) {
-        auto* overlay =
-            cocos2d::LayerColor::create(cocos2d::Color4B(10, 8, 14, 90), kCardWidth, kCardHeight);
-        overlay->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
-        addChild(overlay);
-    }
+    disabledOverlay_ =
+        cocos2d::LayerColor::create(cocos2d::Color4B(10, 8, 14, 90), kCardWidth, kCardHeight);
+    disabledOverlay_->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
+    disabledOverlay_->setVisible(!playable);
+    addChild(disabledOverlay_);
 
     auto* listener = cocos2d::EventListenerTouchOneByOne::create();
     listener->setSwallowTouches(true);
@@ -186,18 +186,23 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
         }
         const cocos2d::Vec2 local = getParent()->convertToNodeSpace(touch->getLocation());
         if (getBoundingBox().containsPoint(local)) {
-            setSelected(true);
+            pressed_ = true;
+            refreshVisual();
             return true;
         }
         return false;
     };
     listener->onTouchEnded = [this](cocos2d::Touch*, cocos2d::Event*) {
-        setSelected(false);
+        pressed_ = false;
+        refreshVisual();
         if (onClick_) {
             onClick_();
         }
     };
-    listener->onTouchCancelled = [this](cocos2d::Touch*, cocos2d::Event*) { setSelected(false); };
+    listener->onTouchCancelled = [this](cocos2d::Touch*, cocos2d::Event*) {
+        pressed_ = false;
+        refreshVisual();
+    };
     cocos2d::Director::getInstance()->getEventDispatcher()->addEventListenerWithSceneGraphPriority(
         listener, this);
 
@@ -205,12 +210,54 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
 }
 
 void CardWidget::setSelected(bool selected) {
+    if (selected_ == selected) {
+        return;
+    }
     selected_ = selected;
     refreshVisual();
 }
 
+void CardWidget::setPlayable(bool playable) {
+    if (playable_ == playable) {
+        return;
+    }
+    playable_ = playable;
+    refreshPlayableVisual();
+}
+
+void CardWidget::setOnClick(Callback onClick) {
+    onClick_ = std::move(onClick);
+}
+
+void CardWidget::refreshPlayableVisual() {
+    const cocos2d::Color4B bg = cardColor(cardType_, playable_);
+    if (background_ != nullptr) {
+        background_->setColor(cocos2d::Color3B(bg.r, bg.g, bg.b));
+    }
+    if (artworkSprite_ != nullptr) {
+        artworkSprite_->setColor(playable_ ? cocos2d::Color3B::WHITE
+                                           : cocos2d::Color3B(135, 130, 145));
+    }
+    if (nameLabel_ != nullptr) {
+        const auto targetColor = playable_ ? kText : kMuted;
+        if (nameLabel_->getTextColor() != targetColor) {
+            nameLabel_->setTextColor(targetColor);
+        }
+    }
+    if (descriptionLabel_ != nullptr) {
+        const auto targetColor = playable_ ? kText : kMuted;
+        if (descriptionLabel_->getTextColor() != targetColor) {
+            descriptionLabel_->setTextColor(targetColor);
+        }
+    }
+    if (disabledOverlay_ != nullptr) {
+        disabledOverlay_->setVisible(!playable_);
+    }
+}
+
 void CardWidget::refreshVisual() {
-    if (selected_) {
+    const bool highlighted = selected_ || pressed_;
+    if (highlighted) {
         setScale(1.06f);
         if (border_ != nullptr) {
             border_->setColor(cocos2d::Color3B(kAccent.r, kAccent.g, kAccent.b));

@@ -38,7 +38,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
     sbireui::AudioService::instance().init();
 
     director->setDisplayStats(settings.showDisplayStats());
-    director->setAnimationInterval(1.0f / 60.0f);
+    director->setAnimationInterval(1.0f / 120.0f);
 
     glview->setDesignResolutionSize(kDesignWidth, kDesignHeight,
                                     ResolutionPolicy::SHOW_ALL);

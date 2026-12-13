@@ -9,6 +9,7 @@ const std::vector<CharacterDef>& buildCharacters() {
     static const std::vector<CharacterDef> kCharacters = {
         {
             CharacterId::LanternKeeper,
+            "lantern_keeper",
             "守灯人",
             "壁垒与余烬",
             70,
@@ -36,6 +37,10 @@ const CharacterDef& characterDef(CharacterId id) {
         }
     }
     return buildCharacters().front();
+}
+
+std::string characterResourceKey(CharacterId id) {
+    return characterDef(id).resourceKey;
 }
 
 }  // namespace sbire

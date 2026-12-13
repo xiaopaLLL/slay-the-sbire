@@ -15,11 +15,18 @@ class BattleState;
 class Enemy : public Actor {
 public:
     // id 是本场战斗中的实例 ID。currentHp 为负时由 Actor 按满血初始化。
-    Enemy(std::string id, std::string name, int maxHp, int currentHp = -1)
-        : Actor(std::move(id), maxHp, currentHp), name_(std::move(name)) {}
+    // templateId 是敌人模板资源键（如 "ash_wolf"），用于贴图等表现层查找。
+    Enemy(std::string id, std::string name, int maxHp, int currentHp = -1,
+          std::string templateId = {})
+        : Actor(std::move(id), maxHp, currentHp),
+          name_(std::move(name)),
+          templateId_(std::move(templateId)) {}
 
     const std::string& name() const {
         return name_;
+    }
+    const std::string& templateId() const {
+        return templateId_;
     }
     // 界面和引擎都读取同一份意图，分别用来显示和结算。
     const Intent& intent() const {
@@ -46,6 +53,7 @@ protected:
     }
 
     std::string name_;
+    std::string templateId_;
     Intent intent_;
     int intentIndex_ = 0;
 };

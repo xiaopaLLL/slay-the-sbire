@@ -7,6 +7,8 @@
 
 #include "cocos2d.h"
 #include "core/Card.h"
+#include "core/Enemy.h"
+#include "data/CharacterLibrary.h"
 #include "services/GameSettings.h"
 
 namespace sbireui {
@@ -81,6 +83,8 @@ void ResourcePackManager::init() {
 
 void ResourcePackManager::refreshPacks() {
     packs_.clear();
+    imageCache_.clear();
+    soundCache_.clear();
 
     std::vector<std::string> discoveredIds;
     auto addUniqueId = [&discoveredIds](const std::string& id) {
@@ -170,6 +174,8 @@ bool ResourcePackManager::setActivePack(const std::string& packId) {
         return false;
     }
     activePackId_ = packId;
+    imageCache_.clear();
+    soundCache_.clear();
     GameSettings::instance().setTexturePack(activePackId_);
     return true;
 }
@@ -179,25 +185,28 @@ std::string ResourcePackManager::resolveImage(const std::string& relativePath) c
         return {};
     }
     const std::string clean = stripLeadingSlash(relativePath);
+    const auto cached = imageCache_.find(clean);
+    if (cached != imageCache_.end()) {
+        return cached->second;
+    }
+
     const std::vector<std::string> imageExts = {".png", ".jpg", ".jpeg"};
+    std::string result;
 
     if (activePackId_ != kDefaultPackId) {
-        const std::string activeMatch = resolveInPack(activePackId_, clean, imageExts);
-        if (!activeMatch.empty()) {
-            return activeMatch;
+        result = resolveInPack(activePackId_, clean, imageExts);
+    }
+    if (result.empty()) {
+        result = resolveInPack(kDefaultPackId, clean, imageExts);
+    }
+    if (result.empty()) {
+        auto* fileUtils = cocos2d::FileUtils::getInstance();
+        if (fileUtils->isFileExist(clean)) {
+            result = clean;
         }
     }
-
-    const std::string defaultMatch = resolveInPack(kDefaultPackId, clean, imageExts);
-    if (!defaultMatch.empty()) {
-        return defaultMatch;
-    }
-
-    auto* fileUtils = cocos2d::FileUtils::getInstance();
-    if (fileUtils->isFileExist(clean)) {
-        return clean;
-    }
-    return {};
+    imageCache_.emplace(clean, result);
+    return result;
 }
 
 std::string ResourcePackManager::resolveSound(const std::string& relativePath) const {
@@ -205,26 +214,29 @@ std::string ResourcePackManager::resolveSound(const std::string& relativePath) c
         return {};
     }
     const std::string clean = stripLeadingSlash(relativePath);
+    const auto cached = soundCache_.find(clean);
+    if (cached != soundCache_.end()) {
+        return cached->second;
+    }
+
     // Windows 端 winmm MCI 原生支持 .mp3 与 .wav；非 Windows 端 AudioEngine 支持 .mp3 与 .ogg。
     const std::vector<std::string> soundExts = {".mp3", ".wav", ".ogg"};
+    std::string result;
 
     if (activePackId_ != kDefaultPackId) {
-        const std::string activeMatch = resolveInPack(activePackId_, clean, soundExts);
-        if (!activeMatch.empty()) {
-            return activeMatch;
+        result = resolveInPack(activePackId_, clean, soundExts);
+    }
+    if (result.empty()) {
+        result = resolveInPack(kDefaultPackId, clean, soundExts);
+    }
+    if (result.empty()) {
+        auto* fileUtils = cocos2d::FileUtils::getInstance();
+        if (fileUtils->isFileExist(clean)) {
+            result = clean;
         }
     }
-
-    const std::string defaultMatch = resolveInPack(kDefaultPackId, clean, soundExts);
-    if (!defaultMatch.empty()) {
-        return defaultMatch;
-    }
-
-    auto* fileUtils = cocos2d::FileUtils::getInstance();
-    if (fileUtils->isFileExist(clean)) {
-        return clean;
-    }
-    return {};
+    soundCache_.emplace(clean, result);
+    return result;
 }
 
 std::string ResourcePackManager::resolveCardImage(const sbire::Card& card) const {
@@ -243,6 +255,35 @@ std::string ResourcePackManager::resolveCardSound(const sbire::Card& card) const
     }
     const std::string fallback = cardTypeFallbackSound(card.type());
     return fallback.empty() ? std::string{} : resolveSound(fallback);
+}
+
+std::string ResourcePackManager::resolvePieceBaseImage(bool isAlly) const {
+    return resolveImage(isAlly ? "images/pieces/base_ally.png" : "images/pieces/base_enemy.png");
+}
+
+std::string ResourcePackManager::resolveCharacterImage(sbire::CharacterId character) const {
+    const std::string key = sbire::characterResourceKey(character);
+    if (!key.empty()) {
+        const std::string direct = resolveImage("images/characters/" + key + ".png");
+        if (!direct.empty()) {
+            return direct;
+        }
+    }
+    return resolveImage("images/characters/default.png");
+}
+
+std::string ResourcePackManager::resolveEnemyImage(const sbire::Enemy& enemy) const {
+    return resolveEnemyImageById(enemy.templateId());
+}
+
+std::string ResourcePackManager::resolveEnemyImageById(const std::string& templateId) const {
+    if (!templateId.empty()) {
+        const std::string direct = resolveImage("images/enemies/" + templateId + ".png");
+        if (!direct.empty()) {
+            return direct;
+        }
+    }
+    return resolveImage("images/enemies/default.png");
 }
 
 std::string ResourcePackManager::resolveInPack(const std::string& packId,
