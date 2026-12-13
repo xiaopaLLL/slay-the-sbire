@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/Deck.cpp
+// 职责：牌堆实现。
+// 说明：管理抽牌堆、手牌、弃牌堆，处理抽牌、洗回、弃手牌和手牌上限。
+// 调用关系：被 BattleState 持有；BattleEngine/Effect 调用抽牌、弃牌和洗牌。
+// =============================================================================
+
 #include "core/Deck.h"
 
 #include <algorithm>
@@ -9,7 +16,7 @@
 
 namespace sbire {
 
-//将有效卡牌放到抽牌堆末尾。
+// BattleState 构造时逐张装入抽牌堆，随后 BattleEngine::start 洗牌。
 void Deck::addCard(std::shared_ptr<Card> card) {
     if (card) {
         drawPile_.push_back(std::move(card));
@@ -63,7 +70,6 @@ std::shared_ptr<Card> Deck::takeFromHand(int index) {
     return card;  // 引擎将这张牌入队，并负责后续弃置。
 }
 
-//将有效卡牌追加到弃牌堆。
 void Deck::moveToDiscard(std::shared_ptr<Card> card) {
     if (card) {
         discardPile_.push_back(std::move(card));

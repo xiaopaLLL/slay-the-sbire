@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/BattleState.cpp
+// 职责：单场战斗状态容器实现。
+// 说明：保存玩家、敌人数组、牌堆、遗物、能量、阶段和日志，并提供 actor 查找。
+// 调用关系：BattleEngine 持有并调度。牌效和遗物通过可写引用修改战况，界面读取结果。
+// =============================================================================
+
 #include "core/BattleState.h"
 
 #include <algorithm>
@@ -7,7 +14,7 @@
 
 namespace sbire {
 
-// 接收开战数据，为玩家建立固定实例 ID，并把传入的牌装进抽牌堆。
+// 玩家沿用开战前的剩余生命。战斗中的受伤和治疗要等流程层显式写回才会影响 RunState。
 BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp,
                          int playerHp, std::vector<std::unique_ptr<Enemy>> enemies,
                          std::vector<std::shared_ptr<Card>> deck,
@@ -23,7 +30,7 @@ BattleState::BattleState(CharacterId character, std::string playerName, int play
     }
 }
 
-// 逐个比较敌人的实例 ID，匹配到后返回本场已有的对象。
+// 按稳定 actor id 查敌人；UI 目标选择、命令 targetId 都依赖它。
 Enemy* BattleState::enemy(const std::string& id) {
     for (auto& enemy : enemies_) {
         if (enemy && enemy->id() == id) {  // 先定位对象，存活判断由调用方负责。
@@ -43,7 +50,7 @@ const Enemy* BattleState::enemy(const std::string& id) const {
     return nullptr;
 }
 
-// 按敌人原有顺序挑出存活对象，供选目标等逻辑使用。
+// 返回所有存活敌人；多敌人目标选择和群体效果的前置数据。
 std::vector<Enemy*> BattleState::aliveEnemies() {
     std::vector<Enemy*> result;
     for (auto& enemy : enemies_) {
@@ -65,7 +72,7 @@ std::vector<const Enemy*> BattleState::aliveEnemies() const {
     return result;
 }
 
-// 找到任意一个存活敌人就返回 false，全部倒下时返回 true。
+// 空数组也视为全灭；BattleEngine::start 会阻止空敌人开局。
 bool BattleState::allEnemiesDead() const {
     for (const auto& enemy : enemies_) {
         if (enemy && enemy->alive()) {
@@ -80,7 +87,7 @@ bool BattleState::isEnemy(const Actor& actor) const {
     return enemy(actor.id()) != nullptr;
 }
 
-// 先匹配玩家 ID，再查敌人，两处都未命中时返回 nullptr。
+// 玩家和敌人统一查找；Effect/Relic 通过它把 id 解析成 Actor。
 Actor* BattleState::findActor(const std::string& id) {
     if (player_.id() == id) {
         return &player_;
@@ -102,7 +109,7 @@ const Actor* BattleState::findActor(const std::string& id) const {
     return nullptr;
 }
 
-// 将战斗实例 ID 对应到玩家或敌人的显示名，供日志使用。
+// 日志显示名：玩家用 playerName，敌人用 Enemy::name。
 std::string BattleState::actorName(const Actor& actor) const {
     if (actor.id() == player_.id()) {
         return playerName_;
@@ -113,7 +120,7 @@ std::string BattleState::actorName(const Actor& actor) const {
     return "敌人";
 }
 
-// 先检查费用和余额，校验通过后才扣除能量。
+// 扣能量；不足时返回 false，由 BattleEngine 在出牌前先校验。
 bool BattleState::spendEnergy(int amount) {
     if (amount < 0 || energy_ < amount) {
         return false;

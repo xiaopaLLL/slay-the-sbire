@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/CardFactory.cpp
+// 职责：卡牌内容工厂实现。
+// 说明：把字符串卡牌 ID 转成 CardDef + Effect 组合，是当前版本的硬编码内容源。
+// 调用关系：被 CardLibrary 调用；CardLibrary 再服务 RunState/BattleBuilder/奖励界面。
+// =============================================================================
+
 #include "core/CardFactory.h"
 
 #include <memory>

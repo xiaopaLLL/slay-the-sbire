@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/ui/EnemyWidget.cpp
+// 职责：敌人面板控件实现。
+// 说明：绘制单个敌人的名字/HP/状态/意图，目标选择时高亮并回传 enemy id。
+// 调用关系：被 BattleScene 创建；点击回调进入 BattleScene::onEnemyClicked。
+// =============================================================================
+
 #include "ui/EnemyWidget.h"
 
 #include <new>
@@ -10,6 +17,7 @@
 
 namespace sbireui {
 
+// 敌人面板工厂：绘制名字/HP/状态/意图，并绑定点击回调。
 EnemyWidget* EnemyWidget::create(const sbire::Enemy& enemy, float width, float height,
                                  Callback onClick) {
     auto* widget = new (std::nothrow) EnemyWidget();
@@ -94,6 +102,7 @@ bool EnemyWidget::initWith(const sbire::Enemy& enemy, float width, float height,
     return true;
 }
 
+// 刷新面板数据；死亡时显示“已倒下”，意图显示“—”。
 void EnemyWidget::refresh(const sbire::Enemy& enemy) {
     id_ = enemy.id();
     const bool alive = enemy.alive();
@@ -113,6 +122,7 @@ void EnemyWidget::refresh(const sbire::Enemy& enemy) {
     targetHint_->setVisible(targetable_ && alive);
 }
 
+// 目标选择状态：高亮边框并显示“点击选择目标”，只有此时可点击。
 void EnemyWidget::setTargetable(bool targetable) {
     targetable_ = targetable;
     if (border_ != nullptr) {

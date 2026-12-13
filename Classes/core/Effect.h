@@ -80,7 +80,7 @@ private:
     int amount_ = 0;
 };
 
-// 焚香师专属：消耗目标最多 N 层中毒，每层造成 M 点伤害。
+// 「引爆」消耗目标的中毒层数并造成伤害。伤害可被护盾吸收，区别于回合末中毒。
 class DetonateEffect final : public Effect {
 public:
     DetonateEffect(int maxStacks, int damagePerStack)

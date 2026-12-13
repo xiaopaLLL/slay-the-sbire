@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/BattleScene.cpp
+// 职责：战斗场景实现。
+// 说明：创建敌人面板/手牌/日志，处理选牌、目标选择、异步出牌队列和胜负场景切换。
+// 调用关系：读取 GameSession::battle()；调用 BattleEngine 的 playCard/resolveNextCard/endTurn。
+// =============================================================================
+
 #include "scenes/BattleScene.h"
 
 #include <algorithm>
@@ -130,7 +137,7 @@ bool BattleScene::init() {
     }
 
     session_ = &sbire::GameSession::instance();
-    if (!session_->hasBattle()) {
+    if (session_->phase() != sbire::RunPhase::Battle || !session_->hasBattle()) {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
@@ -1542,48 +1549,47 @@ void BattleScene::onEndTurn(Ref* /*sender*/) {
     checkOutcome();
 }
 
+// 出牌和结束回合都可能触发检查。会话只接受一次结算，场景只安排一次转场。
 void BattleScene::checkOutcome() {
-    const auto phase = engine_->state().phase();
-    if (phase == sbire::BattlePhase::Victory && !transitioning_) {
-        transitioning_ = true;
-        pendingClickCard_ = nullptr;
-        pendingEnemyClickId_.clear();
-        clearCenterQueueVisuals();
-        clearSelection();
-        session_->syncBattleHp();
-        session_->recordBattleWin();
-        refresh();
-        setLabelTextIfChanged(hintLabel_, "战斗胜利！");
+    if (transitioning_ || !session_->settleBattle()) {
+        return;
+    }
+
+    transitioning_ = true;
+    pendingClickCard_ = nullptr;
+    pendingEnemyClickId_.clear();
+    clearCenterQueueVisuals();
+    clearSelection();
+    refresh();
+    // 结算后按整局阶段安排转场，旧引擎保留给退场动画读取。
+    if (session_->phase() != sbire::RunPhase::Defeat) {
+        hintLabel_->setString("战斗胜利！");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onVictoryTransition, this), 0.9f, "victory");
-    } else if (phase == sbire::BattlePhase::Defeat && !transitioning_) {
-        transitioning_ = true;
-        pendingClickCard_ = nullptr;
-        pendingEnemyClickId_.clear();
-        clearCenterQueueVisuals();
-        clearSelection();
-        session_->syncBattleHp();
-        refresh();
-        setLabelTextIfChanged(hintLabel_, "战斗失败……");
+    } else {
+        hintLabel_->setString("战斗失败……");
         scheduleOnce(CC_CALLBACK_1(BattleScene::onDefeatTransition, this), 1.0f, "defeat");
     }
 }
 
+// 胜利场景切换：首领 -> ResultScene(true)，普通/精英 -> RewardScene。
 void BattleScene::onVictoryTransition(float /*dt*/) {
-    if (session_->encounter().boss) {
+    if (session_->phase() == sbire::RunPhase::Victory) {
         Director::getInstance()->replaceScene(ResultScene::createScene(true));
     } else {
         Director::getInstance()->replaceScene(RewardScene::createScene());
     }
 }
 
+// 失败场景切换：ResultScene(false)。
 void BattleScene::onDefeatTransition(float /*dt*/) {
     Director::getInstance()->replaceScene(ResultScene::createScene(false));
 }
 
 void BattleScene::showHint(const std::string& text) {
-    setLabelTextIfChanged(hintLabel_, text);
+    hintLabel_->setString(text);
 }
 
+// 主动退出战斗：回主菜单（放弃本局）。
 void BattleScene::onBack(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MainMenuScene::createScene());
 }

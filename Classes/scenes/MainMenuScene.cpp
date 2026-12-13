@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/MainMenuScene.cpp
+// 职责：主菜单场景实现。
+// 说明：显示标题与开始/退出按钮，开始冒险时创建新 Run 并切到 MapScene。
+// 调用关系：使用 GameSession::startNewRun；通过 Director::replaceScene 切场景。
+// =============================================================================
+
 #include "scenes/MainMenuScene.h"
 
 #include "core/BattleTypes.h"
@@ -12,6 +19,7 @@ Scene* MainMenuScene::createScene() {
     return MainMenuScene::create();
 }
 
+// 主菜单 UI：标题、说明、开始/退出按钮。
 bool MainMenuScene::init() {
     if (!Scene::init()) {
         return false;
@@ -56,6 +64,7 @@ bool MainMenuScene::init() {
     return true;
 }
 
+// 开始冒险：创建守灯人新局，切到 MapScene。
 void MainMenuScene::onStart(Ref* /*sender*/) {
     if (settingsOpen_) {
         return;
@@ -64,19 +73,7 @@ void MainMenuScene::onStart(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
-void MainMenuScene::onSettings(Ref* /*sender*/) {
-    if (settingsOpen_) {
-        return;
-    }
-    settingsOpen_ = true;
-    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
-    if (dialog != nullptr) {
-        addChild(dialog, 100);
-    } else {
-        settingsOpen_ = false;
-    }
-}
-
+// 退出：Director::end()。
 void MainMenuScene::onQuit(Ref* /*sender*/) {
     if (settingsOpen_) {
         return;

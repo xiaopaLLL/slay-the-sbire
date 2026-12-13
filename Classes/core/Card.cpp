@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/core/Card.cpp
+// 职责：卡牌对象实现。
+// 说明：提供费用/类型/目标/描述查询，并按顺序执行组合的 Effect。
+// 调用关系：被 Deck 持有、被 BattleEngine 结算、被 CardWidget/RewardScene 读取。
+// =============================================================================
+
 #include "core/Card.h"
 
 #include <utility>
@@ -9,6 +16,7 @@ namespace sbire {
 
 Card::Card(CardDef def) : def_(std::move(def)) {}
 
+// 供自动战斗/遗物判断卡牌是否包含护盾、抽牌等效果。
 bool Card::hasEffect(EffectKind kind) const {
     for (const auto& effect : def_.effects) {
         if (effect && effect->kind() == kind) {
@@ -18,10 +26,12 @@ bool Card::hasEffect(EffectKind kind) const {
     return false;
 }
 
+// 仅检查能量；目标合法性由 BattleEngine 统一校验。
 bool Card::canPlay(const BattleState& state) const {
     return state.energy() >= def_.cost;
 }
 
+// 按 CardDef 中 effects 的顺序执行；每个 Effect 自己找 Actor 并改数值。
 void Card::play(BattleState& state, const std::string& sourceId,
                 const std::string& targetId) const {
     // 各效果共用同一份战斗状态。例如「包扎」先给出牌者加护盾，再恢复生命。
@@ -30,6 +40,7 @@ void Card::play(BattleState& state, const std::string& sourceId,
     }
 }
 
+// 把多个 Effect::describe() 拼成 UI/控制台显示的效果文本。
 std::string Card::description() const {
     // 复用每个效果自身的说明，组合牌按 结算顺序 用逗号连接各段。
     std::string text;

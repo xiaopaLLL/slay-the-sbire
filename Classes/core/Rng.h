@@ -5,7 +5,7 @@
 
 namespace sbire {
 
-// 可复现随机数：联机时房主把种子放进 START 消息，双方洗牌顺序一致。
+// 地图生成、整局流程和单场战斗各自持有随机数引擎。复现时还需保持调用顺序和标准库一致。
 class Rng {
 public:
     explicit Rng(std::uint32_t seed = std::random_device{}()) : engine_(seed), seed_(seed) {}

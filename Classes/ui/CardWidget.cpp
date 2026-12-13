@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/ui/CardWidget.cpp
+// 职责：手牌卡牌控件实现。
+// 说明：绘制费用/名称/类型/描述，处理触摸点击和选中高亮。
+// 调用关系：被 BattleScene 和 RewardScene 创建；点击回调驱动选牌/奖励选择。
+// =============================================================================
+
 #include "ui/CardWidget.h"
 
 #include <new>
@@ -65,6 +72,7 @@ void fitSpriteToBox(cocos2d::Sprite* sprite, float boxWidth, float boxHeight) {
 
 }  // namespace
 
+// 手牌控件工厂：创建费用/名称/类型/描述和触摸监听。
 CardWidget* CardWidget::create(const sbire::Card& card, bool playable, Callback onClick) {
     auto* widget = new (std::nothrow) CardWidget();
     if (widget && widget->initWith(card, playable, std::move(onClick))) {
@@ -209,6 +217,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     return true;
 }
 
+// 选中时放大并高亮边框；BattleScene 用它表示当前选牌。
 void CardWidget::setSelected(bool selected) {
     if (selected_ == selected) {
         return;

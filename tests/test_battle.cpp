@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：tests/test_battle.cpp
+// 职责：单场战斗规则测试。
+// 说明：覆盖伤害/护盾/中毒/出牌校验/遗物/角色机制/多敌人目标与胜负。
+// 调用关系：链接 core + data；直接构造 BattleSetup 驱动 BattleEngine。
+// =============================================================================
+
 #include <iostream>
 #include <memory>
 #include <string>
@@ -558,6 +565,7 @@ void testEnemyTemplateIds() {
 
 }  // namespace
 
+// 测试入口：依次执行规则用例；任意 expect 失败都会让进程返回 1。
 int main() {
     testDamageRespectsBlock();
     testPoisonIgnoresBlock();

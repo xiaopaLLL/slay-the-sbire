@@ -1,3 +1,10 @@
+// =============================================================================
+// 文件：Classes/scenes/RewardScene.cpp
+// 职责：战后奖励场景实现。
+// 说明：展示三选一卡牌，精英战额外给遗物，确认后回到 MapScene。
+// 调用关系：使用 GameSession 的奖励/领取接口；Director::replaceScene 回地图。
+// =============================================================================
+
 #include "scenes/RewardScene.h"
 
 #include <string>
@@ -16,6 +23,7 @@ Scene* RewardScene::createScene() {
     return RewardScene::create();
 }
 
+// 奖励界面只展示会话在结算时固定的候选。
 bool RewardScene::init() {
     if (!Scene::init()) {
         return false;
@@ -33,27 +41,21 @@ bool RewardScene::init() {
     subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 600.0f));
     addChild(subtitle);
 
-    choices_ = session.rollCardRewards(3);
-    if (session.encounter().elite) {
-        const auto relics = session.rollRelicRewards(1);
-        if (!relics.empty()) {
-            eliteRelic_ = relics.front();
-        }
-    }
-
+    // 点击回调按值捕获 ID。成功确认后，会话将清空候选列表。
+    const auto& choices = session.cardRewards();
     cardLayer_ = Node::create();
     cardLayer_->setPosition(Vec2::ZERO);
     addChild(cardLayer_, 5);
 
     const float spacing = 170.0f;
     const float startX =
-        sbireui::kWidth / 2.0f - static_cast<float>(choices_.size() - 1) * spacing / 2.0f;
-    for (std::size_t i = 0; i < choices_.size(); ++i) {
-        auto card = sbire::CardLibrary::create(choices_[i]);
+        sbireui::kWidth / 2.0f - (static_cast<float>(choices.size()) - 1.0f) * spacing / 2.0f;
+    for (std::size_t i = 0; i < choices.size(); ++i) {
+        auto card = sbire::CardLibrary::create(choices[i]);
         if (!card) {
             continue;
         }
-        auto* widget = sbireui::CardWidget::create(*card, true, [this, id = choices_[i]]() {
+        auto* widget = sbireui::CardWidget::create(*card, true, [this, id = choices[i]]() {
             scheduleOnce([this, id](float) { chooseCard(id); }, 0.0f, "reward-card");
         });
         widget->setPosition(Vec2(startX + static_cast<float>(i) * spacing, 430.0f));
@@ -90,25 +92,24 @@ bool RewardScene::init() {
     return true;
 }
 
+// 选卡：GameSession::claimCard 写入牌组，隐藏卡牌并启用继续。
 void RewardScene::chooseCard(const std::string& id) {
     if (chosen_) {
         return;
     }
-    chosen_ = true;
-
-    std::string message;
-    if (auto card = sbire::CardLibrary::create(id)) {
-        if (sbire::GameSession::instance().claimCard(id)) {
-            message = "已加入牌组：" + card->name();
-        }
+    // 校验失败时不锁定按钮，真正写入牌组后才发放精英奖励。
+    const auto card = sbire::CardLibrary::create(id);
+    if (!card || !sbire::GameSession::instance().claimCard(id)) {
+        return;
     }
-
+    chosen_ = true;
     grantEliteRelic();
-    finishChoice(message);
+    finishChoice("已加入牌组：" + card->name());
 }
 
+// 跳过只放弃卡牌，不会放弃精英遗物。
 void RewardScene::skip(Ref* /*sender*/) {
-    if (chosen_) {
+    if (chosen_ || !sbire::GameSession::instance().skipCardReward()) {
         return;
     }
     chosen_ = true;
@@ -116,16 +117,20 @@ void RewardScene::skip(Ref* /*sender*/) {
     finishChoice("已跳过卡牌奖励。");
 }
 
+// 图形版自动领取唯一候选，控制台在同一阶段可以手动选择。
 void RewardScene::grantEliteRelic() {
-    if (eliteRelic_.empty()) {
+    auto& session = sbire::GameSession::instance();
+    if (session.phase() != sbire::RunPhase::RelicReward || session.relicRewards().empty()) {
         return;
     }
-    if (sbire::GameSession::instance().claimRelic(eliteRelic_)) {
-        acquiredRelic_ = sbire::relicName(eliteRelic_);
+    // 领取成功会清空候选，因此先复制供显示使用的 ID。
+    const auto id = session.relicRewards().front();
+    if (session.claimRelic(id)) {
+        acquiredRelic_ = sbire::relicName(id);
     }
-    eliteRelic_.clear();
 }
 
+// 结束选择：更新提示/牌组数量，启用「继续前进」。
 void RewardScene::finishChoice(const std::string& message) {
     if (cardLayer_ != nullptr) {
         cardLayer_->setVisible(false);
@@ -155,6 +160,10 @@ void RewardScene::finishChoice(const std::string& message) {
     }
 }
 
+// 回到地图，沿刚完成的节点选择下一条分支。
 void RewardScene::onContinue(Ref* /*sender*/) {
-    Director::getInstance()->replaceScene(MapScene::createScene());
+    // 未完成选牌或发放精英遗物时不能提前返回地图。
+    if (sbire::GameSession::instance().phase() == sbire::RunPhase::Map) {
+        Director::getInstance()->replaceScene(MapScene::createScene());
+    }
 }

@@ -28,6 +28,11 @@ GameSettings& GameSettings::instance() {
 
 void GameSettings::load() {
     auto* userDefault = cocos2d::UserDefault::getInstance();
+    if (userDefault == nullptr) {
+        // 某些运行环境（例如首次启动、可写目录不可用）无法创建 UserDefault.xml，
+        // 此时保留头文件里的默认值，避免启动阶段空指针崩溃。
+        return;
+    }
     muted_ = userDefault->getBoolForKey(kKeyMuted, false);
     masterVolume_ = clampUnit(userDefault->getFloatForKey(kKeyMasterVolume, 0.8f));
     sfxVolume_ = clampUnit(userDefault->getFloatForKey(kKeySfxVolume, 0.9f));
@@ -42,6 +47,9 @@ void GameSettings::load() {
 
 void GameSettings::save() const {
     auto* userDefault = cocos2d::UserDefault::getInstance();
+    if (userDefault == nullptr) {
+        return;
+    }
     userDefault->setBoolForKey(kKeyMuted, muted_);
     userDefault->setFloatForKey(kKeyMasterVolume, masterVolume_);
     userDefault->setFloatForKey(kKeySfxVolume, sfxVolume_);
