@@ -73,6 +73,19 @@ void MainMenuScene::onStart(Ref* /*sender*/) {
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
+void MainMenuScene::onSettings(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
+    settingsOpen_ = true;
+    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
+    if (dialog != nullptr) {
+        addChild(dialog, 100);
+    } else {
+        settingsOpen_ = false;
+    }
+}
+
 // 退出：Director::end()。
 void MainMenuScene::onQuit(Ref* /*sender*/) {
     if (settingsOpen_) {
