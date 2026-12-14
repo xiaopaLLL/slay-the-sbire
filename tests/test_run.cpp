@@ -196,14 +196,47 @@ void testEncounters() {
     sbire::Rng rng(7);
     const auto battle = sbire::rollEncounter(sbire::NodeType::Battle, rng);
     expect(!battle.elite && !battle.boss, "normal battle is not elite/boss");
-    expect(battle.enemies.size() == 2, "normal battle has two enemies");
-    expect(battle.enemies[0].id == "ash_wolf" || battle.enemies[0].id == "corrupt_vine",
-           "normal battle uses normal enemies");
+    expect(battle.enemies.size() >= 1 && battle.enemies.size() <= 2,
+           "normal battle has one or two enemies");
+    expect((battle.name.find(" + ") != std::string::npos) == (battle.enemies.size() == 2),
+           "normal battle name matches enemy count");
+    if (!battle.enemies.empty()) {
+        expect(battle.enemies[0].id == "ash_wolf" || battle.enemies[0].id == "corrupt_vine",
+               "normal battle uses normal enemies");
+    }
+    for (const auto& enemy : battle.enemies) {
+        expect(enemy.hpBonus == -8, "normal battle applies hp adjustment to every enemy");
+    }
 
     const auto elite = sbire::rollEncounter(sbire::NodeType::Elite, rng);
     expect(elite.elite, "elite encounter is marked elite");
-    expect(elite.enemies.size() == 2, "elite encounter has two enemies");
-    expect(elite.enemies[0].hpBonus > 0, "elite has bonus hp");
+    expect(elite.enemies.size() >= 1 && elite.enemies.size() <= 2,
+           "elite encounter has one or two enemies");
+    expect((elite.name.find(" + ") != std::string::npos) == (elite.enemies.size() == 2),
+           "elite encounter name matches enemy count");
+    if (!elite.enemies.empty()) {
+        expect(elite.enemies[0].hpBonus > 0, "elite has bonus hp");
+    }
+    for (const auto& enemy : elite.enemies) {
+        expect(enemy.hpBonus == 4, "elite applies hp adjustment to every enemy");
+    }
+
+    bool sawSingleEnemy = false;
+    bool sawTwoEnemies = false;
+    for (std::uint32_t seed = 0; seed < 32; ++seed) {
+        sbire::Rng sampleRng(seed);
+        const auto sample = sbire::rollEncounter(sbire::NodeType::Battle, sampleRng);
+        sawSingleEnemy = sawSingleEnemy || sample.enemies.size() == 1;
+        if (sample.enemies.size() >= 2) {
+            sawTwoEnemies = true;
+            expect(sample.enemies.size() == 2 && sample.enemies[0].id == "ash_wolf" &&
+                       sample.enemies[1].id == "corrupt_vine",
+                   "multi-enemy encounter uses the fixed enemy family");
+        }
+        expect(sample.enemies.size() == 1 || sample.enemies.size() == 2,
+               "normal encounter has one fixed single or multi-enemy combination");
+    }
+    expect(sawSingleEnemy && sawTwoEnemies, "normal battle can roll one or two enemies");
 
     const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, rng);
     expect(boss.boss, "boss encounter is marked boss");
