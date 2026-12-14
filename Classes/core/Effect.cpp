@@ -30,7 +30,7 @@ void DamageEffect::apply(BattleState& state, const std::string& sourceId,
     }
 
     const int blockBefore = target->block();
-    const int dealt = target->takeDamage(amount);
+    const int dealt = target->takeDamage(amount);// takeDamage会先扣护盾，再扣血，返回实际扣血量
     const int blocked = blockBefore - target->block();
 
     std::string line =

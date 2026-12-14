@@ -167,7 +167,7 @@ bool MapScene::init() {
         auto* label =
             sbireui::makeLabel(text, node.type == sbire::NodeType::Boss ? 22 : 16, color);
         auto* item =
-            MenuItemLabel::create(label, [this, id = node.id](Ref*) { onNodeClicked(id); });
+            MenuItemLabel::create(label, [this, id = node.id](Ref*) { onNodeClicked(id); });//点击节点时，调用MapScene::onNodeClicked()，传入节点id
         item->setPosition(Vec2(nodeX(node.column, map.columns()), nodeY(node.row)));
         item->setEnabled(available);
         mapMenu->addChild(item);

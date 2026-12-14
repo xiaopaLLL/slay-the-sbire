@@ -38,7 +38,7 @@ bool BattleScene::init() {
     buildUI();
     bindEvents();
     preloadDeckSfx();
-    refresh();
+    refresh();  // 首次刷新 UI，显示玩家、敌人、手牌和队列状态
     return true;
 }
 
@@ -163,7 +163,7 @@ void BattleScene::processQueue() {
 
 // 飞入完成后执行一次牌效，再由飞出完成回调启动下一张牌。
 void BattleScene::resolveCard() {
-    const auto step = engine_->resolveNextCard();
+    const auto step = engine_->resolveNextCard();  // 结算队首卡牌，返回本次结算结果
     if (step.resolved && step.card) {
         sbireui::AudioService::instance().playCardSfx(*step.card);
         board_->playPlayerAction(step.card->target(), step.targetId);

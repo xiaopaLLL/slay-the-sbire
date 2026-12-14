@@ -72,7 +72,7 @@ std::shared_ptr<Card> Deck::takeFromHand(int index) {
 
 void Deck::moveToDiscard(std::shared_ptr<Card> card) {
     if (card) {
-        discardPile_.push_back(std::move(card));
+        discardPile_.push_back(std::move(card));// 牌效结算完后由引擎调用，弃置到弃牌堆，std::move将card的所有权转移到discardPile_中，避免不必要的拷贝。
     }
 }
 

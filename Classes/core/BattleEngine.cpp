@@ -112,7 +112,7 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
 
 // 一次只结算队首的一张牌，或在队列已空时处理一次结束回合请求。
 CardPlayStepResult BattleEngine::resolveNextCard() {
-    CardPlayStepResult step;
+    CardPlayStepResult step;// step本身保存了本次结算的结果，包括是否结算了一张牌、结算的卡牌、传给牌效的目标 ID、是否执行了结束回合请求、战斗是否结束以及被取消的待结算记录数。
     if (!started_ || !state_) {
         return step;
     }
@@ -126,12 +126,12 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
 
     if (!playQueue_.empty()) {
         CardPlayEntry entry;
-        playQueue_.popFront(entry);
+        playQueue_.popFront(entry);// playQueue_维护了CardPlayEntry的队列，popFront将队首的CardPlayEntry取出并写入entry，如果队列为空则返回false，保留entry原值。
         if (!entry.card) {
             return step;
         }
-
-        // 同一目标可能被前一张牌击倒。单体敌人牌仅在结算前检查并按需改选，牌内各效果共用该 ID。
+        
+        // 同一目标可能被前一张牌击倒。单体敌人牌仅在结算前检查并按需改选，牌内各效果共用该 ID。（特判）
         std::string targetId = entry.targetId;
         if (entry.card->target() == TargetType::Enemy) {
             const Enemy* target = state_->enemy(targetId);
@@ -149,9 +149,12 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
         step.targetId = targetId;
 
         // 先执行牌效，再触发出牌遗物，最后将这张牌放入弃牌堆。
-        state_->addLog("打出「" + entry.card->name() + "」");
-        entry.card->play(*state_, entry.sourceId, targetId);
+        state_->addLog("打出「" + entry.card->name() + "」");// 把相关信息添加到state的log_（日志）中
+        entry.card->play(*state_, entry.sourceId, targetId);// 调用Card的play方法，将出牌者和目标的战斗实例 ID 传给效果，由效果修改当前战斗状态。
+        //注意这里修改的是actor的状态，可能会修改敌人和玩家的血量、护盾、状态等，等待后续syncBattleHp（）把actor的状态同步到battleState中
+        //而actor则由BattleState维护，BattleState中有一个vector<unique_ptr<Enemy>> enemies_，保存了所有敌人的指针，BattleState中还有一个Actor player_，保存了玩家的指针
         triggerRelics(RelicTrigger::CardPlayed, entry.card.get(), targetId);
+        //Relics运用继承与多态，triggerRelics实际负责由RelicTrigger分发到不同的遗物类中，调用它们的onXXXPlayed（虚函数）方法，传入当前结算的卡牌和目标ID
         state_->deck().moveToDiscard(entry.card);
 
         // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。

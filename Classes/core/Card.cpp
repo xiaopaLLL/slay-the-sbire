@@ -36,7 +36,7 @@ void Card::play(BattleState& state, const std::string& sourceId,
                 const std::string& targetId) const {
     // 各效果共用同一份战斗状态。例如「包扎」先给出牌者加护盾，再恢复生命。
     for (const auto& effect : def_.effects) {
-        effect->apply(state, sourceId, targetId);
+        effect->apply(state, sourceId, targetId);//所有effect都会调用apply方法，但是最后由
     }
 }
 
