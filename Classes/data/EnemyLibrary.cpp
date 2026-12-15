@@ -130,6 +130,8 @@ public:
 }  // namespace
 
 // 敌人工厂：模板 ID 决定 AI 类，actorId 决定场上唯一身份（enemy_0/1）。
+//这里注意继承关系，Enemy继承自Actor，Actor是战斗单位的基础对象，保存本场的实例 ID、生命、护盾和状态层数。
+//而ash_wolf、corrupt_vine、ember_knight都是继承自Enemy的具体敌人类，分别实现了planIntent方法，定义了它们的AI行为和意图循环。
 std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::string& actorId,
                                    int hpBonus, int strengthBonus) {
     if (templateId == "ash_wolf") {

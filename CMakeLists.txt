@@ -80,6 +80,7 @@ set(RUN_SOURCES
     Classes/run/GameSession.cpp
     Classes/run/BattleBuilder.cpp
     Classes/run/Encounter.cpp
+    Classes/run/EnemyCombinations.cpp
     Classes/run/RunMap.cpp
     Classes/run/RunState.cpp
 )
@@ -88,6 +89,7 @@ set(RUN_HEADERS
     Classes/run/GameSession.h
     Classes/run/BattleBuilder.h
     Classes/run/Encounter.h
+    Classes/run/EnemyCombinations.h
     Classes/run/RunMap.h
     Classes/run/RunState.h
 )

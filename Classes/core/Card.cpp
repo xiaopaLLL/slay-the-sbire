@@ -37,6 +37,7 @@ void Card::play(BattleState& state, const std::string& sourceId,
     // 各效果共用同一份战斗状态。例如「包扎」先给出牌者加护盾，再恢复生命。
     for (const auto& effect : def_.effects) {
         effect->apply(state, sourceId, targetId);//所有effect都会调用apply方法，但是最后由
+        //apply函数会先从state获取当前card的target，然后对actor类型对象target造成影响，调用actor.cpp中各类方法修改血量、护盾等数值，最后在state中写入日志。
     }
 }
 

@@ -159,8 +159,8 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
 
         // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。
         refreshEnemyIntents();
-        checkBattleEnd();
-        step.battleEnded = finished();
+        checkBattleEnd();//这一步对state的phase_进行修改，可能会把phase_改为Victory或者Defeat
+        step.battleEnded = finished();//finished()会检查state的phase_是否为Victory或者Defeat，如果是则返回true，否则返回false，传回step用来告诉调用方战斗是否结束
 
         if (step.battleEnded) {
             step.cancelledCount = cancelPendingPlays("战斗已结束");

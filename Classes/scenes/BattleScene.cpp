@@ -60,7 +60,7 @@ void BattleScene::buildUI() {
     addChild(logView_, 50);
 }
 
-void BattleScene::bindEvents() {
+void BattleScene::bindEvents() {// 绑定界面回调，传入场景 this 指针以访问成员变量和方法。
     hand_->onClick = [this](const sbire::Card* card) { selectCard(card); };
     board_->onEnemyClick = [this](const std::string& id) { playCard(id); };
     hud_->onPlay = [this]() { playCard(); };

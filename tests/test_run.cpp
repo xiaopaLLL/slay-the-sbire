@@ -221,22 +221,20 @@ void testEncounters() {
         expect(enemy.hpBonus == 4, "elite applies hp adjustment to every enemy");
     }
 
-    bool sawSingleEnemy = false;
-    bool sawTwoEnemies = false;
+    std::set<std::vector<std::string>> observedCombinations;
     for (std::uint32_t seed = 0; seed < 32; ++seed) {
         sbire::Rng sampleRng(seed);
         const auto sample = sbire::rollEncounter(sbire::NodeType::Battle, sampleRng);
-        sawSingleEnemy = sawSingleEnemy || sample.enemies.size() == 1;
-        if (sample.enemies.size() >= 2) {
-            sawTwoEnemies = true;
-            expect(sample.enemies.size() == 2 && sample.enemies[0].id == "ash_wolf" &&
-                       sample.enemies[1].id == "corrupt_vine",
-                   "multi-enemy encounter uses the fixed enemy family");
+        std::vector<std::string> combination;
+        for (const auto& enemy : sample.enemies) {
+            combination.push_back(enemy.id);
         }
-        expect(sample.enemies.size() == 1 || sample.enemies.size() == 2,
-               "normal encounter has one fixed single or multi-enemy combination");
+        observedCombinations.insert(std::move(combination));
     }
-    expect(sawSingleEnemy && sawTwoEnemies, "normal battle can roll one or two enemies");
+    const std::set<std::vector<std::string>> expectedCombinations = {
+        {"ash_wolf"}, {"corrupt_vine"}, {"ash_wolf", "corrupt_vine"}};
+    expect(observedCombinations == expectedCombinations,
+           "normal battle can roll each of the three manually defined combinations");
 
     const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, rng);
     expect(boss.boss, "boss encounter is marked boss");
