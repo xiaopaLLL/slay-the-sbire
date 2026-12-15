@@ -1,8 +1,8 @@
 // =============================================================================
 // 文件：Classes/run/Encounter.cpp
 // 职责：遭遇生成实现。
-// 说明：按节点类型生成普通/精英/首领敌人数组，并设置显示名。
-// 调用关系：GameSession 生成本场遭遇，再交给 BattleBuilder 校验和开战。
+// 说明：按节点类型和层数从固定组合池中抽难度带内的敌人组合。
+// 调用关系：GameSession/ActRunner 生成本场遭遇，再交给 BattleBuilder 开战。
 // =============================================================================
 
 #include "run/Encounter.h"
@@ -15,33 +15,28 @@
 
 namespace sbire {
 
-// 按节点类型生成遭遇：首领单独出场，普通和精英战从固定敌人组合中抽取。
-// 精英只给少量生命加成，避免双敌人难度过高。
-Encounter rollEncounter(NodeType type, Rng& rng) {
+// 层数只决定目标难度带，随机只发生在带内；精英/Boss 使用独立池。
+Encounter rollEncounter(NodeType type, int row, Rng& rng) {
     Encounter encounter;
 
-    if (type == NodeType::Boss) {
-        encounter.enemies.push_back({"ember_knight", 0, 0});
-        encounter.name = enemyName("ember_knight");
-        encounter.boss = true;
+    if (type != NodeType::Battle && type != NodeType::Elite && type != NodeType::Boss) {
         return encounter;
     }
 
-    // 非战斗节点不生成敌人。空遭遇由 createBattle 拒绝，不消耗无效的随机下标。
-    if (type != NodeType::Battle && type != NodeType::Elite) {
+    EnemyCombinations combinations;
+    const EnemyCombination* selected = combinations.selectRandom(rng, type, row);
+    if (selected == nullptr || selected->ids.empty()) {
         return encounter;
     }
 
-    EnemyCombinations enemyCombinations;
-    const auto* selectedEnemies = enemyCombinations.selectRandom(rng);
-    if (selectedEnemies == nullptr) {
-        return encounter;
-    }
+    encounter.difficulty = selected->tag;
+    const int tag = static_cast<int>(selected->tag);
 
-    const int hpBonus = type == NodeType::Elite ? 4 : -8;
-    const int strengthBonus = 0;
+    // 难度带同时决定生命修正和力量修正；数值后续由 Balance.h 接管。
+    const int hpBonus = -8 + (tag - 1) * 6;
+    const int strengthBonus = tag >= static_cast<int>(DifficultyTag::Elite) ? 1 : 0;
 
-    for (const auto& enemyId : *selectedEnemies) {
+    for (const auto& enemyId : selected->ids) {
         encounter.enemies.push_back({enemyId, hpBonus, strengthBonus});
         if (!encounter.name.empty()) {
             encounter.name += " + ";
@@ -52,6 +47,9 @@ Encounter rollEncounter(NodeType type, Rng& rng) {
     if (type == NodeType::Elite) {
         encounter.name = "精英·" + encounter.name;
         encounter.elite = true;
+    }
+    if (type == NodeType::Boss) {
+        encounter.boss = true;
     }
     return encounter;
 }

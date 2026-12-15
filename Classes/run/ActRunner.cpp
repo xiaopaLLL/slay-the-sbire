@@ -25,7 +25,7 @@ bool ActRunner::run() {
     out_ << " slay-the-sbire · 第一层：灰烬回廊\n";
     out_ << " 角色：" << character.name << "（" << character.mechanicName << "）\n";
     out_ << " 机制：" << character.mechanicText << "\n";
-    out_ << " 目标：沿分支路线击败首领「余烬骑士」\n";
+    out_ << " 目标：沿分支路线击败本章首领\n";
     out_ << "========================================\n\n";
 
     while (true) {
@@ -104,7 +104,7 @@ void ActRunner::printVictory() const {
     const auto& run = session_.run();
     const auto& character = characterDef(run.character());
     out_ << "\n========================================\n";
-    out_ << " 通关！你击败了余烬骑士。\n";
+    out_ << " 通关！你击败了本章首领。\n";
     out_ << " 角色：" << character.name << "   战斗胜利 " << run.battlesWon()
          << " 场   新增卡牌 " << run.cardsAdded() << " 张\n";
     out_ << " 遗物：" << run.relics().size() << " 件\n";

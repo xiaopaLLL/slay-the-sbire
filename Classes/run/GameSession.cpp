@@ -64,7 +64,7 @@ bool GameSession::enterNode(int nodeId) {
         case NodeType::Boss: {
             // 在随机数副本上生成遭遇。只有成功创建整场战斗，才消耗本局随机数。
             Rng trial = rng_;
-            encounter = rollEncounter(type, trial);
+            encounter = rollEncounter(type, map_.node(nodeId).row, trial);
             battle = createBattle(run_, encounter, trial.nextInt(1, 1000000));
             if (!battle) {
                 return false;

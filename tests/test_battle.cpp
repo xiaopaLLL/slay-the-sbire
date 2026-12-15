@@ -554,13 +554,15 @@ void testCardsExposeDefaultAssetPaths() {
 }
 
 void testEnemyTemplateIds() {
-    const auto wolf = sbire::createEnemy("ash_wolf", "enemy_0");
-    const auto vine = sbire::createEnemy("corrupt_vine", "enemy_1");
-    const auto knight = sbire::createEnemy("ember_knight", "enemy_2");
-    expect(wolf && wolf->templateId() == "ash_wolf", "ash_wolf should expose templateId");
-    expect(vine && vine->templateId() == "corrupt_vine", "corrupt_vine should expose templateId");
-    expect(knight && knight->templateId() == "ember_knight",
-           "ember_knight should expose templateId");
+    const std::vector<std::string> ids = {
+        "ash_wolf",      "corrupt_vine", "ember_knight", "cinder_hound", "ash_moth",
+        "slag_sentinel", "ember_stoker", "chain_penitent", "mirror_wraith", "lamp_eater",
+    };
+    for (const auto& id : ids) {
+        const auto enemy = sbire::createEnemy(id, "enemy_0");
+        expect(enemy != nullptr, id + " should be creatable");
+        expect(enemy && enemy->templateId() == id, id + " should expose templateId");
+    }
 }
 
 }  // namespace

@@ -38,7 +38,7 @@ bool MainMenuScene::init() {
 
     auto* description = sbireui::makeWrappedLabel(
         "单角色、单层直线冒险：使用守灯人依次挑战敌人，在回合制战斗中使用卡牌与遗物，"
-        "战后调整牌组，最终击败首领「余烬骑士」。",
+        "战后调整牌组，最终击败本章首领。",
         18, 720.0f, sbireui::kText);
     description->setAlignment(TextHAlignment::CENTER);
     description->setPosition(Vec2(sbireui::kWidth / 2.0f, 370.0f));

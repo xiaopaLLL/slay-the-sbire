@@ -71,7 +71,7 @@ bool ResultScene::initWithVictory(bool victory) {
     title->setPosition(Vec2(sbireui::kWidth / 2.0f, 560.0f));
     addChild(title);
 
-    auto* subtitle = sbireui::makeLabel(victory ? "你击败了余烬骑士，灰烬回廊的火焰熄灭了。"
+    auto* subtitle = sbireui::makeLabel(victory ? "你击败了本章首领，灰烬回廊的火焰熄灭了。"
                                                 : "你在灰烬回廊中倒下了。调整牌组，再试一次。",
                                         20, sbireui::kMuted);
     subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 505.0f));

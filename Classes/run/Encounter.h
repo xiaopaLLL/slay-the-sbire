@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "run/EnemyCombinations.h"
 #include "run/RunMap.h"
 
 namespace sbire {
@@ -16,14 +17,16 @@ struct EnemySpawn {
     int strengthBonus = 0;
 };
 
-// 一次遭遇的配置：显示名、敌人列表、精英/首领标记。
+// 一次遭遇的配置：显示名、敌人列表、精英/首领标记和难度标签。
 struct Encounter {
     std::string name;
     std::vector<EnemySpawn> enemies;
     bool elite = false;
     bool boss = false;
+    DifficultyTag difficulty = DifficultyTag::Normal;
 };
 
-Encounter rollEncounter(NodeType type, Rng& rng);
+// row 是地图层数：层数决定目标难度带，随机只在带内选择组合。
+Encounter rollEncounter(NodeType type, int row, Rng& rng);
 
 }  // namespace sbire

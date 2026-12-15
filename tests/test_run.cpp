@@ -19,6 +19,7 @@
 #include "core/Rng.h"
 #include "data/CardLibrary.h"
 #include "data/CharacterLibrary.h"
+#include "data/EnemyLibrary.h"
 #include "data/RelicLibrary.h"
 #include "run/ActRunner.h"
 #include "run/BattleBuilder.h"
@@ -194,52 +195,70 @@ void testRunMap() {
 
 void testEncounters() {
     sbire::Rng rng(7);
-    const auto battle = sbire::rollEncounter(sbire::NodeType::Battle, rng);
-    expect(!battle.elite && !battle.boss, "normal battle is not elite/boss");
-    expect(battle.enemies.size() >= 1 && battle.enemies.size() <= 2,
+
+    const auto early = sbire::rollEncounter(sbire::NodeType::Battle, 1, rng);
+    expect(!early.elite && !early.boss, "normal battle is not elite/boss");
+    expect(early.difficulty == sbire::DifficultyTag::Easy ||
+               early.difficulty == sbire::DifficultyTag::Normal,
+           "early normal battle stays in easy/normal band");
+    expect(early.enemies.size() >= 1 && early.enemies.size() <= 2,
            "normal battle has one or two enemies");
-    expect((battle.name.find(" + ") != std::string::npos) == (battle.enemies.size() == 2),
+    expect((early.name.find(" + ") != std::string::npos) == (early.enemies.size() == 2),
            "normal battle name matches enemy count");
-    if (!battle.enemies.empty()) {
-        expect(battle.enemies[0].id == "ash_wolf" || battle.enemies[0].id == "corrupt_vine",
-               "normal battle uses normal enemies");
-    }
-    for (const auto& enemy : battle.enemies) {
-        expect(enemy.hpBonus == -8, "normal battle applies hp adjustment to every enemy");
-    }
-
-    const auto elite = sbire::rollEncounter(sbire::NodeType::Elite, rng);
-    expect(elite.elite, "elite encounter is marked elite");
-    expect(elite.enemies.size() >= 1 && elite.enemies.size() <= 2,
-           "elite encounter has one or two enemies");
-    expect((elite.name.find(" + ") != std::string::npos) == (elite.enemies.size() == 2),
-           "elite encounter name matches enemy count");
-    if (!elite.enemies.empty()) {
-        expect(elite.enemies[0].hpBonus > 0, "elite has bonus hp");
-    }
-    for (const auto& enemy : elite.enemies) {
-        expect(enemy.hpBonus == 4, "elite applies hp adjustment to every enemy");
+    for (const auto& enemy : early.enemies) {
+        expect(enemy.hpBonus == -8 || enemy.hpBonus == -2,
+               "early normal battle uses easy/normal hp adjustment");
+        expect(enemy.strengthBonus == 0, "early normal battle has no strength bonus");
+        expect(sbire::isKnownEnemy(enemy.id), "normal battle uses a known enemy");
     }
 
-    std::set<std::vector<std::string>> observedCombinations;
-    for (std::uint32_t seed = 0; seed < 32; ++seed) {
-        sbire::Rng sampleRng(seed);
-        const auto sample = sbire::rollEncounter(sbire::NodeType::Battle, sampleRng);
-        std::vector<std::string> combination;
-        for (const auto& enemy : sample.enemies) {
-            combination.push_back(enemy.id);
+    const auto late = sbire::rollEncounter(sbire::NodeType::Battle, 15, rng);
+    expect(late.difficulty == sbire::DifficultyTag::Hard,
+           "late normal battle is forced into hard band");
+    for (const auto& enemy : late.enemies) {
+        expect(enemy.hpBonus == 4, "late normal battle uses hard hp adjustment");
+        expect(enemy.strengthBonus == 0, "late normal battle has no strength bonus");
+    }
+
+    // 每个层数都采样，确认不会跨出允许的难度带。
+    for (int row = 1; row <= 15; ++row) {
+        for (int sample = 0; sample < 20; ++sample) {
+            sbire::Rng sampleRng(static_cast<std::uint32_t>(row * 100 + sample));
+            const auto encounter =
+                sbire::rollEncounter(sbire::NodeType::Battle, row, sampleRng);
+            const bool allowed =
+                row <= 4
+                    ? (encounter.difficulty == sbire::DifficultyTag::Easy ||
+                       encounter.difficulty == sbire::DifficultyTag::Normal)
+                    : row <= 9
+                          ? (encounter.difficulty == sbire::DifficultyTag::Normal ||
+                             encounter.difficulty == sbire::DifficultyTag::Hard)
+                          : encounter.difficulty == sbire::DifficultyTag::Hard;
+            expect(allowed, "row " + std::to_string(row) + " stays in its difficulty band");
+            expect(!encounter.enemies.empty(), "normal encounter always has enemies");
         }
-        observedCombinations.insert(std::move(combination));
     }
-    const std::set<std::vector<std::string>> expectedCombinations = {
-        {"ash_wolf"}, {"corrupt_vine"}, {"ash_wolf", "corrupt_vine"}};
-    expect(observedCombinations == expectedCombinations,
-           "normal battle can roll each of the three manually defined combinations");
 
-    const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, rng);
+    const auto elite = sbire::rollEncounter(sbire::NodeType::Elite, 8, rng);
+    expect(elite.elite, "elite encounter is marked elite");
+    expect(elite.difficulty == sbire::DifficultyTag::Elite,
+           "elite encounter uses elite difficulty tag");
+    expect(elite.enemies.size() == 1, "elite encounter has one elite enemy");
+    for (const auto& enemy : elite.enemies) {
+        expect(enemy.hpBonus == 10, "elite applies elite hp adjustment");
+        expect(enemy.strengthBonus == 1, "elite applies one strength");
+        expect(sbire::isKnownEnemy(enemy.id), "elite uses a known enemy");
+    }
+
+    const auto boss = sbire::rollEncounter(sbire::NodeType::Boss, 16, rng);
     expect(boss.boss, "boss encounter is marked boss");
+    expect(boss.difficulty == sbire::DifficultyTag::Boss,
+           "boss encounter uses boss difficulty tag");
     expect(boss.enemies.size() == 1, "boss encounter has one boss");
-    expect(boss.enemies[0].id == "ember_knight", "boss uses ember knight");
+    expect(boss.enemies[0].id == "ember_knight" || boss.enemies[0].id == "lamp_eater",
+           "boss pool contains ember knight or lamp eater");
+    expect(boss.enemies[0].hpBonus == 16, "boss applies boss hp adjustment");
+    expect(boss.enemies[0].strengthBonus == 1, "boss applies one strength");
 }
 
 void testBattleSetup() {
@@ -547,7 +566,7 @@ void testSessionEndings() {
 void testInvalidEncounters() {
     sbire::RunState run;
     sbire::Rng rng(7);
-    auto invalid = sbire::rollEncounter(NodeType::Rest, rng);
+    auto invalid = sbire::rollEncounter(NodeType::Rest, 0, rng);
     expect(invalid.enemies.empty() && !sbire::createBattle(run, invalid, 7), "no enemies");
     invalid.enemies.push_back({"missing", 0, 0});
     expect(!sbire::createBattle(run, invalid, 7), "unknown enemy");
