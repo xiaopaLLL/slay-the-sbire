@@ -24,9 +24,21 @@ const std::vector<CharacterDef>& buildCharacters() {
             70,
             "守灯",
             "回合开始时保留一半护盾（向下取整），适合用护盾拖住敌人。",
-            {"strike", "strike", "strike", "strike", "strike", "defend", "defend", "defend",
-             "defend", "ember_strike"},
+            {"strike", "strike", "strike", "strike", "defend", "defend", "defend",
+             "ember_strike", "ember_veil", "quick_step"},
             "ember_lamp",
+        },
+        {
+            CharacterId::AshDancer,
+            "ash_dancer",
+            "灰烬舞者",
+            "连击与余烬",
+            62,
+            "连击",
+            "每打出第 3 张牌，对所有敌人造成 3 点伤害。",
+            {"spark", "spark", "spark", "spark", "feint", "feint", "feint",
+             "flurry", "quick_step", "bandage"},
+            "",
         },
     };
     return kCharacters;

@@ -104,7 +104,7 @@ bool GameSession::settleBattle() {
         return false;
     }
 
-    if (state.phase() == BattlePhase::Defeat) {
+    if (state.phase() == BattlePhase::Defeat) {//把run_的phase_传回session的phase_，让session知道战斗已经结束
         phase_ = RunPhase::Defeat;
     } else if (encounter_.boss) {
         phase_ = RunPhase::Victory;

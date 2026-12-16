@@ -49,6 +49,7 @@ void BattleEngine::start(BattleSetup setup) {
 // 处理上回合留下的护盾，为当前回合补充能量和手牌。
 void BattleEngine::beginPlayerTurn() {
     state_->addLog("第 " + std::to_string(state_->turn()) + " 回合开始");
+    cardsPlayedThisTurn_ = 0;
 
     // 玩家护盾：默认清空；守灯人保留一半（向下取整）。
     // 第一回合的护盾来自“战斗开始”遗物，不参与衰减。
@@ -156,6 +157,25 @@ CardPlayStepResult BattleEngine::resolveNextCard() {
         triggerRelics(RelicTrigger::CardPlayed, entry.card.get(), targetId);
         //Relics运用继承与多态，triggerRelics实际负责由RelicTrigger分发到不同的遗物类中，调用它们的onXXXPlayed（虚函数）方法，传入当前结算的卡牌和目标ID
         state_->deck().moveToDiscard(entry.card);
+
+        // 灰烬舞者：每打出第 3 张牌，对所有存活敌人追加一次连击伤害。
+        if (state_->character() == CharacterId::AshDancer) {
+            ++cardsPlayedThisTurn_;
+            if (cardsPlayedThisTurn_ % 3 == 0) {
+                int hitCount = 0;
+                for (Enemy* enemy : state_->aliveEnemies()) {
+                    if (enemy == nullptr || !enemy->alive()) {
+                        continue;
+                    }
+                    enemy->takeDamage(3);
+                    ++hitCount;
+                }
+                if (hitCount > 0) {
+                    state_->addLog("连击：第 " + std::to_string(cardsPlayedThisTurn_) +
+                                   " 张牌，对所有敌人造成 3 点伤害");
+                }
+            }
+        }
 
         // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。
         refreshEnemyIntents();

@@ -41,15 +41,24 @@ void expect(bool condition, const std::string& message) {
 
 void testCharacters() {
     const auto& characters = sbire::allCharacters();
-    expect(characters.size() == 1, "there should be 1 playable character");
+    expect(characters.size() == 2, "there should be 2 playable characters");
 
     const auto& keeper = sbire::characterDef(sbire::CharacterId::LanternKeeper);
     expect(keeper.name == "守灯人", "keeper name");
     expect(keeper.resourceKey == "lantern_keeper", "keeper resourceKey");
     expect(sbire::characterResourceKey(sbire::CharacterId::LanternKeeper) == "lantern_keeper",
            "characterResourceKey helper");
+    expect(keeper.maxHp == 70, "keeper keeps 70 max hp");
     expect(keeper.startingDeck.size() == 10, "keeper starts with 10 cards");
     expect(keeper.startingRelic == "ember_lamp", "keeper starts with 余烬灯");
+
+    const auto& dancer = sbire::characterDef(sbire::CharacterId::AshDancer);
+    expect(dancer.name == "灰烬舞者", "dancer name");
+    expect(dancer.resourceKey == "ash_dancer", "dancer resourceKey");
+    expect(dancer.maxHp == 62, "dancer starts with 62 max hp");
+    expect(dancer.startingDeck.size() == 10, "dancer starts with 10 cards");
+    expect(dancer.startingRelic.empty(), "dancer starts without a relic");
+    expect(dancer.mechanicName == "连击", "dancer combo mechanic");
 }
 
 void testCardLibrary() {

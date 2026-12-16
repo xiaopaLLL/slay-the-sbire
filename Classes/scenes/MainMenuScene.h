@@ -12,6 +12,7 @@ public:
 
 private:
     void onStart(Ref* sender);
+    void onStartDancer(Ref* sender);
     void onSettings(Ref* sender);
     void onQuit(Ref* sender);
 

@@ -29,9 +29,13 @@ std::vector<std::string> CardLibrary::startingDeck(CharacterId character) {
     return characterDef(character).startingDeck;
 }
 
-// 当前版本的奖励池；角色参数保留，方便以后按角色分池。
-std::vector<std::string> CardLibrary::rewardPool(CharacterId /*character*/) {
-    // 初始牌斩击、防御和余烬打击不进入战后奖池。
+// 当前版本的奖励池；两个角色各自使用不同的牌池。
+std::vector<std::string> CardLibrary::rewardPool(CharacterId character) {
+    if (character == CharacterId::AshDancer) {
+        return {"flurry", "quick_step", "bandage", "twin_strike",
+                "ember_veil", "iron_wall", "heavy_strike"};
+    }
+    // 守灯人：保留护盾与余烬主题。
     return {"heavy_strike", "twin_strike", "iron_wall",   "bandage",      "ember_veil",
             "quick_step",   "poison",      "venom_blade", "poison_cloud", "detonate"};
 }

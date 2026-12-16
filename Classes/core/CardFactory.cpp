@@ -92,6 +92,18 @@ std::shared_ptr<Card> createCard(const std::string& id) {
         return makeCard("quick_step", "疾行", 0, CardType::Skill, TargetType::Self,
                         {std::make_shared<DrawEffect>(2)});
     }
+    if (id == "spark") {
+        return makeCard("spark", "星火", 0, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(3)});
+    }
+    if (id == "feint") {
+        return makeCard("feint", "虚步", 0, CardType::Skill, TargetType::Self,
+                        {std::make_shared<BlockEffect>(2)});
+    }
+    if (id == "flurry") {
+        return makeCard("flurry", "连斩", 1, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(4), std::make_shared<DamageEffect>(4)});
+    }
     return nullptr;
 }
 
@@ -105,7 +117,8 @@ std::vector<std::string> allCardIds() {
     return {
         "strike",       "defend",       "ember_strike", "poison",      "detonate",
         "heavy_strike", "twin_strike",  "iron_wall",    "venom_blade", "bandage",
-        "ember_veil",   "poison_cloud", "quick_step",
+        "ember_veil",   "poison_cloud", "quick_step",   "spark",       "feint",
+        "flurry",
     };
 }
 

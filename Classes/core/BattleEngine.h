@@ -92,6 +92,7 @@ private:
     std::unique_ptr<BattleState> state_;
     CardPlayQueue playQueue_;  // 已离手并扣费、等待结算的出牌记录。
     bool pendingEndTurn_ = false;  // 有结束回合请求，等队列清空后执行。
+    int cardsPlayedThisTurn_ = 0;  // 灰烬舞者的连击计数，每个玩家回合重置。
     bool started_ = false;
 };
 

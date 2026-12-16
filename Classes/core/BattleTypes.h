@@ -37,6 +37,7 @@ enum class StatusType {  // Actor 用状态类型记录各自的层数。
 
 enum class CharacterId {  // 角色定义的 ID，随整局进度传入战斗。
     LanternKeeper,       // 守灯人。从第二轮开始，玩家回合开头保留一半护盾。
+    AshDancer,           // 灰烬舞者。每打出第 3 张牌，对所有敌人造成额外伤害。
 };
 
 enum class IntentKind {  // 敌人规划动作时填写，决定引擎结算哪一类行动。

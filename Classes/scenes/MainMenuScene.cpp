@@ -37,24 +37,27 @@ bool MainMenuScene::init() {
     addChild(subtitle);
 
     auto* description = sbireui::makeWrappedLabel(
-        "单角色、单层直线冒险：使用守灯人依次挑战敌人，在回合制战斗中使用卡牌与遗物，"
-        "战后调整牌组，最终击败本章首领。",
+        "双角色分支冒险：守灯人保留护盾，灰烬舞者以连击节奏作战。"
+        "在回合制战斗中使用卡牌与遗物，战后调整牌组，最终击败本章首领。",
         18, 720.0f, sbireui::kText);
     description->setAlignment(TextHAlignment::CENTER);
     description->setPosition(Vec2(sbireui::kWidth / 2.0f, 370.0f));
     addChild(description);
 
     auto* startItem =
-        sbireui::makeButton("开始冒险", 30, CC_CALLBACK_1(MainMenuScene::onStart, this));
+        sbireui::makeButton("开始冒险 · 守灯人", 26, CC_CALLBACK_1(MainMenuScene::onStart, this));
+    auto* dancerItem =
+        sbireui::makeButton("开始冒险 · 灰烬舞者", 24,
+                            CC_CALLBACK_1(MainMenuScene::onStartDancer, this), sbireui::kBlock);
     auto* settingsItem =
-        sbireui::makeButton("游戏设置", 26, CC_CALLBACK_1(MainMenuScene::onSettings, this),
+        sbireui::makeButton("游戏设置", 24, CC_CALLBACK_1(MainMenuScene::onSettings, this),
                             sbireui::kText);
-    auto* quitItem = sbireui::makeButton("退出游戏", 24, CC_CALLBACK_1(MainMenuScene::onQuit, this),
+    auto* quitItem = sbireui::makeButton("退出游戏", 22, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
-    auto* menu = Menu::create(startItem, settingsItem, quitItem, nullptr);
-    menu->alignItemsVerticallyWithPadding(24.0f);
-    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 240.0f));
+    auto* menu = Menu::create(startItem, dancerItem, settingsItem, quitItem, nullptr);
+    menu->alignItemsVerticallyWithPadding(16.0f);
+    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 250.0f));
     addChild(menu);
 
     auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 单层直线版", 14, sbireui::kMuted);
@@ -70,6 +73,15 @@ void MainMenuScene::onStart(Ref* /*sender*/) {
         return;
     }
     sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
+    Director::getInstance()->replaceScene(MapScene::createScene());
+}
+
+// 灰烬舞者：连击型角色，每第 3 张牌追加全体伤害。
+void MainMenuScene::onStartDancer(Ref* /*sender*/) {
+    if (settingsOpen_) {
+        return;
+    }
+    sbire::GameSession::instance().startNewRun(sbire::CharacterId::AshDancer);
     Director::getInstance()->replaceScene(MapScene::createScene());
 }
 

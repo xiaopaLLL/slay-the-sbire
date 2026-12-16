@@ -553,6 +553,21 @@ void testCardsExposeDefaultAssetPaths() {
            "custom CardDef soundPath should be preserved");
 }
 
+void testAshDancerCombo() {
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::AshDancer, "ash_wolf",
+                           {"spark", "spark", "spark", "spark", "spark"}, {}));
+
+    for (int i = 0; i < 3; ++i) {
+        const auto result = engine.playCard(0, "enemy_0");
+        expect(result.ok, "spark should be playable");
+        engine.resolveNextCard();
+    }
+
+    // 3 张星火 = 9 伤害，第 3 张触发连击 +3，总计 12。
+    expect(firstEnemy(engine).hp() == 32, "third card triggers 3 damage combo");
+}
+
 void testEnemyTemplateIds() {
     const std::vector<std::string> ids = {
         "ash_wolf",      "corrupt_vine", "ember_knight", "cinder_hound", "ash_moth",
@@ -576,6 +591,7 @@ int main() {
     testNotEnoughEnergyKeepsCard();
     testEndTurnLetsEnemyAct();
     testEnemyIntentChangesWithPlayerBlock();
+    testAshDancerCombo();
     testBattleStartRelicGivesBlock();
     testTurnEndRelicDrawsCard();
     testCardPlayedRelicAppliesPoison();

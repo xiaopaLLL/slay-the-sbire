@@ -27,6 +27,7 @@ int main(int argc, char** argv) {
 
     bool autoPlay = false;
     std::uint32_t seed = 12345;
+    sbire::CharacterId character = sbire::CharacterId::LanternKeeper;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -34,9 +35,16 @@ int main(int argc, char** argv) {
             autoPlay = true;
         } else if (arg == "--seed" && i + 1 < argc) {
             seed = static_cast<std::uint32_t>(std::stoul(argv[++i]));
+        } else if (arg == "--character" && i + 1 < argc) {
+            const std::string value = argv[++i];
+            if (value == "dancer" || value == "ash" || value == "ash_dancer") {
+                character = sbire::CharacterId::AshDancer;
+            } else {
+                character = sbire::CharacterId::LanternKeeper;
+            }
         }
     }
 
-    sbire::ActRunner runner(std::cin, std::cout, autoPlay, seed);
+    sbire::ActRunner runner(std::cin, std::cout, autoPlay, seed, character);
     return runner.run() ? 0 : 1;
 }

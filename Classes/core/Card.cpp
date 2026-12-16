@@ -14,7 +14,7 @@
 
 namespace sbire {
 
-Card::Card(CardDef def) : def_(std::move(def)) {}
+Card::Card(CardDef def) : def_(std::move(def)) {}//Card类的构造函数，传入一个CardDef对象def，使用std::move将其移动到成员变量def_中，从而初始化卡牌对象的属性。
 
 // 供自动战斗/遗物判断卡牌是否包含护盾、抽牌等效果。
 bool Card::hasEffect(EffectKind kind) const {
@@ -31,7 +31,7 @@ bool Card::canPlay(const BattleState& state) const {
     return state.energy() >= def_.cost;
 }
 
-// 按 CardDef 中 effects 的顺序执行；每个 Effect 自己找 Actor 并改数值。
+// 按 CardDef 中 effects 的顺序执行；每个 Effect 自己找 Actor 并改数值。在makecard后，card就带有def_
 void Card::play(BattleState& state, const std::string& sourceId,
                 const std::string& targetId) const {
     // 各效果共用同一份战斗状态。例如「包扎」先给出牌者加护盾，再恢复生命。
