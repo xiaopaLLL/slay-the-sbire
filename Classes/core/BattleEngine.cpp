@@ -233,7 +233,7 @@ CommandResult BattleEngine::endTurn() {
         return CommandResult::success();
     }
 
-    executeEndTurnNow();
+    executeEndTurnNow();//这一步会进一步结算回合以及开始敌方回合
     return CommandResult::success();
 }
 
@@ -267,21 +267,7 @@ void BattleEngine::executeEndTurnNow() {
 // 让存活敌人依序行动，统一结算敌方中毒，战斗继续时切换到下一回合。
 void BattleEngine::beginEnemyTurn() {
     state_->addLog("敌方回合");
-
-    // 按数组顺序行动；已经倒下的敌人跳过。
-    for (auto& enemy : state_->enemies()) {
-        if (!enemy || !enemy->alive()) {
-            continue;
-        }
-        enemy->clearBlock();  // 敌人上一回合的护盾只保护玩家回合
-        executeEnemyIntent(*enemy);
-        checkBattleEnd();
-        if (state_->phase() == BattlePhase::Defeat) {
-            return;
-        }
-    }
-
-    // 所有敌人行动完后，再统一结算敌方中毒。
+    // 先统一结算敌方中毒。
     for (auto& enemy : state_->enemies()) {
         if (!enemy || !enemy->alive()) {
             continue;
@@ -297,6 +283,21 @@ void BattleEngine::beginEnemyTurn() {
                        " 点生命（无视护盾），剩余 " +
                        std::to_string(enemy->status(StatusType::Poison)) + " 层");
     }
+   
+    // 再按数组顺序行动；已经倒下的敌人跳过。
+    for (auto& enemy : state_->enemies()) {
+        if (!enemy || !enemy->alive()) {
+            continue;
+        }
+        enemy->clearBlock();  // 敌人上一回合的护盾只保护玩家回合
+        executeEnemyIntent(*enemy);
+        checkBattleEnd();
+        if (state_->phase() == BattlePhase::Defeat) {
+            return;
+        }
+    }
+
+   
 
     checkBattleEnd();
     if (state_->phase() != BattlePhase::EnemyTurn) {

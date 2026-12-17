@@ -181,6 +181,14 @@ void testBattleStartRelicGivesBlock() {
     expect(engine.state().player().block() == 5, "余烬灯 gives 5 block at battle start");
 }
 
+void testCinderBellRelic() {
+    sbire::BattleEngine engine;
+    engine.start(makeSetup(sbire::CharacterId::AshDancer, "ash_wolf",
+                           {"spark", "spark", "spark", "spark", "spark"}, {"cinder_bell"}));
+    expect(engine.state().player().status(sbire::StatusType::Strength) == 1,
+           "余烬铃 gives 1 strength at battle start");
+}
+
 void testTurnEndRelicDrawsCard() {
     sbire::BattleEngine engine;
     engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
@@ -593,6 +601,7 @@ int main() {
     testEnemyIntentChangesWithPlayerBlock();
     testAshDancerCombo();
     testBattleStartRelicGivesBlock();
+    testCinderBellRelic();
     testTurnEndRelicDrawsCard();
     testCardPlayedRelicAppliesPoison();
     testLanternKeeperKeepsHalfBlock();

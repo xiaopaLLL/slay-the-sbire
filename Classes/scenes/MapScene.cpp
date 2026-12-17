@@ -262,7 +262,7 @@ void MapScene::onNodeClicked(int nodeId) {
 
     auto& session = sbire::GameSession::instance();
     // 只有会话准备好房间后才切场景。失败时保留原地图和可选路线。
-    if (!session.enterNode(nodeId)) {
+    if (!session.enterNode(nodeId)) {//战斗分支时这一步enternode最后执行到beginplayerturn()，会把phase_改为BattlePhase::PlayerTurn，返回true
         return;
     }
     switch (session.phase()) {

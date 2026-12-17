@@ -19,7 +19,8 @@ namespace sbire {
 // 伤害效果：目标 id → Actor；伤害先扣护盾，日志记录实际扣血/护盾吸收。
 void DamageEffect::apply(BattleState& state, const std::string& sourceId,
                          const std::string& targetId) const {
-    Actor* target = state.findActor(targetId);
+    //所有实例人物都继承自Actor类，所以这里可以直接用Actor*指针来接收返回值
+    Actor* target = state.findActor(targetId);//从保存战斗状态的state中找到目标id对应的Actor对象，返回指针，state初始化在battleengine的start()里
     if (target == nullptr || !target->alive()) {
         return;
     }
@@ -31,7 +32,7 @@ void DamageEffect::apply(BattleState& state, const std::string& sourceId,
 
     const int blockBefore = target->block();
     const int dealt = target->takeDamage(amount);// takeDamage会先扣护盾，再扣血，返回实际扣血量
-    const int blocked = blockBefore - target->block();
+    const int blocked = blockBefore - target->block();//计算护盾吸收量，blockBefore是扣血前的护盾值，target->block()是扣血后的护盾值，两者相减就是吸收的护盾量
 
     std::string line =
         "对 " + state.actorName(*target) + " 造成 " + std::to_string(dealt) + " 点伤害";

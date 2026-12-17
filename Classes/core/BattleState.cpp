@@ -14,7 +14,7 @@
 
 namespace sbire {
 
-// 玩家沿用开战前的剩余生命。战斗中的受伤和治疗要等流程层显式写回才会影响 RunState。
+// 玩家沿用开战前的剩余生命。战斗中的受伤和治疗要等流程层显式写回才会影响 RunState。在battleengine的start()里会调用BattleState的构造函数，传入玩家的初始生命值和最大生命值，创建一个Actor对象player_，并将其初始化为玩家的状态。
 BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp,
                          int playerHp, std::vector<std::unique_ptr<Enemy>> enemies,
                          std::vector<std::shared_ptr<Card>> deck,
@@ -34,7 +34,7 @@ BattleState::BattleState(CharacterId character, std::string playerName, int play
 Enemy* BattleState::enemy(const std::string& id) {
     for (auto& enemy : enemies_) {
         if (enemy && enemy->id() == id) {  // 先定位对象，存活判断由调用方负责。
-            return enemy.get();
+            return enemy.get();//返回指向敌人对象的裸指针，方便调用方直接访问敌人的属性和方法。
         }
     }
     return nullptr;
@@ -92,7 +92,7 @@ Actor* BattleState::findActor(const std::string& id) {
     if (player_.id() == id) {
         return &player_;
     }
-    if (Enemy* target = enemy(id)) {  // 敌人继承 Actor，可以用同一接口结算伤害和状态。
+    if (Enemy* target = enemy(id)) {  // 敌人继承 Actor，可以用同一接口结算伤害和状态。enemy(id)返回该敌人的裸指针，方便调用方直接访问敌人的属性和方法。
         return target;
     }
     return nullptr;

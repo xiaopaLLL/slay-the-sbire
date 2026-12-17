@@ -57,7 +57,7 @@ void testCharacters() {
     expect(dancer.resourceKey == "ash_dancer", "dancer resourceKey");
     expect(dancer.maxHp == 62, "dancer starts with 62 max hp");
     expect(dancer.startingDeck.size() == 10, "dancer starts with 10 cards");
-    expect(dancer.startingRelic.empty(), "dancer starts without a relic");
+    expect(dancer.startingRelic == "cinder_bell", "dancer starts with 余烬铃");
     expect(dancer.mechanicName == "连击", "dancer combo mechanic");
 }
 
@@ -84,6 +84,19 @@ void testCardLibrary() {
         expect(std::set<std::string>(pool.begin(), pool.end()).count(id) == 1,
                "reward should come from the character pool");
     }
+
+    const auto dancerPool = sbire::CardLibrary::rewardPool(sbire::CharacterId::AshDancer);
+    const std::set<std::string> keeperSet(pool.begin(), pool.end());
+    for (const auto& id : dancerPool) {
+        expect(keeperSet.count(id) == 0,
+               "keeper and dancer reward pools should not overlap");
+        expect(sbire::CardLibrary::create(id) != nullptr,
+               "every dancer reward card should be creatable");
+    }
+    for (const auto& id : pool) {
+        expect(sbire::CardLibrary::create(id) != nullptr,
+               "every keeper reward card should be creatable");
+    }
 }
 
 void testRunState() {
@@ -94,6 +107,12 @@ void testRunState() {
     expect(run.deck().size() == 10, "starting deck should have 10 cards");
     expect(run.relics().size() == 1, "keeper starts with one relic");
     expect(run.hasRelic("ember_lamp"), "keeper starts with 余烬灯");
+
+    sbire::RunState dancer;
+    dancer.startNewRun(sbire::CharacterId::AshDancer);
+    expect(dancer.maxHp() == 62 && dancer.deck().size() == 10,
+           "dancer run starts with 62 hp and 10 cards");
+    expect(dancer.hasRelic("cinder_bell"), "dancer starts with 余烬铃");
 
     expect(run.addCard("heavy_strike"), "known card should be added");
     expect(run.deck().size() == 11, "deck should grow to 11");

@@ -22,7 +22,7 @@ USING_NS_CC;
 Scene* BattleScene::createScene() {
     return BattleScene::create();
 }
-
+//在init之前，enternode已经初始化了战斗的所有场景以及玩家初始化
 bool BattleScene::init() {
     if (!Scene::init()) {
         return false;
@@ -33,11 +33,11 @@ bool BattleScene::init() {
         Director::getInstance()->replaceScene(MainMenuScene::createScene());
         return false;
     }
-    engine_ = &session_->battle();
+    engine_ = &session_->battle();//取出战斗引擎
 
     buildUI();
-    bindEvents();
-    preloadDeckSfx();
+    bindEvents();// ！！！绑定界面回调，传入场景 this 指针以访问成员变量和方法。这是scene和engine交互的关键环节，所有玩家操作都通过回调传给BattleScene，再由BattleScene调用BattleEngine处理。
+    preloadDeckSfx();//预加载所有卡牌的音效，避免出牌时卡顿
     refresh();  // 首次刷新 UI，显示玩家、敌人、手牌和队列状态
     return true;
 }
@@ -62,8 +62,8 @@ void BattleScene::buildUI() {
 
 void BattleScene::bindEvents() {// 绑定界面回调，传入场景 this 指针以访问成员变量和方法。
     hand_->onClick = [this](const sbire::Card* card) { selectCard(card); };
-    board_->onEnemyClick = [this](const std::string& id) { playCard(id); };
-    hud_->onPlay = [this]() { playCard(); };
+    board_->onEnemyClick = [this](const std::string& id) { playCard(id); };//攻击牌选定地方打出
+    hud_->onPlay = [this]() { playCard(); };//其余牌点击打出手牌打出
     hud_->onEndTurn = [this]() { endTurn(); };
     hud_->onBack = [this]() { backToMenu(); };
 }
@@ -115,22 +115,22 @@ void BattleScene::playCard(const std::string& targetId) {
     if (!canOperate() || !hand_->selected()) return;
     int handIndex = hand_->selectedIndex(engine_->state());
     if (handIndex < 0) return;
-    const auto result = engine_->playCard(handIndex, targetId);
+    const auto result = engine_->playCard(handIndex, targetId);//这里的playcard只负责校验出牌，成功后立即移出手牌、扣费，并把卡牌放入队尾等待结算。并不会直接结算卡牌效果，结算在processQueue()里调用resolveCard()时执行。返回值result是一个CommandResult结构体，包含是否成功和失败原因。
     if (!result.ok) {
         hud_->showHint("无法出牌：" + result.reason);
         return;
     }
 
     queue_->enqueue(engine_->playQueue().entries().back(), hand_->takeSelected());
-    processQueue();
+    processQueue();//这一步处理队列既负责动画处理，又负责和engine交互结算卡牌
     hud_->showHint("已加入结算队列（待结算 " + std::to_string(engine_->playQueue().size()) + " 张）");
     refresh();
 }
 
-void BattleScene::endTurn() {
+void BattleScene::endTurn() {//这步函数的触发在hud_->onEndTurn回调里，hud_->onEndTurn绑定了hud里的结束回合按钮点击事件，点击按钮时会调用BattleScene::endTurn()
     if (!canOperate()) return;
     hand_->select(nullptr);
-    const auto result = engine_->endTurn();
+    const auto result = engine_->endTurn();//endturn函数负责提交结束请求，其中执行的executeEndTurnNow()会进一步结算回合以及开始敌方回合。返回值result是一个CommandResult结构体，包含是否成功和失败原因。
     if (!result.ok) {
         hud_->showHint("无法结束回合：" + result.reason);
         return;
@@ -150,7 +150,7 @@ void BattleScene::processQueue() {
 
     const auto* front = engine_->playQueue().peekFront();
     if (front) {
-        queue_->playEnter(*front, [this]() { resolveCard(); });
+        queue_->playEnter(*front, [this]() { resolveCard(); });// 飞入完成后执行一次牌效，再由飞出完成回调启动下一张牌。
     } else if (engine_->hasPendingEndTurn()) {
         // 最后一张牌已飞出，交给引擎执行之前登记的结束回合。
         if (engine_->resolveNextCard().endTurnExecuted) {

@@ -29,15 +29,16 @@ std::vector<std::string> CardLibrary::startingDeck(CharacterId character) {
     return characterDef(character).startingDeck;
 }
 
-// 当前版本的奖励池；两个角色各自使用不同的牌池。
+// 两个角色除基础斩击/防御外，奖励池完全不重叠。
 std::vector<std::string> CardLibrary::rewardPool(CharacterId character) {
     if (character == CharacterId::AshDancer) {
-        return {"flurry", "quick_step", "bandage", "twin_strike",
-                "ember_veil", "iron_wall", "heavy_strike"};
+        return {"spark",       "feint",       "flurry",     "quick_step",
+                "twin_strike", "venom_blade", "poison",     "detonate",
+                "poison_cloud", "dance_step", "encore",     "finisher"};
     }
-    // 守灯人：保留护盾与余烬主题。
-    return {"heavy_strike", "twin_strike", "iron_wall",   "bandage",      "ember_veil",
-            "quick_step",   "poison",      "venom_blade", "poison_cloud", "detonate"};
+    return {"ember_strike", "ember_veil", "iron_wall",   "heavy_strike",
+            "bandage",      "shield_bash", "forge_guard", "lantern_flare",
+            "last_light",   "rekindle",    "ash_barrier"};
 }
 
 // 洗牌后取前 count 张，保证三选一不重复；数量不足时自动截断。

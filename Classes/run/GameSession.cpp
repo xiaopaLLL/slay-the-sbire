@@ -26,11 +26,11 @@ GameSession::GameSession(CharacterId character, std::uint32_t seed, RelicOffer o
 
 GameSession::~GameSession() = default;
 
-// 重开保留入口的遗物选法，其他进度全部重置。地图和流程使用独立的随机数引擎。
+// 重开保留入口的遗物选法，其他进度全部重置。地图和流程使用独立的随机数引擎。所有的全局状态都在这里初始化，避免图形版的场景误读旧的遭遇和引擎。
 void GameSession::startNewRun(CharacterId character, std::uint32_t seed) {
-    const auto actualSeed = seed != 0 ? seed : static_cast<std::uint32_t>(std::random_device{}());
+    const auto actualSeed = seed != 0 ? seed : static_cast<std::uint32_t>(std::random_device{}());//全盘种子用来复现
     rng_ = Rng(actualSeed);
-    run_.startNewRun(character);
+    run_.startNewRun(character);//初始牌组，遗物创建全在这里
     map_ = RunMap::generate(actualSeed);
     battle_.reset();
     encounter_ = Encounter{};
