@@ -112,6 +112,28 @@ public:
     }
 };
 
+// 灰烬舞者的初始遗物：开战获得 1 层力量，强化低费多段攻击。
+class CinderBell final : public Relic {
+public:
+    std::string id() const override {
+        return "cinder_bell";
+    }
+    std::string name() const override {
+        return "余烬铃";
+    }
+    std::string description() const override {
+        return "战斗开始时获得 1 层力量。";
+    }
+    RelicTrigger trigger() const override {
+        return RelicTrigger::BattleStart;
+    }
+
+    void onBattleStart(BattleState& state) override {
+        state.player().addStatus(StatusType::Strength, 1);
+        state.addLog("遗物「余烬铃」：获得 1 层力量");
+    }
+};
+
 }  // namespace
 
 // 遗物工厂：把 ID 转成具体 Relic 子类。
@@ -128,12 +150,15 @@ std::unique_ptr<Relic> createRelic(const std::string& id) {
     if (id == "ash_charm") {
         return std::make_unique<AshCharm>();
     }
+    if (id == "cinder_bell") {
+        return std::make_unique<CinderBell>();
+    }
     return nullptr;
 }
 
 // 全部遗物 ID；奖励/宝箱用它过滤未拥有遗物。
 std::vector<std::string> allRelicIds() {
-    return {"ember_lamp", "poison_vial", "clockwork_heart", "ash_charm"};
+    return {"ember_lamp", "poison_vial", "clockwork_heart", "ash_charm", "cinder_bell"};
 }
 
 bool isKnownRelic(const std::string& id) {

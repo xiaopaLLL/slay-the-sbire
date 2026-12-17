@@ -25,7 +25,7 @@ const std::vector<CharacterDef>& buildCharacters() {
             "守灯",
             "回合开始时保留一半护盾（向下取整），适合用护盾拖住敌人。",
             {"strike", "strike", "strike", "strike", "defend", "defend", "defend",
-             "ember_strike", "ember_veil", "quick_step"},
+             "ember_strike", "ember_veil", "shield_bash"},
             "ember_lamp",
         },
         {
@@ -37,8 +37,8 @@ const std::vector<CharacterDef>& buildCharacters() {
             "连击",
             "每打出第 3 张牌，对所有敌人造成 3 点伤害。",
             {"spark", "spark", "spark", "spark", "feint", "feint", "feint",
-             "flurry", "quick_step", "bandage"},
-            "",
+             "flurry", "quick_step", "dance_step"},
+            "cinder_bell",
         },
     };
     return kCharacters;
@@ -53,7 +53,7 @@ const std::vector<CharacterDef>& allCharacters() {
 
 // 按 CharacterId 查定义；找不到时回退到第一个角色，避免空引用。
 const CharacterDef& characterDef(CharacterId id) {
-    for (const auto& def : buildCharacters()) {
+    for (const auto& def : buildCharacters()) {//这里的auto类型应当是一个struct，CharacterDef类型，内含单个角色的所有信息
         if (def.id == id) {
             return def;
         }

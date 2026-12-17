@@ -102,7 +102,45 @@ std::shared_ptr<Card> createCard(const std::string& id) {
     }
     if (id == "flurry") {
         return makeCard("flurry", "连斩", 1, CardType::Attack, TargetType::Enemy,
-                        {std::make_shared<DamageEffect>(4), std::make_shared<DamageEffect>(4)});
+                        {std::make_shared<DamageEffect>(3), std::make_shared<DamageEffect>(3),
+                         std::make_shared<DamageEffect>(3)});
+    }
+    if (id == "shield_bash") {
+        return makeCard("shield_bash", "盾击", 1, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(5), std::make_shared<BlockEffect>(4)});
+    }
+    if (id == "forge_guard") {
+        return makeCard("forge_guard", "锻护", 1, CardType::Skill, TargetType::Self,
+                        {std::make_shared<BlockEffect>(5), std::make_shared<DrawEffect>(1)});
+    }
+    if (id == "lantern_flare") {
+        return makeCard("lantern_flare", "灯焰迸发", 2, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(10), std::make_shared<DrawEffect>(1)});
+    }
+    if (id == "last_light") {
+        return makeCard("last_light", "最后灯火", 2, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(8), std::make_shared<BlockEffect>(8)});
+    }
+    if (id == "rekindle") {
+        return makeCard("rekindle", "复燃", 1, CardType::Skill, TargetType::Self,
+                        {std::make_shared<HealEffect>(5), std::make_shared<DrawEffect>(1)});
+    }
+    if (id == "ash_barrier") {
+        return makeCard("ash_barrier", "灰烬壁垒", 2, CardType::Skill, TargetType::Self,
+                        {std::make_shared<BlockEffect>(10), std::make_shared<HealEffect>(3)});
+    }
+    if (id == "dance_step") {
+        return makeCard("dance_step", "舞步", 0, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(2), std::make_shared<DrawEffect>(1)});
+    }
+    if (id == "encore") {
+        return makeCard("encore", "返场", 1, CardType::Skill, TargetType::Self,
+                        {std::make_shared<DrawEffect>(1), std::make_shared<BlockEffect>(3)});
+    }
+    if (id == "finisher") {
+        return makeCard("finisher", "终舞", 2, CardType::Attack, TargetType::Enemy,
+                        {std::make_shared<DamageEffect>(5), std::make_shared<DamageEffect>(5),
+                         std::make_shared<DrawEffect>(1)});
     }
     return nullptr;
 }
@@ -118,7 +156,8 @@ std::vector<std::string> allCardIds() {
         "strike",       "defend",       "ember_strike", "poison",      "detonate",
         "heavy_strike", "twin_strike",  "iron_wall",    "venom_blade", "bandage",
         "ember_veil",   "poison_cloud", "quick_step",   "spark",       "feint",
-        "flurry",
+        "flurry",       "shield_bash",  "forge_guard",  "lantern_flare", "last_light",
+        "rekindle",     "ash_barrier",  "dance_step",   "encore",      "finisher",
     };
 }
 
