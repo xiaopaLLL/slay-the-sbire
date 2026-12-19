@@ -2,7 +2,7 @@
 
 [data 入门](README.md) · [手册目录](../README.md#按模块找文档)
 
-角色库把一名角色保存为一条 `CharacterDef`。先看这条定义怎样进入一局游戏，再看[守灯人如何保留护盾](#守灯人的护盾怎样保留)。
+角色库把一名角色保存为一条 `CharacterDef`。先看这条定义怎样进入一局游戏，再看[守灯人的护盾](#守灯人的护盾怎样保留)和[灰烬舞者的连击](#灰烬舞者怎样计算伤害)。
 
 ```mermaid
 flowchart TD
@@ -26,11 +26,21 @@ flowchart TD
 
 ## CharacterDef
 
-`CharacterDef` 保存角色的初始配置和展示文字。当前角色库登记了守灯人，初始生命上限为 70，初始遗物为「余烬灯」。[定义](../../../Classes/data/CharacterLibrary.h#L11) · [守灯人配置](../../../Classes/data/CharacterLibrary.cpp#L20)
+`CharacterDef` 保存角色的初始配置和展示文字。两个角色各有一条定义。[定义](../../../Classes/data/CharacterLibrary.h#L11) · [两份开局配置](../../../Classes/data/CharacterLibrary.cpp#L17)
+
+| 角色与资源键 | 初始生命 | 初始遗物 | 初始牌组（各 10 张） | 战后奖励池 |
+| --- | --- | --- | --- | --- |
+| 守灯人 `lantern_keeper` | 70 | 余烬灯 | 斩击 ×4、防御 ×3、余烬打击、灯焰、盾击 | 11 种 |
+| 灰烬舞者 `ash_dancer` | 62 | 余烬铃 | 星火 ×4、虚步 ×3、连斩、疾行、舞步 | 12 种 |
+
+图形版在[主菜单](../../../Classes/scenes/MainMenuScene.cpp)选角色，控制台用 [`--character dancer`](../../../Classes/console/main_console.cpp)。两端都将 `CharacterId` 交给会话。奖励池见[逐牌对照表](卡牌card模块.md#具体卡牌)。
+
+### 字段与定义
 
 | 字段 | 类型 | 用途 |
 | --- | --- | --- |
 | `id` | `CharacterId` | 用于查找角色定义和识别当前角色。 |
+| `resourceKey` | `std::string` | 查找角色立绘时使用，和界面显示名分开。 |
 | `name` | `std::string` | 角色的显示名称。 |
 | `subtitle` | `std::string` | 角色副标题，例如「壁垒与余烬」。 |
 | `maxHp` | `int` | 新一局开始时的生命上限。 |
@@ -42,6 +52,7 @@ flowchart TD
 ```cpp
 struct CharacterDef {
     CharacterId id = CharacterId::LanternKeeper;  // 角色标识，默认是守灯人
+    std::string resourceKey;
     std::string name;  // 显示名
     std::string subtitle;  // 角色副标题
     int maxHp = 70;  // 开局生命上限
@@ -54,21 +65,23 @@ struct CharacterDef {
 
 ## CharacterLibrary
 
-角色库通过两个函数提供对角色定义的只读查询。[CharacterLibrary.h](../../../Classes/data/CharacterLibrary.h#L22)
+角色库通过三个函数提供对角色定义的只读查询。[CharacterLibrary.h](../../../Classes/data/CharacterLibrary.h#L23)
 
 | 接口 | 输入 | 输出 | 功能 |
 | --- | --- | --- | --- |
-| [allCharacters](../../../Classes/data/CharacterLibrary.cpp#L37) | 无 | `const std::vector<CharacterDef>&` | 返回全部角色定义。 |
-| [characterDef](../../../Classes/data/CharacterLibrary.cpp#L42) | `CharacterId id` | `const CharacterDef&` | 按 ID 查找角色，找不到时返回角色库第一项。 |
+| [allCharacters](../../../Classes/data/CharacterLibrary.cpp#L50) | 无 | `const std::vector<CharacterDef>&` | 返回全部角色定义。 |
+| [characterDef](../../../Classes/data/CharacterLibrary.cpp#L55) | `CharacterId id` | `const CharacterDef&` | 按 ID 查找角色，找不到时返回角色库第一项。 |
+| [characterResourceKey](../../../Classes/data/CharacterLibrary.cpp#L64) | `CharacterId id` | `std::string` | 返回 `characterDef(id).resourceKey`，交给资源服务查图。 |
 
 ```cpp
 const std::vector<CharacterDef>& allCharacters();
 const CharacterDef& characterDef(CharacterId id);
+std::string characterResourceKey(CharacterId id);
 ```
 
 ## 守灯人的护盾怎样保留
 
-目前角色库只登记了守灯人（`LanternKeeper`）。下图沿着[开战遗物](遗物模块relic.md#具体遗物)和[玩家回合开始](../../../Classes/core/BattleEngine.cpp#L50)两个时机，追踪同一个玩家的护盾。
+下图沿着[开战遗物](遗物模块relic.md#具体遗物)和[玩家回合开始](../../../Classes/core/BattleEngine.cpp#L50)两个时机，追踪同一个玩家的护盾。
 
 ```mermaid
 flowchart TD
@@ -89,6 +102,12 @@ flowchart TD
 ```
 
 **余烬灯每场只在开战时加一次盾。** 从第二轮开始，守灯人保留的是上一轮结算后剩余护盾的一半。`mechanicText` 提供展示文字，实际保留量由引擎按角色 ID 计算。
+
+## 灰烬舞者怎样计算伤害
+
+开战时，[余烬铃](遗物模块relic.md#cinderbell余烬铃)给玩家加 1 层力量，每一段 `DamageEffect` 都会读取它。「连斩」每段基础伤害为 3，对单个无盾且血量充足的敌人共造成 `(3 + 1) × 3 = 12` 点伤害。如果它恰好是本回合第三张结算的牌，敌人仍存活，另加 3 点连击伤害，共 15 点。其余存活敌人只承受这 3 点。
+
+[连击计数](../core/battle-engine.md#第三张牌怎样触发连击)属于角色，每回合清零。力量来自遗物，持续到本场结束。守灯人中途拿到余烬铃也能享受多段加成，仍按守灯规则保留护盾。灰烬舞者从第二轮开始清空剩余护盾。
 
 ## 对外使用
 

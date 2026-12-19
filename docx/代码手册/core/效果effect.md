@@ -4,6 +4,8 @@
 
 ## Effect
 
+一张牌可以有不同的受益者。「盾击」对 `targetId` 造成 5 点基础伤害，再给 `sourceId` 加 4 盾。若这一击已经击倒最后一名敌人，盾仍会加上，随后引擎才判胜。伤害和引爆会检查目标存活，`PoisonEffect` 只检查能否找到对象。因此「毒刃」致死后，倒下的敌人仍可被记上中毒，但不会再参与敌方中毒循环。
+
 **每张实际结算的牌只调用一次 `Card::play()`，每项效果各执行一次 `apply()`。** 先看引擎把什么交给卡牌，再看[六个效果类](#具体效果)各自读写哪份数据。
 
 ```mermaid
@@ -83,7 +85,7 @@ flowchart TD
 | `DamageEffect(amount)` | `int amount` | 构造 `DamageEffect` 对象 | 保存基础伤害。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Damage`。 |
 | [apply](../../../Classes/core/Effect.cpp#L20) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 找到存活目标后，用基础伤害加上可查到的出牌者力量，再交给 `takeDamage()`。护盾先吸收，剩余伤害扣生命。日志记录实际扣血，有护盾吸收时也记录吸收量。 |
-| [describe](../../../Classes/core/Effect.cpp#L47) | 无 | `std::string` | 显示基础伤害。 |
+| [describe](../../../Classes/core/Effect.cpp#L48) | 无 | `std::string` | 显示基础伤害。 |
 
 ### BlockEffect（护盾）
 
@@ -91,8 +93,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | `BlockEffect(amount)` | `int amount` | 构造 `BlockEffect` 对象 | 保存护盾值。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Block`。 |
-| [apply](../../../Classes/core/Effect.cpp#L52) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `sourceId` 找到出牌者，调用 `gainBlock()` 增加护盾，再记录日志。 |
-| [describe](../../../Classes/core/Effect.cpp#L60) | 无 | `std::string` | 显示获得的护盾值。 |
+| [apply](../../../Classes/core/Effect.cpp#L53) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `sourceId` 找到出牌者，调用 `gainBlock()` 增加护盾，再记录日志。 |
+| [describe](../../../Classes/core/Effect.cpp#L61) | 无 | `std::string` | 显示获得的护盾值。 |
 
 ### PoisonEffect（施加中毒）
 
@@ -100,8 +102,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | `PoisonEffect(stacks)` | `int stacks` | 构造 `PoisonEffect` 对象 | 保存施加的中毒层数。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Poison`。 |
-| [apply](../../../Classes/core/Effect.cpp#L65) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `targetId` 找到目标，增加其中毒层数并记录日志。中毒发作时由 `Actor::tickPoison()` 按层数直接扣生命，再减一层。[中毒发作](../../../Classes/core/Actor.cpp#L89) |
-| [describe](../../../Classes/core/Effect.cpp#L73) | 无 | `std::string` | 显示施加的中毒层数。 |
+| [apply](../../../Classes/core/Effect.cpp#L66) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `targetId` 找到目标，增加其中毒层数并记录日志。中毒发作时由 `Actor::tickPoison()` 按层数直接扣生命，再减一层。[中毒发作](../../../Classes/core/Actor.cpp#L89) |
+| [describe](../../../Classes/core/Effect.cpp#L74) | 无 | `std::string` | 显示施加的中毒层数。 |
 
 ### HealEffect（治疗）
 
@@ -109,8 +111,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | `HealEffect(amount)` | `int amount` | 构造 `HealEffect` 对象 | 保存计划恢复的生命值。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Heal`。 |
-| [apply](../../../Classes/core/Effect.cpp#L78) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `sourceId` 找到出牌者，调用 `heal()` 恢复生命。生命最多回到上限，实际恢复量大于 0 时才记录日志。 |
-| [describe](../../../Classes/core/Effect.cpp#L88) | 无 | `std::string` | 显示计划恢复的生命值。 |
+| [apply](../../../Classes/core/Effect.cpp#L79) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 按 `sourceId` 找到出牌者，调用 `heal()` 恢复生命。生命最多回到上限，实际恢复量大于 0 时才记录日志。 |
+| [describe](../../../Classes/core/Effect.cpp#L89) | 无 | `std::string` | 显示计划恢复的生命值。 |
 
 ### DetonateEffect（引爆中毒）
 
@@ -118,8 +120,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | `DetonateEffect(maxStacks, damagePerStack)` | `int maxStacks`、`int damagePerStack` | 构造 `DetonateEffect` 对象 | 保存最多消耗的中毒层数和每层伤害。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Detonate`。 |
-| [apply](../../../Classes/core/Effect.cpp#L93) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 若找到存活目标，取当前中毒层数和 `maxStacks` 中较小的值。无层数可消耗时记录失败。否则先扣掉对应层数，再将「消耗层数 × 每层伤害」交给 `takeDamage()`，护盾可吸收这次伤害。 |
-| [describe](../../../Classes/core/Effect.cpp#L113) | 无 | `std::string` | 显示消耗上限和每层伤害。 |
+| [apply](../../../Classes/core/Effect.cpp#L94) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 若找到存活目标，取当前中毒层数和 `maxStacks` 中较小的值。无层数可消耗时记录失败。否则先扣掉对应层数，再将「消耗层数 × 每层伤害」交给 `takeDamage()`，护盾可吸收这次伤害。 |
+| [describe](../../../Classes/core/Effect.cpp#L114) | 无 | `std::string` | 显示消耗上限和每层伤害。 |
 
 ### DrawEffect（抽牌）
 
@@ -127,5 +129,5 @@ flowchart TD
 | --- | --- | --- | --- |
 | `DrawEffect(count)` | `int count` | 构造 `DrawEffect` 对象 | 保存计划抽取的张数。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Draw`。 |
-| [apply](../../../Classes/core/Effect.cpp#L119) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 使用本场牌堆和随机数抽牌，记录实际张数。抽牌堆耗尽时可洗回弃牌堆，手牌满或两堆都空时停止。[抽牌规则](../../../Classes/core/Deck.cpp#L28) |
-| [describe](../../../Classes/core/Effect.cpp#L125) | 无 | `std::string` | 显示计划抽取的张数。 |
+| [apply](../../../Classes/core/Effect.cpp#L120) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 使用本场牌堆和随机数抽牌，记录实际张数。抽牌堆耗尽时可洗回弃牌堆，手牌满或两堆都空时停止。[抽牌规则](../../../Classes/core/Deck.cpp#L27) |
+| [describe](../../../Classes/core/Effect.cpp#L126) | 无 | `std::string` | 显示计划抽取的张数。 |

@@ -61,4 +61,4 @@ flowchart TD
 - **直接调用引擎时，空敌人列表会让开战提前返回。** [空列表分支](../../../Classes/core/BattleEngine.cpp#L17)保留引擎原状。新引擎还没有可读状态，复用的旧引擎则会保留旧战况。
 - **正式进房会提前检查。** [createBattle](../../../Classes/run/BattleBuilder.cpp#L61) 要求至少有一名敌人，且敌人、卡牌、遗物的数量都与输入一致。部分模板无效也会拒绝，避免悄悄少一名敌人或少一张牌。失败时 [会话](game-session.md#开战前提) 保留原来的位置、旧引擎和随机数进度。
 
-[testInvalidEncounters](../../../tests/test_run.cpp#L513) 覆盖空遭遇和无效模板。[testBattleSetup](../../../tests/test_run.cpp#L211) 核对角色、生命、牌数、敌人 ID 和遗物数。参数正确但开局异常，继续看[引擎开战流程](../core/battle-engine.md)。战后进度出现偏差，回到 [RunState 的结算规则](run-state.md#一次战斗只结算一次)。
+[testInvalidEncounters](../../../tests/test_run.cpp#L594) 覆盖空遭遇和无效模板。[testBattleSetup](../../../tests/test_run.cpp#L292) 核对角色、生命、牌数、敌人 ID 和遗物数。参数正确但开局异常，继续看[引擎开战流程](../core/battle-engine.md)。战后进度出现偏差，回到 [RunState 的结算规则](run-state.md#一次战斗只结算一次)。

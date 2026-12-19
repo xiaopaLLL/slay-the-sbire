@@ -38,12 +38,12 @@ flowchart TD
 | --- | --- | --- | --- |
 | `ok` | 无 | `bool` | 请求是否受理，默认 `false`。 |
 | `reason` | 无 | `std::string` | 失败原因，成功时为空。 |
-| [success()](../../../Classes/core/BattleTypes.h#L114) | 无 | `CommandResult` | 构造成功回执。 |
-| [fail()](../../../Classes/core/BattleTypes.h#L117) | `std::string why` | `CommandResult` | 构造失败回执并保存原因。 |
+| [success()](../../../Classes/core/BattleTypes.h#L115) | 无 | `CommandResult` | 构造成功回执。 |
+| [fail()](../../../Classes/core/BattleTypes.h#L118) | `std::string why` | `CommandResult` | 构造失败回执并保存原因。 |
 
 ## CardPlayStepResult 单步结果
 
-`CardPlayStepResult` 记录 `resolveNextCard()` 的一次推进结果。`battleEnded` 可以与 `resolved` 或 `endTurnExecuted` 同时为 `true`。[单步推进的分支](battle-engine.md#单步推进的分支) · [结果定义](../../../Classes/core/BattleTypes.h#L135)
+`CardPlayStepResult` 记录 `resolveNextCard()` 的一次推进结果。`battleEnded` 可以与 `resolved` 或 `endTurnExecuted` 同时为 `true`。[单步推进的分支](battle-engine.md#单步推进的分支) · [结果定义](../../../Classes/core/BattleTypes.h#L136)
 
 | 字段 | 原始 C++ 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
@@ -59,18 +59,18 @@ flowchart TD
 | 类型 | 枚举值 | 谁使用它 |
 | --- | --- | --- |
 | [BattlePhase](../../../Classes/core/BattleTypes.h#L11) | `BattleStart`、`PlayerTurn`、`EnemyTurn`、`Victory`、`Defeat` | State 保存当前值，Engine 按流程写入，界面和控制台据此读出战况。 |
-| [CardPlayQueueState](../../../Classes/core/BattleTypes.h#L128) | `Idle`、`Resolving`、`PendingEndTurn` | Engine 用待结算队列和结束回合标记算出它。有等待请求时优先返回 `PendingEndTurn`。 |
+| [CardPlayQueueState](../../../Classes/core/BattleTypes.h#L129) | `Idle`、`Resolving`、`PendingEndTurn` | Engine 用待结算队列和结束回合标记算出它。有等待请求时优先返回 `PendingEndTurn`。 |
 | [CardType](../../../Classes/core/BattleTypes.h#L19) | `Attack`、`Skill`、`Power` | 卡牌的分类，界面显示和毒瓶的技能牌判断用到它。 |
 | [TargetType](../../../Classes/core/BattleTypes.h#L25) | `Self`、`Enemy`、`AllEnemies`、`AllAllies`、`None` | 卡牌声明目标范围，当前引擎对 `Enemy` 做单个敌人的实例 ID 校验。 |
-| [EffectKind](../../../Classes/core/BattleTypes.h#L53) | `Damage`、`Block`、`Poison`、`Heal`、`Detonate`、`Draw` | `Effect::kind()` 提供效果类别，控制台用 `Card::hasEffect()` 找带护盾或抽牌效果的牌。 |
+| [EffectKind](../../../Classes/core/BattleTypes.h#L54) | `Damage`、`Block`、`Poison`、`Heal`、`Detonate`、`Draw` | `Effect::kind()` 提供效果类别，控制台用 `Card::hasEffect()` 找带护盾或抽牌效果的牌。 |
 | [StatusType](../../../Classes/core/BattleTypes.h#L33) | `Poison`、`Strength` | `Actor` 按它保存中毒和力量的层数，效果与引擎读取或修改这些层数。 |
-| [IntentKind](../../../Classes/core/BattleTypes.h#L42) | `Attack`、`Defend`、`Buff`、`Debuff`、`AttackDefend`、`Heal`、`Unknown` | 敌人写进 `Intent::kind`，Engine 据此选择要结算的行为。 |
-| [RelicTrigger](../../../Classes/core/BattleTypes.h#L63) | `BattleStart`、`CardPlayed`、`TurnEnd`、`Passive` | 遗物用它标记时机。战斗中引擎按当前事件调用对应的回调，被动效果由对应规则处理。 |
-| [CharacterId](../../../Classes/core/BattleTypes.h#L38) | `LanternKeeper` | 整局进度保存的角色 ID 随开战参数传给 State，引擎据此选择守灯人的护盾规则。 |
+| [IntentKind](../../../Classes/core/BattleTypes.h#L43) | `Attack`、`Defend`、`Buff`、`Debuff`、`AttackDefend`、`Heal`、`Unknown` | 敌人写进 `Intent::kind`，Engine 据此选择要结算的行为。 |
+| [RelicTrigger](../../../Classes/core/BattleTypes.h#L64) | `BattleStart`、`CardPlayed`、`TurnEnd`、`Passive` | 遗物用它标记时机。战斗中引擎按当前事件调用对应的回调，被动效果由对应规则处理。 |
+| [CharacterId](../../../Classes/core/BattleTypes.h#L38) | `LanternKeeper`、`AshDancer` | 开战时传入 State。引擎在回合开始处理护盾，在牌结算后处理连击。 |
 
 ## Intent 敌人意图
 
-具体敌人规划 `Intent` 后把它保存在 `Enemy` 里。界面调用 `describe()` 把它显示出来，引擎到敌方阶段按 `kind` 和相应数值执行。攻击预览包含传入的力量，实际扣血由引擎调用 `Actor::takeDamage()` 后得出。[意图的刷新和执行](../data/enemy.md#什么时候刷新什么时候执行) · [执行动作](../../../Classes/core/BattleEngine.cpp#L290)
+具体敌人规划 `Intent` 后把它保存在 `Enemy` 里。界面调用 `describe()` 把它显示出来，引擎到敌方阶段按 `kind` 和相应数值执行。攻击预览包含传入的力量，实际扣血由引擎调用 `Actor::takeDamage()` 后得出。[意图的刷新和执行](../data/enemy.md#什么时候刷新什么时候执行) · [执行动作](../../../Classes/core/BattleEngine.cpp#L314)
 
 ```cpp
 // Intent 的数据字段
@@ -86,9 +86,9 @@ std::string label;
 
 | 接口 | 输入 | 输出 | 用途 |
 | --- | --- | --- | --- |
-| [totalDamage() const](../../../Classes/core/BattleTypes.h#L81) | `int strengthBonus = 0` | `int` | 每段基础伤害加力量，结果为正时乘以段数，否则返回 `0`。用于护盾抵扣前的攻击预览。 |
-| [describe() const](../../../Classes/core/BattleTypes.h#L86) | `int strengthBonus = 0` | `std::string` | 按意图类型生成界面和控制台用的文字。 |
+| [totalDamage() const](../../../Classes/core/BattleTypes.h#L82) | `int strengthBonus = 0` | `int` | 每段基础伤害加力量，结果为正时乘以段数，否则返回 `0`。用于护盾抵扣前的攻击预览。 |
+| [describe() const](../../../Classes/core/BattleTypes.h#L87) | `int strengthBonus = 0` | `std::string` | 按意图类型生成界面和控制台用的文字。 |
 
 ## 回合规则常量
 
-`kEnergyPerTurn`、`kCardsPerTurn`、`kMaxHandSize` 都是 `constexpr int`。玩家回合开始时，Engine 把能量设为 `3`，尝试抽 `5` 张牌。`Deck` 每抽一张前检查手牌数，达到 `10` 张就停。[常量定义](../../../Classes/core/BattleTypes.h#L123) · [回合开始](../../../Classes/core/BattleEngine.cpp#L50) · [抽牌上限](../../../Classes/core/Deck.cpp#L31)
+`kEnergyPerTurn`、`kCardsPerTurn`、`kMaxHandSize` 都是 `constexpr int`。玩家回合开始时，Engine 把能量设为 `3`，尝试抽 `5` 张牌。`Deck` 每抽一张前检查手牌数，达到 `10` 张就停。[常量定义](../../../Classes/core/BattleTypes.h#L124) · [回合开始](../../../Classes/core/BattleEngine.cpp#L50) · [抽牌上限](../../../Classes/core/Deck.cpp#L30)

@@ -6,7 +6,7 @@
 
 ## 跟一次地图点击
 
-[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L68)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L30) 重置进度、地图、引擎和待领奖励。该接口传零时随机开局。控制台[构造会话](../../../Classes/run/GameSession.cpp#L22)时使用指定种子，包括零。
+[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L71)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L30) 重置进度、地图、引擎和待领奖励。该接口传零时随机开局。控制台[构造会话](../../../Classes/run/GameSession.cpp#L22)时使用指定种子，包括零。
 
 [MapScene](../../../Classes/scenes/MapScene.cpp#L258) 先检查节点可见性。进入房间后，场景根据会话返回的阶段决定接下来显示什么。图中最重要的是 **写入访问标记的时机**。
 
@@ -40,7 +40,9 @@ sequenceDiagram
 
 [enterNode](../../../Classes/run/GameSession.cpp#L43) 在随机数副本上生成遭遇和本场种子。[createBattle](battle-builder.md#最容易漏掉的失败路径) 检查对象是否齐全，用新引擎开战。只有成功后，才保存这次随机数进度并[标记节点已访问](../../../Classes/run/GameSession.cpp#L79)。
 
-[战斗场景初始化](../../../Classes/scenes/BattleScene.cpp#L62)同时检查 `Battle` 阶段与 `hasBattle()`。结算后仍可能保留已启动的旧引擎供动画读取，所以判断是否还在战斗要看 `phase()`。
+[战斗场景初始化](../../../Classes/scenes/BattleScene.cpp#L32)同时检查 `Battle` 阶段与 `hasBattle()`。结算后仍可能保留已启动的旧引擎供动画读取，所以判断是否还在战斗要看 `phase()`。
+
+会话把 `rng_` 复制给 `trial`，先按[节点类型和行号](encounter.md)选组合，再取 `[1, 1000000]` 内的战斗种子。失败时局部副本随栈帧销毁。成功才提交随机状态、进入地图节点并接管新引擎。[三个随机数引擎怎样分工](../core/rng.md)
 
 ## 哪些数据能带到下一场
 
@@ -54,45 +56,23 @@ sequenceDiagram
 | `phase_` | 当前能执行的操作 | 开局为 `Map`。`bossDefeated()` 直接判断是否已进入 `Victory` |
 | `cardRewards_`、`relicRewards_` | 本次候选 | 确认后清空对应列表。离开宝箱或重开也会清空待领内容 |
 
-`GameSession` 通过 `unique_ptr` 拥有引擎。[BattleScene::init](../../../Classes/scenes/BattleScene.cpp#L56) 取 `&session_->battle()` 借用地址。不要把这个地址或本场对象的引用留给下一场。战后切到奖励场景时旧引擎仍在，领取奖励通过会话更新 `RunState`。
+`GameSession` 通过 `unique_ptr` 拥有引擎。[BattleScene::init](../../../Classes/scenes/BattleScene.cpp#L26) 取 `&session_->battle()` 借用地址。不要把这个地址或本场对象的引用留给下一场。战后切到奖励场景时旧引擎仍在，领取奖励通过会话更新 `RunState`。
 
 ## 为什么按了结束回合还在出牌
 
-[onEndTurn](../../../Classes/scenes/BattleScene.cpp#L686) 向引擎提出结束回合请求。队列为空时直接收尾。有牌时引擎先登记请求，暂停接收新牌，场景继续推进已经入队的牌。
+[`BattleScene::endTurn`](../../../Classes/scenes/BattleScene.cpp#L130) 提交请求。只要 `settleBattle()` 尚未成功，整局阶段仍是 `Battle`。此时需要分开看三个问题。
 
-下面只画已受理的结束回合请求。`Idle`、`FlyingIn` 和 `Finishing` 是 [BattleScene::update](../../../Classes/scenes/BattleScene.cpp#L245) 管理的动画状态。引擎负责决定能否继续出牌、还有哪些效果待结算，以及战斗是否结束。
+| 现象 | 查看哪里 | 下一步 |
+| --- | --- | --- |
+| 停止接受出牌，但还有动画 | `engine.hasPendingEndTurn()` 为真，`playQueue()` 还有记录 | 飞入完成由 `resolveCard()` 结算队首。若胜负已定，取消余牌和结束请求 |
+| 队列已空，轮次没有增加 | 刚结算最后一张，仍有挂起请求 | 飞出完成回到 [processQueue](../../../Classes/scenes/BattleScene.cpp#L148)，再调一次 `resolveNextCard()` |
+| 点击后立刻看到敌人行动 | 提交时引擎队列为空 | 引擎在 `endTurn()` 内完成收尾，场景调用 `resolveEndTurn()` 做表现 |
 
-```mermaid
-flowchart TD
-    A(["onEndTurn()"]) -->|"队列为空，立即执行"| T["执行回合收尾"]
-    A -->|"有牌，登记请求"| F["FlyingIn · 开始或继续飞入"]
-    F -->|"飞入计时结束"| S["resolveNextCard() · 结算一张"]
-    S -->|"已分胜负"| X(["取消余牌和请求，处理战果"])
-    S -->|"战斗继续"| V["Finishing · 收起牌面"]
-    V -->|"计时结束"| I["Idle · 检查队列"]
-    I -->|"还有牌"| F
-    I -->|"队列已空，再推进一次"| T
-    T --> C["刷新战况并检查胜负"]
-
-    classDef engine fill:#eaf2ff,stroke:#456796,stroke-width:2px,color:#172739
-    classDef state fill:#e3f3e8,stroke:#2b7351,stroke-width:2px,color:#163522
-    classDef pending fill:#fff3dc,stroke:#b57c29,stroke-width:1.5px,color:#583b12
-    classDef detail fill:#f4f6fa,stroke:#93a3b7,color:#263b53
-    classDef outcome fill:#f1ecfa,stroke:#8164ad,stroke-width:1.5px,color:#432d68
-    class S,T,C engine
-    class I state
-    class F,V pending
-    class A detail
-    class X outcome
-```
-
-[飞入计时结束](../../../Classes/scenes/BattleScene.cpp#L279)时，场景调用 `resolveNextCard()` 结算一张牌，刷新战况并检查胜负。若已经分出胜负，余下的动画只做画面收尾。
-
-**最后一张牌结算完，挂起的回合请求还需要再推进一次。** 如果牌已经打完却没有轮到敌人，先检查动画收起后是否回到 `Idle`，再看[空队列分支](../../../Classes/scenes/BattleScene.cpp#L314)有没有执行。规则层的两个步骤见[单牌结算](../../../Classes/core/BattleEngine.cpp#L153)和[处理挂起请求](../../../Classes/core/BattleEngine.cpp#L170)。
+[规则层的分支](../core/battle-engine.md#单步推进的分支) · [图形版回调时序](../scenes/battle-scene.md) · [控制台怎样推进](act-runner.md)
 
 ## 结果如何回到地图
 
-[单牌结算](../../../Classes/scenes/BattleScene.cpp#L289)、[延迟结束回合](../../../Classes/scenes/BattleScene.cpp#L319)和[点击结束回合](../../../Classes/scenes/BattleScene.cpp#L705)都可能触发 [checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709)。同一场战斗可以检查多次，只有首次写回成功才会安排转场。
+[单牌结算](../../../Classes/scenes/BattleScene.cpp#L165)、[延迟结束回合](../../../Classes/scenes/BattleScene.cpp#L154)和[点击结束回合](../../../Classes/scenes/BattleScene.cpp#L130)都可能触发 [checkBattleEnd](../../../Classes/scenes/BattleScene.cpp#L208)。同一场战斗可以检查多次，只有首次写回成功才会安排转场。
 
 | 谁负责 | 这一步检查什么 |
 | --- | --- |
@@ -100,7 +80,7 @@ flowchart TD
 | [GameSession::settleBattle](../../../Classes/run/GameSession.cpp#L98) | 必须处在 `Battle` 且引擎已启动，使用当前节点提交战果 |
 | [RunState::settleBattle](run-state.md#一次战斗只结算一次) | 确认已分胜负、节点尚未登记，写回生命并按胜负更新统计 |
 
-写回成功后，败北进入 `Defeat`，击败首领进入 `Victory`，这两种情况都[打开结果页](../../../Classes/scenes/BattleScene.cpp#L730)。其他胜利进入 `Reward`，此时就生成候选。控制台由 [runBattle](../../../Classes/run/ActRunner.cpp#L192) 调用同一个结算入口，回到外层循环再读阶段。
+写回成功后，败北进入 `Defeat`，击败首领进入 `Victory`，这两种情况都[打开结果页](../../../Classes/scenes/BattleScene.cpp#L223)。其他胜利进入 `Reward`，此时就生成候选。控制台由 [runBattle](../../../Classes/run/ActRunner.cpp#L192) 调用同一个结算入口，回到外层循环再读阶段。
 
 ## 候选、领取与防止重复点击
 
@@ -118,8 +98,10 @@ flowchart TD
 
 ## 一张防御如何改变战况
 
-「防御」的[加盾效果](../../../Classes/core/Effect.cpp#L52)按出牌者 ID 找玩家。[图形版](../../../Classes/scenes/BattleScene.cpp#L549)和[控制台](../../../Classes/run/ActRunner.cpp#L430)打自身牌时都传空目标。若持有[毒瓶](../../../Classes/data/RelicLibrary.cpp#L57)，它会按敌人列表顺序选择第一名存活敌人。只有单体敌人牌需要入口提供敌人 ID。
+「防御」的[加盾效果](../../../Classes/core/Effect.cpp#L53)按出牌者 ID 找玩家。[图形版](../../../Classes/scenes/BattleScene.cpp#L66)和[控制台](../../../Classes/run/ActRunner.cpp#L430)打自身牌时都传空目标。若持有[毒瓶](../../../Classes/data/RelicLibrary.cpp#L57)，它会按敌人列表顺序选择第一名存活敌人。只有单体敌人牌需要入口提供敌人 ID。
+
+例如守灯人带着余烬灯和毒瓶，面对困难组合「灰烬狼 + 腐化藤蔓」。首回合 5 盾，打出一张「防御」先到 10 盾，毒瓶把 1 层毒给 `enemy_0` 的灰烬狼。狼看到护盾达到阈值，把撕咬换成破甲。若立即结束回合，狼先从 48 变为 47 血，再打掉 9 盾。藤蔓给玩家施加 3 层毒。第二轮开始守灯将剩下的 1 盾折半为 0，玩家仍满血，3 层毒要等这轮收尾时才发作。
 
 ## 怎样验证一整局
 
-[阶段与候选校验](../../../tests/test_run.cpp#L388) · [营火、宝箱和精英遗物](../../../tests/test_run.cpp#L432) · [胜负与重开](../../../tests/test_run.cpp#L493) · [两端会话隔离](../../../tests/test_run.cpp#L525)
+[阶段与候选校验](../../../tests/test_run.cpp#L469) · [营火、宝箱和精英遗物](../../../tests/test_run.cpp#L513) · [胜负与重开](../../../tests/test_run.cpp#L574) · [两端会话隔离](../../../tests/test_run.cpp#L606)

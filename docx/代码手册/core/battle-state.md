@@ -4,7 +4,7 @@
 
 `BattleState` 保存**一场战斗的当前数据**。它持有玩家、敌人、牌堆和遗物，也记录能量、随机数生成器、阶段、轮次和日志。想知道某个值存在哪里，先看下面的[函数表](#完整函数表)。想知道谁在什么时候改了它，先看 [Engine 和 State 的分工](README.md#先分清-engine-和-state)，再查[引擎分支图](battle-engine.md#战斗总览)。
 
-本场的 HP 由 `BattleState::player()` 记录。开战时从 `RunState` 复制当前值，图形版在 [BattleScene::checkOutcome](../../../Classes/scenes/BattleScene.cpp#L709) 发起检查，两端都由 [GameSession](../run/game-session.md#结果如何回到地图) 调用 [RunState 的统一结算](../run/run-state.md#一次战斗只结算一次)写回生命。出牌队列在 `BattleEngine` 中，查本场总牌数时还需计入已离手、尚未结算的牌。参见[整局与单场的分工](../run/game-session.md#哪些数据能带到下一场)。
+本场的 HP 由 `BattleState::player()` 记录。开战时从 `RunState` 复制当前值，图形版在 [BattleScene::checkBattleEnd](../../../Classes/scenes/BattleScene.cpp#L208) 发起检查，两端都由 [GameSession](../run/game-session.md#结果如何回到地图) 调用 [RunState 的统一结算](../run/run-state.md#一次战斗只结算一次)写回生命。出牌队列在 `BattleEngine` 中，查本场总牌数时还需计入已离手、尚未结算的牌。参见[整局与单场的分工](../run/game-session.md#哪些数据能带到下一场)。
 
 ## 谁在用这一份战况
 
@@ -35,9 +35,15 @@ flowchart TD
 
 ## 怎样读取和修改
 
-- **读取和结算共用一份战况。** 界面通过 `engine.state()` 取得 `const BattleState&`。牌效和遗物收到的是可修改的 `BattleState&`。[读取 State](../../../Classes/core/BattleEngine.h#L45) · [结算调用](../../../Classes/core/BattleEngine.cpp#L153)
+- **读取和结算共用一份战况。** 界面通过 `engine.state()` 取得 `const BattleState&`。牌效和遗物收到的是可修改的 `BattleState&`。[读取 State](../../../Classes/core/BattleEngine.h#L45) · [结算调用](../../../Classes/core/BattleEngine.cpp#L154)
 - **按实例 ID 查找单位。** `findActor()` 先查玩家，再查敌人。`enemy()` 查完整的敌人列表，选择存活目标时用 `aliveEnemies()`。[敌人查询](../../../Classes/core/BattleState.cpp#L34) · [单位查询](../../../Classes/core/BattleState.cpp#L91)
 - **阶段和轮次单独保存。** `phase_` 的类型是 `BattlePhase`，初始为 `BattleStart`。`turn_` 的类型是 `int`，初始为 `1`。`setPhase()` 赋值，`nextTurn()` 加一轮。[字段初始值](../../../Classes/core/BattleState.h#L148) · [读写接口](../../../Classes/core/BattleState.h#L115)
+
+## 引用能用到什么时候
+
+`player_` 是直接成员。`Effect::apply` 通过 `findActor` 拿到的指针就指向本场对象，扣血后马上能从 `state()` 读到。[`RunState::settleBattle`](../../../Classes/run/RunState.cpp#L69) 负责将本场生命带回整局。读取 `engine.state()`、`enemy(id)`、`aliveEnemies()` 得到的引用或指针都不延长本场寿命。开新战斗后要重新查询，不能跨场缓存敌人指针。
+
+`const` 还有一层边界。`enemies() const` 返回的 [`const std::vector<std::unique_ptr<Enemy>>&`](../../../Classes/core/BattleState.h#L46) 保护容器和其中的智能指针，解引用后仍可能取得可写的 `Enemy&`。只做查询时优先使用 `const` 版本的 `enemy(id)` 或 `aliveEnemies()`，它们明确返回指向只读敌人的指针。
 
 ## 完整函数表
 

@@ -1,0 +1,338 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 1150" width="820" height="1150" role="img" aria-labelledby="title desc">
+<title id="title">种子 1 的默认分支地图</title>
+<desc id="desc">从下方节点 0 沿连线向上走到节点 1。共 68 个节点、80 条边、73 条可行路线，编号为实际节点 ID。</desc>
+<style>text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#203049;text-anchor:middle} .num{font:bold 15px Consolas,monospace} .small{font-size:13px;fill:#4d627f} .label{font-weight:600;font-size:14px} .edge{stroke:#91a5bd;stroke-width:2.4;fill:none}</style>
+<rect width="820" height="1150" rx="16" fill="#f8fafc"/>
+<text x="410" y="38" style="font-weight:700;font-size:23px">灰烬回廊 · 种子 1</text>
+<text class="small" x="410" y="62">从起点向上读　 /　数字为节点 ID　 /　68 个节点 · 80 条连线 · 73 条路线</text>
+<circle cx="95" cy="91" r="8" fill="#deedff" stroke="#2a59a7" stroke-width="2"/><text x="126" y="96" class="label">起点</text>
+<circle cx="221" cy="91" r="8" fill="#ffffff" stroke="#8398b7" stroke-width="2"/><text x="252" y="96" class="label">战斗</text>
+<circle cx="347" cy="91" r="8" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/><text x="378" y="96" class="label">精英</text>
+<circle cx="473" cy="91" r="8" fill="#fff0c4" stroke="#b67c0b" stroke-width="2"/><text x="504" y="96" class="label">宝箱</text>
+<circle cx="599" cy="91" r="8" fill="#ccf4e8" stroke="#087868" stroke-width="2"/><text x="630" y="96" class="label">营火</text>
+<circle cx="725" cy="91" r="8" fill="#ebdefe" stroke="#7b49b9" stroke-width="2"/><text x="756" y="96" class="label">首领</text>
+<text x="30" y="1094" class="small">00</text>
+<text x="30" y="1035" class="small">01</text>
+<text x="30" y="976" class="small">02</text>
+<text x="30" y="917" class="small">03</text>
+<text x="30" y="858" class="small">04</text>
+<text x="30" y="799" class="small">05</text>
+<text x="30" y="740" class="small">06</text>
+<text x="30" y="681" class="small">07</text>
+<text x="30" y="622" class="small">08</text>
+<rect x="55" y="532" width="740" height="52" rx="8" fill="#fff0c4" opacity=".55"/>
+<text x="30" y="563" class="small">09</text>
+<text x="30" y="504" class="small">10</text>
+<text x="30" y="445" class="small">11</text>
+<text x="30" y="386" class="small">12</text>
+<text x="30" y="327" class="small">13</text>
+<text x="30" y="268" class="small">14</text>
+<rect x="55" y="178" width="740" height="52" rx="8" fill="#ccf4e8" opacity=".55"/>
+<text x="30" y="209" class="small">15</text>
+<text x="30" y="150" class="small">16</text>
+<path data-edge="0-2" class="edge" d="M410 1089 L508 1030"/>
+<path data-edge="0-17" class="edge" d="M410 1089 L410 1030"/>
+<path data-edge="0-32" class="edge" d="M410 1089 L312 1030"/>
+<path data-edge="2-3" class="edge" d="M508 1030 L508 971"/>
+<path data-edge="3-4" class="edge" d="M508 971 L508 912"/>
+<path data-edge="3-40" class="edge" d="M508 971 L606 912"/>
+<path data-edge="4-5" class="edge" d="M508 912 L606 853"/>
+<path data-edge="5-6" class="edge" d="M606 853 L606 794"/>
+<path data-edge="6-7" class="edge" d="M606 794 L606 735"/>
+<path data-edge="7-8" class="edge" d="M606 735 L606 676"/>
+<path data-edge="7-36" class="edge" d="M606 735 L508 676"/>
+<path data-edge="8-9" class="edge" d="M606 676 L606 617"/>
+<path data-edge="9-10" class="edge" d="M606 617 L606 558"/>
+<path data-edge="10-11" class="edge" d="M606 558 L606 499"/>
+<path data-edge="10-62" class="edge" d="M606 558 L704 499"/>
+<path data-edge="11-12" class="edge" d="M606 499 L606 440"/>
+<path data-edge="11-46" class="edge" d="M606 499 L508 440"/>
+<path data-edge="12-13" class="edge" d="M606 440 L508 381"/>
+<path data-edge="13-14" class="edge" d="M508 381 L508 322"/>
+<path data-edge="13-38" class="edge" d="M508 381 L410 322"/>
+<path data-edge="14-15" class="edge" d="M508 322 L606 263"/>
+<path data-edge="15-16" class="edge" d="M606 263 L508 204"/>
+<path data-edge="16-1" class="edge" d="M508 204 L410 145"/>
+<path data-edge="17-18" class="edge" d="M410 1030 L410 971"/>
+<path data-edge="18-19" class="edge" d="M410 971 L410 912"/>
+<path data-edge="19-20" class="edge" d="M410 912 L312 853"/>
+<path data-edge="19-34" class="edge" d="M410 912 L410 853"/>
+<path data-edge="19-61" class="edge" d="M410 912 L508 853"/>
+<path data-edge="20-21" class="edge" d="M312 853 L214 794"/>
+<path data-edge="21-22" class="edge" d="M214 794 L214 735"/>
+<path data-edge="21-54" class="edge" d="M214 794 L116 735"/>
+<path data-edge="22-23" class="edge" d="M214 735 L214 676"/>
+<path data-edge="23-24" class="edge" d="M214 676 L312 617"/>
+<path data-edge="24-25" class="edge" d="M312 617 L312 558"/>
+<path data-edge="25-26" class="edge" d="M312 558 L312 499"/>
+<path data-edge="26-27" class="edge" d="M312 499 L214 440"/>
+<path data-edge="27-28" class="edge" d="M214 440 L116 381"/>
+<path data-edge="27-59" class="edge" d="M214 440 L312 381"/>
+<path data-edge="28-29" class="edge" d="M116 381 L214 322"/>
+<path data-edge="29-30" class="edge" d="M214 322 L214 263"/>
+<path data-edge="30-31" class="edge" d="M214 263 L214 204"/>
+<path data-edge="31-1" class="edge" d="M214 204 L410 145"/>
+<path data-edge="32-33" class="edge" d="M312 1030 L312 971"/>
+<path data-edge="32-51" class="edge" d="M312 1030 L214 971"/>
+<path data-edge="33-19" class="edge" d="M312 971 L410 912"/>
+<path data-edge="34-35" class="edge" d="M410 853 L508 794"/>
+<path data-edge="35-7" class="edge" d="M508 794 L606 735"/>
+<path data-edge="36-37" class="edge" d="M508 676 L508 617"/>
+<path data-edge="37-10" class="edge" d="M508 617 L606 558"/>
+<path data-edge="38-39" class="edge" d="M410 322 L508 263"/>
+<path data-edge="39-16" class="edge" d="M508 263 L508 204"/>
+<path data-edge="40-41" class="edge" d="M606 912 L704 853"/>
+<path data-edge="41-42" class="edge" d="M704 853 L704 794"/>
+<path data-edge="42-43" class="edge" d="M704 794 L704 735"/>
+<path data-edge="43-44" class="edge" d="M704 735 L704 676"/>
+<path data-edge="44-45" class="edge" d="M704 676 L704 617"/>
+<path data-edge="45-10" class="edge" d="M704 617 L606 558"/>
+<path data-edge="46-47" class="edge" d="M508 440 L410 381"/>
+<path data-edge="47-48" class="edge" d="M410 381 L312 322"/>
+<path data-edge="48-49" class="edge" d="M312 322 L410 263"/>
+<path data-edge="49-50" class="edge" d="M410 263 L410 204"/>
+<path data-edge="49-60" class="edge" d="M410 263 L312 204"/>
+<path data-edge="50-1" class="edge" d="M410 204 L410 145"/>
+<path data-edge="51-52" class="edge" d="M214 971 L214 912"/>
+<path data-edge="52-53" class="edge" d="M214 912 L214 853"/>
+<path data-edge="53-21" class="edge" d="M214 853 L214 794"/>
+<path data-edge="54-55" class="edge" d="M116 735 L116 676"/>
+<path data-edge="55-56" class="edge" d="M116 676 L214 617"/>
+<path data-edge="56-57" class="edge" d="M214 617 L214 558"/>
+<path data-edge="57-58" class="edge" d="M214 558 L214 499"/>
+<path data-edge="58-27" class="edge" d="M214 499 L214 440"/>
+<path data-edge="59-48" class="edge" d="M312 381 L312 322"/>
+<path data-edge="60-1" class="edge" d="M312 204 L410 145"/>
+<path data-edge="61-6" class="edge" d="M508 853 L606 794"/>
+<path data-edge="62-63" class="edge" d="M704 499 L704 440"/>
+<path data-edge="63-64" class="edge" d="M704 440 L704 381"/>
+<path data-edge="64-65" class="edge" d="M704 381 L704 322"/>
+<path data-edge="65-66" class="edge" d="M704 322 L704 263"/>
+<path data-edge="66-67" class="edge" d="M704 263 L704 204"/>
+<path data-edge="67-1" class="edge" d="M704 204 L410 145"/>
+<g id="node-0" transform="translate(410 1089)"><title>第 0 行 · 第 3 列 · 起点 0</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#deedff" stroke="#2a59a7" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#2a59a7">起点</text>
+<text class="num" x="17" y="5">0</text></g>
+<g id="node-1" transform="translate(410 145)"><title>第 16 行 · 第 3 列 · 首领 1</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ebdefe" stroke="#7b49b9" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#7b49b9">首领</text>
+<text class="num" x="17" y="5">1</text></g>
+<g id="node-2" transform="translate(508 1030)"><title>第 1 行 · 第 4 列 · 战斗 2</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">2</text></g>
+<g id="node-3" transform="translate(508 971)"><title>第 2 行 · 第 4 列 · 战斗 3</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">3</text></g>
+<g id="node-4" transform="translate(508 912)"><title>第 3 行 · 第 4 列 · 战斗 4</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">4</text></g>
+<g id="node-5" transform="translate(606 853)"><title>第 4 行 · 第 5 列 · 战斗 5</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">5</text></g>
+<g id="node-6" transform="translate(606 794)"><title>第 5 行 · 第 5 列 · 战斗 6</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">6</text></g>
+<g id="node-7" transform="translate(606 735)"><title>第 6 行 · 第 5 列 · 战斗 7</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">7</text></g>
+<g id="node-8" transform="translate(606 676)"><title>第 7 行 · 第 5 列 · 营火 8</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">8</text></g>
+<g id="node-9" transform="translate(606 617)"><title>第 8 行 · 第 5 列 · 战斗 9</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">9</text></g>
+<g id="node-10" transform="translate(606 558)"><title>第 9 行 · 第 5 列 · 宝箱 10</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#fff0c4" stroke="#b67c0b" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#b67c0b">宝箱</text>
+<text class="num" x="17" y="5">10</text></g>
+<g id="node-11" transform="translate(606 499)"><title>第 10 行 · 第 5 列 · 战斗 11</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">11</text></g>
+<g id="node-12" transform="translate(606 440)"><title>第 11 行 · 第 5 列 · 营火 12</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">12</text></g>
+<g id="node-13" transform="translate(508 381)"><title>第 12 行 · 第 4 列 · 战斗 13</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">13</text></g>
+<g id="node-14" transform="translate(508 322)"><title>第 13 行 · 第 4 列 · 营火 14</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">14</text></g>
+<g id="node-15" transform="translate(606 263)"><title>第 14 行 · 第 5 列 · 战斗 15</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">15</text></g>
+<g id="node-16" transform="translate(508 204)"><title>第 15 行 · 第 4 列 · 营火 16</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">16</text></g>
+<g id="node-17" transform="translate(410 1030)"><title>第 1 行 · 第 3 列 · 战斗 17</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">17</text></g>
+<g id="node-18" transform="translate(410 971)"><title>第 2 行 · 第 3 列 · 战斗 18</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">18</text></g>
+<g id="node-19" transform="translate(410 912)"><title>第 3 行 · 第 3 列 · 战斗 19</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">19</text></g>
+<g id="node-20" transform="translate(312 853)"><title>第 4 行 · 第 2 列 · 战斗 20</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">20</text></g>
+<g id="node-21" transform="translate(214 794)"><title>第 5 行 · 第 1 列 · 战斗 21</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">21</text></g>
+<g id="node-22" transform="translate(214 735)"><title>第 6 行 · 第 1 列 · 精英 22</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#c1434d">精英</text>
+<text class="num" x="17" y="5">22</text></g>
+<g id="node-23" transform="translate(214 676)"><title>第 7 行 · 第 1 列 · 战斗 23</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">23</text></g>
+<g id="node-24" transform="translate(312 617)"><title>第 8 行 · 第 2 列 · 战斗 24</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">24</text></g>
+<g id="node-25" transform="translate(312 558)"><title>第 9 行 · 第 2 列 · 宝箱 25</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#fff0c4" stroke="#b67c0b" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#b67c0b">宝箱</text>
+<text class="num" x="17" y="5">25</text></g>
+<g id="node-26" transform="translate(312 499)"><title>第 10 行 · 第 2 列 · 精英 26</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#c1434d">精英</text>
+<text class="num" x="17" y="5">26</text></g>
+<g id="node-27" transform="translate(214 440)"><title>第 11 行 · 第 1 列 · 战斗 27</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">27</text></g>
+<g id="node-28" transform="translate(116 381)"><title>第 12 行 · 第 0 列 · 战斗 28</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">28</text></g>
+<g id="node-29" transform="translate(214 322)"><title>第 13 行 · 第 1 列 · 战斗 29</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">29</text></g>
+<g id="node-30" transform="translate(214 263)"><title>第 14 行 · 第 1 列 · 战斗 30</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">30</text></g>
+<g id="node-31" transform="translate(214 204)"><title>第 15 行 · 第 1 列 · 营火 31</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">31</text></g>
+<g id="node-32" transform="translate(312 1030)"><title>第 1 行 · 第 2 列 · 战斗 32</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">32</text></g>
+<g id="node-33" transform="translate(312 971)"><title>第 2 行 · 第 2 列 · 战斗 33</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">33</text></g>
+<g id="node-34" transform="translate(410 853)"><title>第 4 行 · 第 3 列 · 战斗 34</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">34</text></g>
+<g id="node-35" transform="translate(508 794)"><title>第 5 行 · 第 4 列 · 战斗 35</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">35</text></g>
+<g id="node-36" transform="translate(508 676)"><title>第 7 行 · 第 4 列 · 战斗 36</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">36</text></g>
+<g id="node-37" transform="translate(508 617)"><title>第 8 行 · 第 4 列 · 战斗 37</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">37</text></g>
+<g id="node-38" transform="translate(410 322)"><title>第 13 行 · 第 3 列 · 战斗 38</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">38</text></g>
+<g id="node-39" transform="translate(508 263)"><title>第 14 行 · 第 4 列 · 战斗 39</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">39</text></g>
+<g id="node-40" transform="translate(606 912)"><title>第 3 行 · 第 5 列 · 战斗 40</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">40</text></g>
+<g id="node-41" transform="translate(704 853)"><title>第 4 行 · 第 6 列 · 战斗 41</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">41</text></g>
+<g id="node-42" transform="translate(704 794)"><title>第 5 行 · 第 6 列 · 战斗 42</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">42</text></g>
+<g id="node-43" transform="translate(704 735)"><title>第 6 行 · 第 6 列 · 营火 43</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">43</text></g>
+<g id="node-44" transform="translate(704 676)"><title>第 7 行 · 第 6 列 · 战斗 44</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">44</text></g>
+<g id="node-45" transform="translate(704 617)"><title>第 8 行 · 第 6 列 · 战斗 45</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">45</text></g>
+<g id="node-46" transform="translate(508 440)"><title>第 11 行 · 第 4 列 · 精英 46</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#c1434d">精英</text>
+<text class="num" x="17" y="5">46</text></g>
+<g id="node-47" transform="translate(410 381)"><title>第 12 行 · 第 3 列 · 战斗 47</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">47</text></g>
+<g id="node-48" transform="translate(312 322)"><title>第 13 行 · 第 2 列 · 战斗 48</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">48</text></g>
+<g id="node-49" transform="translate(410 263)"><title>第 14 行 · 第 3 列 · 战斗 49</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">49</text></g>
+<g id="node-50" transform="translate(410 204)"><title>第 15 行 · 第 3 列 · 营火 50</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">50</text></g>
+<g id="node-51" transform="translate(214 971)"><title>第 2 行 · 第 1 列 · 战斗 51</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">51</text></g>
+<g id="node-52" transform="translate(214 912)"><title>第 3 行 · 第 1 列 · 战斗 52</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">52</text></g>
+<g id="node-53" transform="translate(214 853)"><title>第 4 行 · 第 1 列 · 战斗 53</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">53</text></g>
+<g id="node-54" transform="translate(116 735)"><title>第 6 行 · 第 0 列 · 战斗 54</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">54</text></g>
+<g id="node-55" transform="translate(116 676)"><title>第 7 行 · 第 0 列 · 精英 55</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#c1434d">精英</text>
+<text class="num" x="17" y="5">55</text></g>
+<g id="node-56" transform="translate(214 617)"><title>第 8 行 · 第 1 列 · 战斗 56</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">56</text></g>
+<g id="node-57" transform="translate(214 558)"><title>第 9 行 · 第 1 列 · 宝箱 57</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#fff0c4" stroke="#b67c0b" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#b67c0b">宝箱</text>
+<text class="num" x="17" y="5">57</text></g>
+<g id="node-58" transform="translate(214 499)"><title>第 10 行 · 第 1 列 · 营火 58</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">58</text></g>
+<g id="node-59" transform="translate(312 381)"><title>第 12 行 · 第 2 列 · 战斗 59</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">59</text></g>
+<g id="node-60" transform="translate(312 204)"><title>第 15 行 · 第 2 列 · 营火 60</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">60</text></g>
+<g id="node-61" transform="translate(508 853)"><title>第 4 行 · 第 4 列 · 战斗 61</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">61</text></g>
+<g id="node-62" transform="translate(704 499)"><title>第 10 行 · 第 6 列 · 战斗 62</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">62</text></g>
+<g id="node-63" transform="translate(704 440)"><title>第 11 行 · 第 6 列 · 战斗 63</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">63</text></g>
+<g id="node-64" transform="translate(704 381)"><title>第 12 行 · 第 6 列 · 营火 64</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">64</text></g>
+<g id="node-65" transform="translate(704 322)"><title>第 13 行 · 第 6 列 · 精英 65</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ffe4e6" stroke="#c1434d" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#c1434d">精英</text>
+<text class="num" x="17" y="5">65</text></g>
+<g id="node-66" transform="translate(704 263)"><title>第 14 行 · 第 6 列 · 战斗 66</title>
+<circle r="17" fill="#ffffff" stroke="#8398b7" stroke-width="2"/>
+<text class="num" x="0" y="5">66</text></g>
+<g id="node-67" transform="translate(704 204)"><title>第 15 行 · 第 6 列 · 营火 67</title>
+<rect x="-36" y="-17" width="72" height="34" rx="10" fill="#ccf4e8" stroke="#087868" stroke-width="2"/>
+<text x="-11" y="5" style="font-size:13px;font-weight:600;fill:#087868">营火</text>
+<text class="num" x="17" y="5">67</text></g>
+<text class="small" x="410" y="1135">RunMap::generate(1)　·　369275b　·　MSVC 19.42　·　Win32</text></svg>

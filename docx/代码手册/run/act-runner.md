@@ -1,10 +1,20 @@
 # ActRunner 怎样在控制台走完一层
 
-[run 入门](README.md) · [ActRunner.h](../../../Classes/run/ActRunner.h) · [ActRunner.cpp](../../../Classes/run/ActRunner.cpp#L21) · [图形版 GameSession](game-session.md)
+[run 入门](README.md) · [ActRunner.h](../../../Classes/run/ActRunner.h) · [ActRunner.cpp](../../../Classes/run/ActRunner.cpp#L21) · [共用的 GameSession](game-session.md)
 
 **控制台外层看整局阶段，内层看战斗阶段。** `run()` 根据 `GameSession::phase()` 决定这一步该选路、打牌还是领奖。进入 `Battle` 后，`runBattle()` 才会循环读取玩家操作。
 
 ## 从控制台走一层
+
+默认角色为守灯人，默认种子 `12345`。在控制台程序所在的目录执行以下命令。参数顺序可交换。
+
+```powershell
+.\sbire_console.exe --auto --seed 42
+.\sbire_console.exe --auto --seed 12345 --character dancer
+.\sbire_console.exe --character ash_dancer --seed 42
+```
+
+`--character` 只把 `dancer`、`ash`、`ash_dancer` 映射为灰烬舞者，其他值都走守灯人分支。`--seed` 用 `std::stoul` 解析后转成 `uint32_t`，建议传 0 到 4294967295 之间的十进制整数。非数字或越界可能抛出未捕获异常。Windows 入口把控制台输入和输出都设为 UTF-8。
 
 [main_console.cpp](../../../Classes/console/main_console.cpp#L22) 解析参数，默认手动操作，`--auto` 启用自动模式，`--seed` 指定种子。[构造函数](../../../Classes/run/ActRunner.cpp#L16) 创建独立的 `GameSession`，选择遗物时最多展示两件。控制台传入的零也是固定种子。
 
@@ -16,6 +26,8 @@
 | 营火、宝箱与奖励 | 自动休息，展示已有候选，提交选择 | [校验阶段和候选](game-session.md#候选领取与防止重复点击)，每次机会只能使用一次 |
 
 [readChoice](../../../Classes/run/ActRunner.cpp#L356) 遇到越界或无法解析的输入会要求重试。读到输入结束时返回允许的最小值。选路处会额外检查 `eof()` 并放弃本局，出牌和领奖处可能直接采用最小值。
+
+地图输出的方括号是节点 ID。若「可选」依次列出 `[12]`、`[6]`，想进 6 号节点应输入 `2`。手牌也按当前显示顺序从 1 编号，出牌后会重排。自动模式每轮首次决策前打印战况，手动模式每次决策前打印，日志只列最近三条。
 
 ## 手动模式和自动模式怎样出牌
 
@@ -44,7 +56,7 @@ flowchart TD
     class A,B detail
 ```
 
-**选牌和选敌分开处理。** 手动和自动共用 [targetForCard](../../../Classes/run/ActRunner.cpp#L430)。只有单体敌人牌才选生命最低的存活敌人，同血量取列表里靠前者。自身牌和群体牌与图形版一样传空目标，详见[防御与毒瓶](game-session.md#一张防御如何改变战况)。
+**选牌和选敌分开处理。** 手动和自动共用 [targetForCard](../../../Classes/run/ActRunner.cpp#L430)。只有单体敌人牌才选生命最低的存活敌人，同血量取列表里靠前者。现有自身牌与图形版一样传空目标，详见[防御与毒瓶](game-session.md#一张防御如何改变战况)。
 
 出牌成功后，`flushPlayQueue()` 会立即推进队列直到结算结束。图形版则由[场景动画](game-session.md#为什么按了结束回合还在出牌)分步推进。
 
@@ -87,6 +99,8 @@ flowchart TD
 | `playsThisTurn` | 进入新回合 | 自动模式本回合成功出牌 25 次后，下一次决策直接结束回合 |
 | `guard` | 进入新战斗 | [内层循环](../../../Classes/run/ActRunner.cpp#L135)最多执行 500 次，手动和自动都受限。出牌被拒也会消耗一次循环 |
 
+例如玩家有 5 盾，预计敌伤为 7，`7 > 5 + 2` 不成立，优先找攻击牌。预计为 8 时进入防御分支。「盾击」同时包含伤害与护盾，也能被该分支选中。算法按手牌顺序找第一个符合条件的对象，不预测打牌引起的变招、毒伤或连击。
+
 ## 胜负和奖励
 
 [runBattle](../../../Classes/run/ActRunner.cpp#L192) 返回 `true` 表示这次战斗成功结算，包括正常败北。外层读取 `RunPhase` 判断下一步。只有整局 `run()` 返回 `true` 才代表通关。
@@ -100,4 +114,4 @@ flowchart TD
 | [普通战和精英战的卡牌](../../../Classes/run/ActRunner.cpp#L285) | 从角色奖励池的候选中选一张，输入 0 跳过 | 取首张，空池时直接跳过 |
 | [精英战或宝箱的遗物](../../../Classes/run/ActRunner.cpp#L323) | 从至多两件未持有遗物中选一件，空宝箱直接离开 | 有候选时取首件 |
 
-[进程退出码](../../../Classes/console/main_console.cpp#L41)为 0 表示通关，1 也可能是战败、放弃或提前退出。比较两端行为时，除了种子，还要对齐路线、出牌顺序、目标和领奖选择。
+[进程退出码](../../../Classes/console/main_console.cpp#L49)为 0 表示通关，1 也可能是战败、放弃或提前退出。比较两端行为时，除了种子，还要对齐路线、出牌顺序、目标和领奖选择。

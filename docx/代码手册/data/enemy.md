@@ -1,142 +1,76 @@
-# Enemy 模块
+# Enemy 怎样决定下一招
 
-[data 入门](README.md) · [手册目录](../README.md#按模块找文档)
+[data 导读](README.md) · [组合与难度](../run/encounter.md) · [意图结构](../core/battle-types.md#intent-敌人意图) · [战斗面板](../ui/README.md)
 
-`Enemy` 是战斗中一个敌人的基类。它从 `Actor` 继承实例 ID、生命、护盾和状态，并额外保存**敌人名称、下一步意图、当前行动序号**。`Intent` 是一份行动计划，记录攻击、防御等动作类型和对应数值。具体敌人在 `EnemyLibrary.cpp` 里选择意图，`BattleEngine` 到敌方阶段才执行它。[Enemy.h](../../../Classes/core/Enemy.h#L15) · [Intent 定义](../../../Classes/core/BattleTypes.h#L71) · [敌人创建入口](../../../Classes/data/EnemyLibrary.cpp#L133)
-
-**刷新可以重复发生，行动序号只在执行后前进。** 沿着下面的短回路看同一只存活的敌人，再到[三种敌人的行动规则](#三种敌人的行动规则)看每个派生类怎样选招。
-
-```mermaid
-flowchart TD
-    A(["开战或新一轮"]) --> P["planIntent() · 规划"]
-    P --> I["保存 Intent"]
-    I -->|"玩家又结算一张牌"| P
-    I -->|"轮到该敌人行动"| E["引擎执行已存意图"]
-    E --> N["advanceIntent() · 序号加一"]
-    N -->|"存活且战斗继续"| A
-
-    classDef engine fill:#eaf2ff,stroke:#456796,stroke-width:2px,color:#172739
-    classDef state fill:#e3f3e8,stroke:#2b7351,stroke-width:2px,color:#163522
-    classDef detail fill:#f4f6fa,stroke:#93a3b7,color:#263b53
-    class P,E engine
-    class I,N state
-    class A detail
-```
-
-## Enemy 源码
-
-通用函数的实现直接写在 `Enemy.h` 的类定义里。`planIntent()` 是纯虚函数，三种敌人各自在 `EnemyLibrary.cpp` 里实现自己的规则。[Enemy 基类](../../../Classes/core/Enemy.h#L15) · [具体敌人](../../../Classes/data/EnemyLibrary.cpp#L21)
-
-```cpp
-class Enemy : public Actor {
-public:
-    // id 是这场战斗里的实例 ID，例如 enemy_0。currentHp 默认交给 Actor 按满血初始化。
-    Enemy(std::string id, std::string name, int maxHp, int currentHp = -1)
-        : Actor(std::move(id), maxHp, currentHp), name_(std::move(name)) {}
-
-    const std::string& name() const {
-        return name_;
-    }
-    const Intent& intent() const {
-        return intent_;  // 界面读它来展示，引擎读它来执行。
-    }
-
-    // 具体敌人只读战况，重新计算并保存下一次行动。刷新时保留当前序号。
-    virtual void planIntent(const BattleState& state) = 0;
-
-    // 引擎执行完这名敌人的动作后，才把序号加 1。
-    void advanceIntent() {
-        ++intentIndex_;
-    }
-    int intentIndex() const {
-        return intentIndex_;
-    }
-
-protected:
-    // 供派生类保存本次计划的动作和数值。
-    void setIntent(Intent intent) {
-        intent_ = std::move(intent);
-    }
-
-    std::string name_;
-    Intent intent_;         // 当前保存的下一步行动，初始类型是 Unknown。
-    int intentIndex_ = 0;   // 每个敌人从 0 开始，分别记录自己的行动序号。
-};
-```
+看到一只灰烬狼，先区分三个问题。它在哪一行、和谁同场，由 `EnemyCombinations` 决定。它有多少生命，由模板和本场修正共同决定。它准备撕咬还是破甲，则由 `AshWolf::planIntent` 读取此刻的玩家护盾决定。
 
 ## Enemy 接口
 
-| 接口 | 输入 | 输出 | 功能 |
-| --- | --- | --- | --- |
-| `Enemy` | `std::string id`、`std::string name`、`int maxHp`、`int currentHp = -1` | 构造函数无返回类型 | 供派生类初始化 `Actor` 和敌人的名称。 |
-| `name() const` | 无 | `const std::string&` | 读取敌人显示名。 |
-| `intent() const` | 无 | `const Intent&` | 读取当前保存的行动计划。 |
-| `planIntent()` | `const BattleState& state` | `void` | 派生类根据行动序号和战况计算意图，经 `setIntent()` 保存。 |
-| `advanceIntent()` | 无 | `void` | 在本次行动执行后，把该敌人的序号加 1。 |
-| `intentIndex() const` | 无 | `int` | 读取当前行动序号，供派生类定位循环中的一步。 |
-| `setIntent()`（`protected`） | `Intent intent` | `void` | 供派生类替换当前保存的意图。 |
+[Enemy](../../../Classes/core/Enemy.h) 继承 [Actor](../core/战斗单位actor.md)。所有派生类共用生命、护盾和状态，各自实现 `planIntent(const BattleState&)`。每个对象都保存自己的 `intent_` 和从 0 开始的 `intentIndex_`。
+
+| 读写入口 | 作用 |
+| --- | --- |
+| `id()`、`templateId()`、`name()` | 分别给战斗查找对象、给资源服务查立绘、给玩家显示名称 |
+| `planIntent(state)` → `setIntent(intent)` | 按当前序号和战况生成计划并覆盖旧值，不增加序号 |
+| `intent()`、`intentIndex()` | 读取计划和序号，展示层用 `describe(力量)` 生成预览 |
+| `advanceIntent()` | 实际执行完才递增。换招不会把循环重置到第 0 步 |
 
 ## EnemyLibrary 接口
 
-敌人库负责按模板创建敌人，也提供模板 ID 和名称的查询。`enemyName()` 和 `isKnownEnemy()` 的 `id` 都指模板 ID。[EnemyLibrary.h](../../../Classes/data/EnemyLibrary.h#L13)
+[工厂声明](../../../Classes/data/EnemyLibrary.h) · [工厂实现](../../../Classes/data/EnemyLibrary.cpp#L480)
 
-| 接口 | 输入 | 输出 | 功能 |
-| --- | --- | --- | --- |
-| [createEnemy](../../../Classes/data/EnemyLibrary.cpp#L133) | `const std::string& templateId`、`const std::string& actorId`、`int hpBonus = 0`、`int strengthBonus = 0` | `std::unique_ptr<Enemy>` | 按模板创建具体敌人，用 `actorId` 标记实例。`hpBonus` 加到基础最大生命，正数 `strengthBonus` 加到初始力量。未知模板返回 `nullptr`。 |
-| [normalEnemyIds](../../../Classes/data/EnemyLibrary.cpp#L148) | 无 | `std::vector<std::string>` | 返回普通敌人的模板 ID 列表，当前依次是 `ash_wolf`、`corrupt_vine`。 |
-| [enemyName](../../../Classes/data/EnemyLibrary.cpp#L153) | `const std::string& id` | `std::string` | 按模板 ID 查询显示名，未知 ID 返回「未知敌人」。 |
-| [isKnownEnemy](../../../Classes/data/EnemyLibrary.cpp#L166) | `const std::string& id` | `bool` | 检查模板 ID 是否已登记。两种普通敌人和首领的模板 ID 都会返回 `true`。 |
+- `createEnemy(templateId, actorId, hpBonus, strengthBonus)` 按模板创建 `unique_ptr<Enemy>`。两个修正默认都为 0。生命按基础值加修正后以满血出生，力量仅在正值时叠加。未知模板返回 `nullptr`。
+- `enemyName(id)` 将模板翻译成显示名，未知时返回「未知敌人」。`isKnownEnemy(id)` 判断是否登记。
+- `normalEnemyIds()` 列出 5 个普通模板。实际出场组合在 [EnemyCombinations.cpp](../../../Classes/run/EnemyCombinations.cpp#L12) 独立登记。只更新这个列表不会增加遭遇。
 
 ### `templateId` 和 `actorId`
 
-- **`templateId` 决定创建哪一种敌人。** `ash_wolf` 对应灰烬狼，决定构造哪一个 C++ 类，以及它用哪套行动规则。[按模板选择类型](../../../Classes/data/EnemyLibrary.cpp#L133)
-- **`actorId` 决定在本场战斗里找到哪一只。** `BattleBuilder` 按遭遇里的位置编号为 `enemy_0`、`enemy_1`。这个 ID 存在敌人的 `Actor` 基类里，`BattleState::enemy()` 用它定位出牌目标。灰烬狼排在第一个就是 `enemy_0`，排在第二个就是 `enemy_1`，两次创建都用 `ash_wolf`。[实例编号](../../../Classes/run/BattleBuilder.cpp#L43) · [保存实例 ID](../../../Classes/core/Actor.cpp#L16) · [查找战斗目标](../../../Classes/core/BattleState.cpp#L34)
+以普通战抽中困难组合「灰烬狼 + 腐化藤蔓」为例。狼的 `templateId()` 固定为 `ash_wolf`，本场 `id()` 为 `enemy_0`。第二个对象是 `corrupt_vine`、`enemy_1`。狼倒下后列表保留原对象，藤蔓的实例 ID 保持不变。图形版选敌、规则改选和受击动画使用实例 ID，找图使用模板 ID。
 
 ### 灰烬狼是怎么创建出来的
 
-1. **遭遇先记录生成参数。** 假设普通战的第一个 `EnemySpawn` 是灰烬狼。它的 `id` 是 `ash_wolf`，`hpBonus` 是 `-8`，`strengthBonus` 是 `0`。[EnemySpawn](../../../Classes/run/Encounter.h#L13) · [普通战生成参数](../../../Classes/run/Encounter.cpp#L45)
-2. **组装战斗时创建对象。** `makeBattleSetup()` 根据位置生成 `enemy_0`，调用 `createEnemy("ash_wolf", "enemy_0", -8, 0)`。敌人库构造 `AshWolf`，初始最大生命和当前生命都是 `44 - 8 = 36`，再通过 `std::unique_ptr<Enemy>` 返回这个对象。创建成功后，它被移入 `BattleSetup::enemies`。[组装敌人](../../../Classes/run/BattleBuilder.cpp#L43) · [灰烬狼构造函数](../../../Classes/data/EnemyLibrary.cpp#L23)
-3. **开战后交给 State 持有。** `BattleEngine::start()` 把 `BattleSetup::enemies` 移入 `BattleState`。Engine 第一次调用这只敌人的 `planIntent()` 时，实际执行 `AshWolf` 的版本，生成开局意图。[创建 BattleState](../../../Classes/core/BattleEngine.cpp#L32) · [刷新敌人意图](../../../Classes/core/BattleEngine.cpp#L346)
+[`rollEncounter`](../../../Classes/run/Encounter.cpp) 写出 `{"ash_wolf", 4, 0}`。组装器按位置调用 `createEnemy("ash_wolf", "enemy_0", 4, 0)`，狼的生命为 `44 + 4 = 48`。同样的狼在简单组合里只有 `44 − 8 = 36`。这两个数值都可能出现在普通战。
 
-## 三种敌人的行动规则
+## 十种敌人的行动规则
 
-`Enemy` 继承 `Actor`。下图从共同的基类往下读，每条分支都是一个具体类对 `planIntent()` 的实现。橙色节点标出它会额外检查的条件。
+表中按 `intentIndex() % 周期` 从左向右读，第一项序号为 0。生命是**加成前**的模板值，攻击是**每段加力量前**的数值。“半血”包含刚好一半。点名称进入派生类。
 
-```mermaid
-flowchart TD
-    B["Enemy · planIntent()"] --> W["AshWolf · 灰烬狼"]
-    B --> V["CorruptVine · 腐化藤蔓"]
-    B --> K["EmberKnight · 余烬骑士"]
-    W -->|"三步循环"| P["玩家护盾达到 6"]
-    V -->|"三步循环"| Q["半血及以下且轮到喷毒"]
-    K -->|"四步循环"| R["半血及以下且轮到重斩"]
-    P -->|"满足时换成破甲"| I["setIntent()"]
-    Q -->|"满足时换成再生"| I
-    R -->|"满足时换成烈焰斩"| I
+| 类别与模板 | 基础生命 | 行动循环 | 战况变化 |
+| --- | ---: | --- | --- |
+| [灰烬狼](../../../Classes/data/EnemyLibrary.cpp#L22) `ash_wolf` | 44 | 攻 7 → 攻 7 → 盾 6 | 玩家盾 ≥ 6，任意一步改攻 9，仍受护盾抵挡 |
+| [腐化藤蔓](../../../Classes/data/EnemyLibrary.cpp#L58) `corrupt_vine` | 52 | 毒 3 → 攻 6 → 攻 6 | 自身 ≤ 半血时，施毒改为治疗 8 并加盾 4 |
+| [烬猎犬](../../../Classes/data/EnemyLibrary.cpp#L132) `cinder_hound` | 38 | 攻 4×2 → 攻 7 → 盾 4 | 自身 > 半血且玩家盾 ≥ 8 时任意一步改攻 5×2。自身 ≤ 半血时只把末步改成攻 5×2 |
+| [灰蛾](../../../Classes/data/EnemyLibrary.cpp#L178) `ash_moth` | 34 | 毒 2 → 盾 6 → 攻 5 | 自身 ≤ 半血施毒改为 4。玩家毒 ≥ 4 则末步改加盾 6 |
+| [熔渣哨兵](../../../Classes/data/EnemyLibrary.cpp#L217) `slag_sentinel` | 58 | 盾 12 → 攻 9 → 攻 7 并盾 6 → 盾 12 | 玩家盾 ≥ 10 时第二步改攻 11 |
+| [余烬司炉](../../../Classes/data/EnemyLibrary.cpp#L254) `ember_stoker` | 92 | 力量 +2 → 攻 6 → 攻 10 | 自身 ≤ 半血时改为力量 +3 → 攻 8 → 攻 12 |
+| [锁链忏悔者](../../../Classes/data/EnemyLibrary.cpp#L287) `chain_penitent` | 105 | 攻 11 → 治疗 8 并盾 6 → 攻 5×2 → 毒 3 | 自身 ≤ 40% 时第二步改为治疗 12 并盾 8 |
+| [镜影幽魂](../../../Classes/data/EnemyLibrary.cpp#L331) `mirror_wraith` | 84 | 盾 10 → 攻 7×2 → 反照 → 毒 3 | 反照单段攻 `max(6, 玩家盾)`。玩家盾 ≥ 10 时前两步也改反照。自身 ≤ 半血施毒改为 5 |
+| [余烬骑士](../../../Classes/data/EnemyLibrary.cpp#L93) `ember_knight` | 120 | 攻 12 → 力量 +3 → 攻 12 → 盾 10 | 自身 ≤ 半血时两次攻击都改为 16 |
+| [噬灯者](../../../Classes/data/EnemyLibrary.cpp#L381) `lamp_eater` | 155 | 按下表选一行，再按序号取一列 | 使用整数百分比 `p = hp * 100 / max(1, maxHp)`，换阶段保留序号 |
 
-    classDef engine fill:#eaf2ff,stroke:#456796,stroke-width:2px,color:#172739
-    classDef state fill:#e3f3e8,stroke:#2b7351,stroke-width:2px,color:#163522
-    classDef pending fill:#fff3dc,stroke:#b57c29,stroke-width:1.5px,color:#583b12
-    class B,W,V,K engine
-    class I state
-    class P,Q,R pending
-```
+| 噬灯者血量 | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| `p > 60` | 攻 8×2 | 毒 4 | 力量 +2 | 攻 12 并盾 8 |
+| `30 < p ≤ 60` | 攻 10×2 | 攻 14 并盾 10 | 毒 5 | 攻 16 |
+| `p ≤ 30` | 攻 12×2 | 攻 18 | 毒 6 | 攻 18 |
 
-条件未满足时也会调用 `setIntent()`，保存该步原有的动作。
-
-**目前的意图由固定循环和战况条件决定。** 三步循环用 `intentIndex() % 3`，四步循环用 `intentIndex() % 4`。即使从 0 开始的序号一直增长，取余结果也会回到循环开头。普通和精英遭遇中的随机发生在战斗组装前，用来决定灰烬狼和腐化藤蔓谁排在前面。首领遭遇固定为余烬骑士。[意图规则](../../../Classes/data/EnemyLibrary.cpp#L30) · [遭遇生成](../../../Classes/run/Encounter.cpp#L20)
-
-| 敌人 | 模板 ID | 基础行动循环 | 变招条件和效果 |
-| --- | --- | --- | --- |
-| 灰烬狼 | `ash_wolf` | 撕咬（攻击 7）→ 撕咬（攻击 7）→ 蜷缩（护盾 +6） | 玩家护盾 ≥ 6 时，当前一步改成破甲（攻击 9）。原本轮到蜷缩时也会替换。 |
-| 腐化藤蔓 | `corrupt_vine` | 喷毒（玩家中毒 +3 层）→ 鞭打（攻击 6）→ 鞭打（攻击 6） | 自身生命 ≤ 50% 且轮到喷毒时，改成再生（回复 8 生命、护盾 +4）。 |
-| 余烬骑士 | `ember_knight` | 重斩（攻击 12）→ 战意（力量 +3）→ 重斩（攻击 12）→ 举盾（护盾 +10） | 自身生命 ≤ 50% 时，两次重斩改成烈焰斩（攻击 16）。战意和举盾照常。 |
-
-表中攻击是基础伤害。引擎执行攻击时加上敌人当前的力量，再由 `Actor::takeDamage()` 处理护盾和生命。灰烬狼的「破甲」也会被护盾抵扣。[攻击结算](../../../Classes/core/BattleEngine.cpp#L290) · [护盾吸收](../../../Classes/core/Actor.cpp#L23)
+首领遭遇的噬灯者开场为 171 血、1 力量。第一招预览为 `(8 + 1) × 2 = 18`。若此时被打到 104 血，整数百分比为 60，会重算为 `(10 + 1) × 2 = 22`。玩家护盾留到实际扣血时逐段处理。
 
 ## 什么时候刷新，什么时候执行
 
-1. **刷新意图。** 开战时，在开战遗物之后、首次抽牌前刷新。玩家每张牌结算完，处理完出牌遗物和弃牌后刷新。进入下一轮时，玩家护盾、能量和抽牌处理完后再刷新。每次都是 Engine 调用存活敌人的 `planIntent()`，在当前序号上重新选动作。[开战刷新](../../../Classes/core/BattleEngine.cpp#L45) · [出牌后刷新](../../../Classes/core/BattleEngine.cpp#L158) · [下一轮刷新](../../../Classes/core/BattleEngine.cpp#L286)
-2. **执行意图。** Engine 处理完玩家回合的收尾后，按战场列表顺序让存活敌人行动。每名敌人先清掉上一轮留下的护盾，Engine 再读它之前保存的 `intent()` 并执行，最后调用 `advanceIntent()`。新的意图等进入下一轮时再规划。[敌方行动](../../../Classes/core/BattleEngine.cpp#L245) · [推进序号](../../../Classes/core/BattleEngine.cpp#L342) · [战斗阶段规则](../core/battle-engine.md)
+```mermaid
+flowchart TD
+    P["planIntent 读战况"] --> I["保存意图并展示"]
+    I -->|"结算一张牌"| P
+    I -->|"结束回合"| T{"敌方中毒后存活？"}
+    T -->|"否"| D["跳过"]
+    T -->|"是"| A["清旧盾并执行已存意图"]
+    A --> N["行动序号加一"]
+    N -->|"进入下一轮"| P
+```
 
-变招测试中玩家**没有装备余烬灯**，开局护盾为 0。第一张防御结算后护盾为 5，灰烬狼仍准备攻击 7。第二张结算后护盾达到 10，意图改为攻击 9 的「破甲」。正常守灯人开局已有 5 点护盾，第一张防御就能触发变招。刷新意图沿用当前行动序号，直到灰烬狼真正行动才前进一步。[灰烬狼变招测试](../../../tests/test_battle.cpp#L159)
+1. 开战遗物之后、首轮抽牌之前规划一次。每张牌完成牌效、遗物、弃牌和连击后再刷新。进入下一轮时在处理护盾和补牌后刷新。
+2. [敌方阶段](../../../Classes/core/BattleEngine.cpp#L268)先结算所有敌人的中毒，随后存活者按原顺序行动。中毒跨过半血线不会立刻重算意图。敌人施给玩家的毒要等下一次玩家收尾才发作。
+3. [执行意图](../../../Classes/core/BattleEngine.cpp#L314)时 `Attack` 逐段加力量，`AttackDefend` 只打一次再加盾，`Heal` 可以附带盾。`advanceIntent` 在整个动作后调用一次。
+
+[灰烬狼测试](../../../tests/test_battle.cpp#L159)未带余烬灯，需要两张「防御」才能跨过 6 盾。守灯人正常开战有 5 盾，第一张就触发变招。

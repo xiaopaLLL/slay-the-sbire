@@ -1,246 +1,76 @@
 # slay-the-sbire
 
-> 2026 年《程序设计范式》期末项目 · 选题三「联机卡组构筑冒险」
-> 四人小组 · Cocos2d-x 3.17.2 + C++17 · 当前阶段：双角色 + 单层可滚动分支地图
+《程序设计范式》四人课程项目。当前可玩版本是单机卡组构筑冒险，使用 C++17 和 Cocos2d-x 3.17.2。玩家在「灰烬回廊」选路，通过战斗调整牌组，在宝箱和精英战中收集遗物，击败本章首领。
 
-[代码手册](docx/代码手册/README.md) · [core 单场战斗](docx/代码手册/core/README.md) · [data 内容定义](docx/代码手册/data/README.md) · [run 整局流程](docx/代码手册/run/README.md)
+**[从 core 开始读代码](docx/代码手册/core/README.md)** · [完整代码手册](docx/代码手册/README.md) · [近期变更与验证结果](docx/代码手册/源码复核.md) · [项目文档目录](docs/README.md)
 
-## 1. 项目一句话
+[![灰烬舞者对战灰蛾，右侧展开待结算队列和战斗日志](docs/images/gameplay/dancer-turn-1.png)](docs/16-图形界面操作说明.md)
 
-一款双角色、单层分支推进的卡牌构筑冒险：守灯人保留护盾，灰烬舞者以连击节奏作战；在回合制战斗中使用卡牌与遗物，战后调整牌组，最终击败本章首领。
+## 当前怎么玩
 
-![战斗界面](docs/images/battle.png)
+从主菜单直接选择角色。先点起点，再选高亮的下一站。滚轮可上下浏览分支路线。地图包含 15 行房间，前后另有起点和首领，第 9 行为宝箱，第 15 行为营火。
 
-- 仓库地址：<https://github.com/xiaopaLLL/slay-the-sbire>
-- 当前版本：**2 个角色 + 1 层 StS 式分支地图**（已实现分支生成和滚轮浏览）
-- 第二角色与卡组设计：[docs/26-第二角色与卡组.md](docs/26-第二角色与卡组.md)
-- 完整版（2 角色 + 分支地图）已归档到 [`archive/2026-12-09-full-version.zip`](archive/README.md)，可随时恢复
+| 角色 | 初始生命 | 开战遗物 | 每回合的特点 |
+| --- | ---: | --- | --- |
+| 守灯人 | 70 | 余烬灯，开战获得 5 盾 | 从第 2 回合起保留上轮剩余护盾的一半，向下取整 |
+| 灰烬舞者 | 62 | 余烬铃，开战获得 1 力量 | 本回合每结算 3 张牌，对所有活敌额外造成 3 点伤害 |
 
-> 当前版本已包含守灯人与灰烬舞者两名角色；课程说明中的“至少 2 个角色 / 分支路线”已由当前版本满足。
+两人各带 10 张牌。每个玩家回合能量恢复到 3，尝试抽 5 张。先点手牌，再点敌方棋子或「打出选中」。右上角可查看队列与日志。普通战有单敌和双敌，精英和首领各出一名。普通或精英战胜利后可选一张牌或跳过，精英遗物单独处理。击败余烬骑士或噬灯者即通关。
 
-## 2. 当前版本流程
+[图形操作与战斗复盘](docs/16-图形界面操作说明.md) · [规则说明](docs/规则说明.md) · [25 种卡牌](docx/代码手册/data/卡牌card模块.md#具体卡牌) · [10 种敌人](docx/代码手册/data/enemy.md#十种敌人的行动规则) · [5 件遗物](docx/代码手册/data/遗物模块relic.md)
 
-```
-主菜单
-  └─ 第一层（StS 式分支地图：15 层、7 列、6 条路径）
-       ├─ 战斗（灰烬狼与腐化藤蔓同时出场，战后三选一或跳过）
-       ├─ 精英（战后可选卡，另有未持有的遗物时发放一件）
-       ├─ 宝箱（有未持有的遗物时可拾取一件）
-       ├─ 营火（恢复 30% 最大生命）
-       └─ 首领「余烬骑士」
-            ├─ 胜利 → 通关结算
-            └─ 失败 → 失败结算 → 再来一局 / 返回主菜单
-```
+## 构建与启动
 
-### 2.1 角色（当前仅 1 个）
-
-| 角色 | 生命 | 初始牌组 | 专属机制 | 初始遗物 |
-|---|---|---|---|---|
-| 守灯人 | 70 | 斩击×5、防御×4、余烬打击×1 | **守灯**：回合开始时保留一半护盾（向下取整） | 余烬灯 |
-
-### 2.2 卡牌内容库（13 种）
-
-| 卡牌 | 费用 | 类型 | 效果 | 当前守灯人奖励池 |
-|---|---|---|---|---|
-| 斩击 | 1 | 攻击 | 造成 6 点伤害 | 初始 |
-| 防御 | 1 | 技能 | 获得 5 点护盾 | 初始 |
-| 余烬打击 | 1 | 攻击 | 造成 8 点伤害 | 初始 |
-| 剧毒 | 1 | 技能 | 施加 5 层中毒 | ✓ |
-| 引爆 | 1 | 技能 | 消耗最多 3 层中毒，每层造成 4 点伤害 | ✓ |
-| 重击 | 2 | 攻击 | 造成 14 点伤害 | ✓ |
-| 双斩 | 1 | 攻击 | 造成 4 点伤害 ×2 | ✓ |
-| 铁壁 | 2 | 技能 | 获得 12 点护盾 | ✓ |
-| 毒刃 | 1 | 攻击 | 造成 3 点伤害，施加 3 层中毒 | ✓ |
-| 包扎 | 1 | 技能 | 获得 4 点护盾，恢复 4 点生命 | ✓ |
-| 灯焰 | 1 | 技能 | 获得 6 点护盾，恢复 2 点生命 | ✓ |
-| 毒雾 | 2 | 技能 | 施加 8 层中毒 | ✓ |
-| 疾行 | 0 | 技能 | 抽 2 张牌 | ✓ |
-
-### 2.3 遗物（4 种，覆盖三个触发时机）
-
-| 遗物 | 触发 | 效果 |
-|---|---|---|
-| 余烬灯 | 战斗开始 | 获得 5 点护盾 |
-| 毒瓶 | 打出技能牌后 | 对目标额外施加 1 层中毒 |
-| 发条心脏 | 回合结束 | 抽 1 张牌 |
-| 灰烬护符 | 获得时（被动） | 本局最大生命和当前生命各加 8 |
-
-路线：初始余烬灯 → 精英/宝箱遗物 → 首领战可同时装备多件遗物。
-
-### 2.4 敌人与意图
-
-| 敌人 | 生命 | 意图循环 | 状态依赖 |
-|---|---|---|---|
-| 灰烬狼 | 普通 36，精英 48 | 撕咬 7 → 撕咬 7 → 蜷缩（6 护盾） | 玩家护盾 ≥ 6 时改为「破甲」9 |
-| 腐化藤蔓 | 普通 44，精英 56 | 喷毒 3 → 鞭打 6 → 鞭打 6 | 生命 ≤ 50% 且轮到喷毒时改为「再生」 |
-| 余烬骑士（首领） | 120 | 重斩 12 → 战意（力量 +3）→ 重斩 12 → 举盾 10 | 生命 ≤ 50% 时攻击改为「烈焰斩」16 |
-
-## 3. 选题三基础功能对照（简化版）
-
-| 文档要求 | 当前版本 | 完整版归档 |
-|---|---|---|
-| 至少 2 个可玩角色 | **简化版为 1 个**（守灯人） | 2 个（守灯人/焚香师） |
-| 抽/弃/洗牌、能量、结束回合 | ✅ | ✅ |
-| 出牌校验与非法操作反馈 | ✅ | ✅ |
-| 伤害、护盾、中毒及顺序 | ✅ | ✅ |
-| 战斗日志 | ✅ | ✅ |
-| 至少 3 种遗物、三个触发时机 | ✅（4 种） | ✅ |
-| 2 普通敌人 + 1 首领、意图可见 | ✅ | ✅ |
-| 1 章原创冒险、分支路线 | ✅ 生成已实现（StS 式 15 层/6 路径） | 5 行 11 节点分支 |
-| 战后选牌、角色选择、胜负结算 | 战后选牌/结算 ✅；无角色选择 | ✅ |
-| 局域网双人合作 | 未实现 | 未实现 |
-
-## 4. 技术栈
-
-- **引擎**：Cocos2d-x 3.17.2（Win32，官方预编译第三方库）
-- **语言**：C++17
-- **构建**：CMake 4.4 + Visual Studio 2026（MSVC v145），Win32
-- **UI**：`cocos2d` 代码布局（1280×720 设计分辨率）
-- **数据**：当前为 C++ 内容库（`Classes/data/`），JSON 配置为后续迭代
-- **测试**：独立控制台测试目标，核心规则不依赖 Cocos2d-x
-- **版本控制**：Git + GitHub 私有仓库
-
-## 5. 目录结构
-
-```
-slay/
-├─ Classes/
-│  ├─ core/     纯 C++ 战斗规则（不依赖 cocos2d）
-│  ├─ data/     卡牌、角色、敌人、遗物内容库
-│  ├─ run/      RunState / RunMap / Encounter / BattleBuilder / ActRunner / GameSession
-│  ├─ scenes/   主菜单、地图、战斗、奖励、营火、宝箱、结算
-│  ├─ ui/       主题、血条、卡牌与敌人控件、设置弹窗
-│  ├─ services/ 设置、资源包、音频
-│  ├─ console/  无图形界面入口
-│  └─ net/      联机（预留）
-├─ archive/     完整版归档（不参与构建）
-├─ Resources/   资源包、插画、音效与示例配置
-├─ tests/       核心规则与关卡流程测试
-├─ docs/        环境、Git、设计、规则、答辩文档
-├─ docx/代码手册/  维护中的模块文档与代码阅读指南
-├─ scripts/     setup / build / run
-├─ third_party/ 第三方源码（与自研代码分目录）
-├─ CMakeLists.txt
-└─ README.md
-```
-
-## 6. 构建与运行
-
-### 6.1 环境
-
-- Windows 10/11 x64
-- Visual Studio 2026（安装“使用 C++ 的桌面开发”）
-- CMake ≥ 3.20
-- Cocos2d-x 3.17.2 完整包（本机路径示例：`D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2`）
-
-### 6.2 一键构建
+当前实现位于 [`feat/console-act` 分支](https://github.com/xiaopaLLL/slay-the-sbire/tree/feat/console-act)。首次获取时指定分支，已有仓库直接进入含 `CMakeLists.txt` 的根目录。
 
 ```powershell
-cmake -S . -B build -G "Visual Studio 18 2026" -A Win32 `
-  -DCOCOS2D_X_ROOT="D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2"
-cmake --build build --config Release --parallel
+git clone --branch feat/console-act https://github.com/xiaopaLLL/slay-the-sbire.git
+Set-Location slay-the-sbire
 ```
 
-也可以使用脚本：
+准备 Windows C++ 桌面开发工具、Windows SDK、CMake 和 Cocos2d-x 3.17.2 完整包。以下 PowerShell 示例使用 VS 2022、Win32、Release。把引擎路径换成本机包含 `cocos/`、`cmake/` 和 `external/` 的目录。VS 2026、CMD 命令和常见报错见[环境搭建](docs/01-环境搭建.md)。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
+$cocos = 'D:/cocos_3172/cocos2d-x-3.17.2'
+cmake -S . -B build/local -G "Visual Studio 17 2022" -A Win32 "-DCOCOS2D_X_ROOT=$cocos"
+cmake --build build/local --config Release --parallel 2 -- /p:CL_MPCount=2
 ```
 
-### 6.3 产物
-
-```
-build\bin\slay-the-sbire\Release\slay-the-sbire.exe   # 图形界面
-build\Release\sbire_console.exe                       # 无图形界面单层通关
-build\Release\core_tests.exe                          # 单场战斗规则测试
-build\Release\run_tests.exe                           # 角色/地图/流程测试
-```
-
-### 6.4 运行
+成功后，在仓库根目录按需运行以下程序。
 
 ```powershell
-# 图形界面
-.\build\bin\slay-the-sbire\Release\slay-the-sbire.exe
+# 单场战斗与整局测试
+.\build\local\Release\core_tests.exe
+.\build\local\Release\run_tests.exe
 
-# 无图形界面手动玩
-.\build\Release\sbire_console.exe
+# 无窗口运行，第一条手动，后两条自动
+.\build\local\Release\sbire_console.exe
+.\build\local\Release\sbire_console.exe --auto --seed 42
+.\build\local\Release\sbire_console.exe --auto --seed 12345 --character dancer
 
-# 自动演示 / 回归（可指定种子）
-.\build\Release\sbire_console.exe --auto --seed 42
-
-# 测试
-.\build\Release\core_tests.exe
-.\build\Release\run_tests.exe
+# 图形版，保留同目录的 DLL 和 Resources
+.\build\local\bin\slay-the-sbire\Release\slay-the-sbire.exe
 ```
 
-### 6.5 操作说明
+控制台输入列表序号选路或出牌，输入 `0` 结束回合或跳过选牌。单敌目标由程序选择生命最低的活敌。自动演示有胜有负，退出码 1 也可能代表正常战败。[构建目标、测试覆盖与脚本差异](docx/代码手册/构建与测试.md) · [控制台操作](docs/15-单层通关原理流程图.md) · [两局通关复盘](docx/代码手册/run/完整对局复盘.md)
 
-**图形界面**
+## 到哪里改代码
 
-1. 主菜单点击「开始冒险」。
-2. 点击起点后，从高亮的下一层节点中选一个。滚轮可上下浏览地图。
-3. 先点手牌选中。单体敌人牌再点敌人，自身牌再点「打出选中」。点「结束回合」时若还有待结算的牌，会先处理这些牌。
-4. 普通或精英战胜利后可选一张牌或跳过。精英战有可发放的遗物时，跳过卡牌仍会获得遗物。
-5. 营火可以恢复生命，宝箱可以拾取遗物，两处都可直接离开。
-6. 击败首领后查看结算，可「再来一局」。
+| 任务 | 源码 | 阅读入口 |
+| --- | --- | --- |
+| 查出牌、状态、回合顺序 | [core](Classes/core) | [单场战斗](docx/代码手册/core/README.md) |
+| 调角色、牌池、遗物和敌人 | [data](Classes/data) 和 [CardFactory](Classes/core/CardFactory.cpp) | [内容定义](docx/代码手册/data/README.md) |
+| 改地图、遭遇、进度和奖励 | [run](Classes/run) | [整局流程](docx/代码手册/run/README.md) |
+| 追踪界面点击、动画和规则结算 | [BattleScene](Classes/scenes/BattleScene.cpp) · [BattleEngine](Classes/core/BattleEngine.cpp) | [前后端如何连接](docx/代码手册/前后端如何连接.md) · [Cocos2d-x 提供了什么](docx/代码手册/Cocos2d-x提供了什么.md) |
+| 查两端输入和页面跳转 | [scenes](Classes/scenes) · [console](Classes/console) | [七个场景](docx/代码手册/scenes/README.md) · [ActRunner](docx/代码手册/run/act-runner.md) |
+| 查手牌、棋盘、日志和动画 | [ui](Classes/ui) | [控件关系](docx/代码手册/ui/README.md) |
+| 换素材、调声音和设置 | [services](Classes/services) · [资源包](Resources/packs/README.md) | [设置、资源与音频](docx/代码手册/services/README.md) |
+| 验证修改 | [tests](tests) · [scripts](scripts) · [CMake](CMakeLists.txt) | [改动检查](docx/代码手册/改动检查.md) |
 
-**控制台**
+## 课程范围与资料
 
-- 地图按提示选择路线编号，战斗时输入手牌编号出牌，输入 `0` 结束回合。手动和自动模式的单体敌人牌都选择生命最低的存活敌人，自身牌不指定敌人。
-- 战后输入卡牌编号领取，输入 `0` 跳过。宝箱和精英遗物最多提供两件选一。
+课程选题包含局域网双人合作。当前 `Classes/net/` 仅预留目录，尚无联机、冒险存档或排行榜。设置可以保存，卡牌与敌人从 C++ 内容库加载。[2026-12-09 的归档](archive/README.md)保留了守灯人与焚香师的历史版本，不参与当前构建。
 
-## 7. C++ 特性使用（答辩对照）
+团队的[第三方与 AI 声明](docs/06-第三方与AI声明.md)区分了实际依赖与早期选型。[AI 使用记录](docs/ai-logs/)按日期存放。提交前还需由素材提供者核对资源来源与许可，成员核对各自负责的代码与记录。
 
-| 特性 | 代码位置 | 解决了什么问题 |
-|---|---|---|
-| 继承 + 多态 | `Effect` → 伤害/护盾/中毒/引爆/抽牌；`Enemy` → 3 个敌人；`Relic` → 4 件遗物 | 加内容只新增子类，不改战斗主循环 |
-| 智能指针与所有权 | `shared_ptr<Card>`、`unique_ptr<Enemy/Relic/BattleEngine>` | 明确牌堆转移与战斗对象所有权 |
-| STL 容器与算法 | `vector` 牌堆、`unordered_map` 状态、`map` 统计、`shuffle/find/min/max` | 随机访问、O(1) 状态查询、可复现洗牌 |
-| 函数对象 / lambda | `std::function` 卡牌与按钮回调、`scheduleOnce` 延迟执行 | UI 事件与规则解耦，避免控件回调中销毁自身 |
-| 枚举类 / 常量表达式 | `BattlePhase`、`CardType`、`IntentKind`、`RelicTrigger`、`constexpr` | 状态机与规则数值集中、类型安全 |
-| 返回值错误处理 | `CommandResult{ok, reason}` | 非法操作是可预期分支，UI 展示原因且不改变状态 |
-
-## 8. 当前状态与下一步
-
-- [x] 双角色、单层分支地图生成与滚动浏览
-- [x] 1 角色、13 卡牌内容库（初始 10 张 + 奖励池 10 张）、4 遗物、3 敌人
-- [x] 敌人意图、战斗日志、非法操作反馈、伤害/护盾/中毒顺序
-- [x] 图形版和控制台各自持有 [GameSession](docx/代码手册/run/game-session.md)，共用[整局阶段与奖励校验](docx/代码手册/run/README.md#怎样判断下一步能做什么)，保留各自的选路和领奖操作
-- [x] [战斗测试](tests/test_battle.cpp)与[关卡测试](tests/test_run.cpp)覆盖规则、内容库、分支地图和战斗组装
-- [x] 普通/精英随机单或双敌人、点击敌人选择目标；首领单敌人
-- [x] 完整版（双角色 + 分支地图）归档
-- [ ] 恢复/扩展为 2 角色 + 分支路线（课程基础要求）
-- [ ] 局域网双人合作
-- [x] 卡牌插画、出牌音效和资源包设置
-- [ ] JSON 配置、存档/排行榜
-
-## 9. 文档入口
-
-初次阅读从[代码手册](docx/代码手册/README.md)开始，提交前可对照[改动检查](docx/代码手册/改动检查.md)。下列资料涵盖不同开发阶段，涉及当前实现时请对照源码。
-
-- [当前目录与运行关系（按源码整理）](docs/19-当前目录与运行关系.md)
-- [单机游戏系统架构（讨论稿）](docs/18-单机系统架构.md)
-- [规则说明](docs/规则说明.md)
-- 当前实现与答辩口径：[docs/12-当前实现与答辩口径.md](docs/12-当前实现与答辩口径.md)
-- 单层通关流程（控制台）：[docs/15-单层通关原理流程图.md](docs/15-单层通关原理流程图.md)
-- 图形界面操作与场景说明：[docs/16-图形界面操作说明.md](docs/16-图形界面操作说明.md)
-- 卡牌选中与多敌人实现：[docs/17-多敌人与卡牌选中.md](docs/17-多敌人与卡牌选中.md)
-- 类接口、调用关系与变量使用表：[docs/20-类接口与调用关系表.md](docs/20-类接口与调用关系表.md)
-- RunMap 地图生成算法：[docs/21-RunMap地图生成.md](docs/21-RunMap地图生成.md)
-- 怪物难度与遭遇实现：[docs/24-怪物与难度实现说明.md](docs/24-怪物与难度实现说明.md)
-- 怪物图鉴与 Class 详情：[docs/25-怪物图鉴.md](docs/25-怪物图鉴.md)
-- BattleScene 与 BattleEngine 调用关系：[docs/27-BattleScene与BattleEngine调用关系.md](docs/27-BattleScene与BattleEngine调用关系.md)
-- 完整版归档说明：[archive/README.md](archive/README.md)
-- 环境搭建：[docs/01-环境搭建.md](docs/01-环境搭建.md)
-- [Git 准则](docs/git/git规范.md)
-- 分工与里程碑：[docs/03-分工与里程碑.md](docs/03-分工与里程碑.md)
-- 系统设计：[docs/04-系统设计.md](docs/04-系统设计.md)
-- 答辩准备：[docs/05-答辩准备.md](docs/05-答辩准备.md)
-- 第三方与 AI 声明：[docs/06-第三方与AI声明.md](docs/06-第三方与AI声明.md)
-- 提交材料清单：[docs/07-提交材料清单.md](docs/07-提交材料清单.md)
-
-## 10. 声明
-
-- 本项目为课程原创作业；参考的开源项目、第三方库与素材均在 [docs/06-第三方与AI声明.md](docs/06-第三方与AI声明.md) 中注明来源、用途与许可证。
-- 使用 AI 生成的代码已记录在 `docs/ai-logs/`，由负责成员理解并验证。
+[当前实现与答辩](docs/12-当前实现与答辩口径.md) · [分工计划](docs/03-分工与里程碑.md) · [Git 规范](docs/git/git规范.md) · [提交清单](docs/07-提交材料清单.md)

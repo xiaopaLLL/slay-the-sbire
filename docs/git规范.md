@@ -1,4 +1,6 @@
-# Git 准则
+# Git 准则（早期版本）
+
+> 仓库 README 现在指向 [docs/git/ 下的团队 Git 规范](git/git规范.md)。本页保留早期分支整理步骤，涉及合并与发布时以团队当前计划为准。
 
 ## 提交准则
 
@@ -46,7 +48,7 @@ git merge --ff-only origin/feat/console-act
 
 如果提示无法快进，说明本地和远端都有新提交。工作区干净时，用 `git merge origin/feat/console-act` 合并，处理完冲突后继续。
 
-前面用了 `stash` 才执行 `git stash apply`。如果恢复时有冲突，核对文件后解决。按提交准则提交需要保留的改动，再用 `git push origin feat/console-act` 推送。选定一个准备发布的提交，按环境文档完成 Release 构建、两组测试和游戏验收。验收过程中保持本机停在这个提交。 [开发环境与验收](../01-环境搭建.md)
+前面用了 `stash` 才执行 `git stash apply`。如果恢复时有冲突，核对文件后解决。按提交准则提交需要保留的改动，再用 `git push origin feat/console-act` 推送。选定一个准备发布的提交，按环境文档完成 Release 构建、两组测试和游戏验收。验收过程中保持本机停在这个提交。 [开发环境与验收](01-环境搭建.md)
 
 ### 2. 从验收通过的提交建立 dev
 

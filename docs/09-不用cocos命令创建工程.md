@@ -1,5 +1,7 @@
 # 不用 `cocos` 命令，怎么创建并编译出 exe
 
+> 本页记录从零创建工程的方法。现有仓库已包含入口和构建文件，可跳过建工程步骤。 构建现有项目见 [01 环境搭建](01-环境搭建.md)。
+
 > 先记住一句话：
 > **`cocos` 只是一个 Python 2 写的“快捷脚本”，不是引擎本身。**
 > 它做的事，CMake + Visual Studio 都能做，而且更透明。
@@ -33,11 +35,11 @@ cocos2d-x-3.17.2\tools\cocos2d-console\bin\cocos.py
 ### 2.1 复制工程
 
 ```powershell
-# 复制到新目录，排除 .git 和 build
-robocopy `
-  "C:\Users\zmy\Desktop\software_engineer\program_design\homework\final_project" `
-  "D:\work\MyGame" `
-  /E /XD .git build
+# 在原项目根目录执行，选择仓库外的新目录
+$source = (Get-Location).Path
+$target = 'D:\work\MyGame'
+if (Test-Path -LiteralPath $target) { throw '请另选新目录' }
+robocopy $source $target /E /XD .git build /XF CMakeUserPresets.json
 ```
 
 ### 2.2 改项目名
