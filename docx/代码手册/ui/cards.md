@@ -26,7 +26,7 @@
 1. 规则层持有 `shared_ptr<Card>`，卡牌从 `Deck` 进入 `CardPlayQueue`。`playCard` 成功后，场景把新记录和 [`takeSelected()`](../../../Classes/ui/HandView.cpp#L84) 返回的控件一起传给 `QueueView::enqueue`。
 2. `takeSelected` 从哈希表删掉键、清空选择，再用 `retain → removeFromParent → autorelease` 保证换父节点期间控件仍有效。它清掉点击回调和选中外观。`enqueue` 移除触摸监听，加入新的父节点，建立 `sequenceId → CardWidget*` 映射。
 3. [`playEnter`](../../../Classes/ui/QueueView.cpp#L97) 把对应控件从 `cards_` 取到 `active_`。飞入时引擎队首仍存在，`refresh` 根据 `activeId_` 跳过这条记录。飞入完成，`CallFunc` 调回场景结算。
-4. [`playExit`](../../../Classes/ui/QueueView.cpp#L111) 把活动牌移向弃牌区并缩小淡出，完成后移除控件、清活动标记，再通知场景处理下一项。若本步已经结束战斗，`clear()` 直接移除活动牌和等待牌。规则层的取消与弃置另由 [BattleEngine](../../../Classes/core/BattleEngine.cpp#L408) 执行。
+4. [`playExit`](../../../Classes/ui/QueueView.cpp#L111) 把活动牌移向弃牌区并缩小淡出，完成后移除控件、清活动标记，再通知场景处理下一项。若本步已经结束战斗，`clear()` 直接移除活动牌和等待牌。规则层的取消与弃置另由 [BattleEngine](../../../Classes/core/BattleEngine.cpp#L441) 执行。
 
 飞入与飞出基础时长各 0.20 秒，等待牌补位为 0.14 秒，各自乘动画倍率且至少 0.04 秒。手牌节点飞向队列中心 (640, 426)，再飞向弃牌区 (250, 34)。这些常量只改变表现节奏。
 

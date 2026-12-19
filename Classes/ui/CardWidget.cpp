@@ -189,7 +189,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     auto* listener = cocos2d::EventListenerTouchOneByOne::create();
     listener->setSwallowTouches(true);
     listener->onTouchBegan = [this](cocos2d::Touch* touch, cocos2d::Event*) {
-        if (!playable_ || getParent() == nullptr) {
+        if (!onClick_ || !playable_ || getParent() == nullptr) {
             return false;
         }
         const cocos2d::Vec2 local = getParent()->convertToNodeSpace(touch->getLocation());

@@ -2,7 +2,7 @@
 
 [UI 导读](README.md) · [设置默认值](../services/README.md) · [资源包切换](../services/packs.md) · [音频服务](../services/audio.md)
 
-[`MainMenuScene::onSettings`](../../../Classes/scenes/MainMenuScene.cpp#L88) 将 `settingsOpen_` 置为真，把 [SettingsDialog](../../../Classes/ui/SettingsDialog.cpp#L43) 加为主菜单上层子节点，并传入关闭后复位标记的回调。灰色遮罩吞掉触摸，主菜单的按钮处理程序也检查 `settingsOpen_`。弹窗创建失败时会把标记恢复。
+[`MainMenuScene::onSettings`](../../../Classes/scenes/MainMenuScene.cpp#L92) 将 `settingsOpen_` 置为真，把 [SettingsDialog](../../../Classes/ui/SettingsDialog.cpp#L43) 加为主菜单上层子节点，并传入关闭后复位标记的回调。灰色遮罩吞掉触摸，主菜单的按钮处理程序也检查 `settingsOpen_`。弹窗创建失败时会把标记恢复。
 
 ## 控件怎样把值交给设置
 

@@ -46,7 +46,7 @@ flowchart TD
 
 [`rollEncounter(type, row, rng)`](../../../Classes/run/Encounter.cpp) 按**抽中组合**的标签写入 `difficulty`。每个 [EnemySpawn](../../../Classes/run/Encounter.h) 复制一个模板 ID 和同一对修正值。`hpBonus = -8 + (tag - 1) * 6`，标签 ≥ 4 时 `strengthBonus = 1`，其余为 0。名称按成员用 ` + ` 拼接，精英战再加「精英·」前缀。
 
-[`makeBattleSetup`](../../../Classes/run/BattleBuilder.cpp#L25) 把修正传给 [`createEnemy`](../../../Classes/data/EnemyLibrary.cpp#L480)。比如困难狼藤的初始生命是 `44 + 4 = 48` 和 `52 + 4 = 56`，两个首领候选分别为 136 和 171。战斗中的受伤不会反写出生配置。
+[`makeBattleSetup`](../../../Classes/run/BattleBuilder.cpp#L51) 把修正传给 [`createEnemy`](../../../Classes/data/EnemyLibrary.cpp#L480)。比如困难狼藤的初始生命是 `44 + 4 = 48` 和 `52 + 4 = 56`，两个首领候选分别为 136 和 171。战斗中的受伤不会反写出生配置。
 
 ## 哪个 ID 用来选目标
 

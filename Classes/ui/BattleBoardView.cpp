@@ -135,8 +135,14 @@ void BattleBoardView::refresh(const std::vector<UnitViewData>& units) {
         const int count = unit.isAlly ? allies : static_cast<int>(units.size()) - allies;
         const int index = unit.isAlly ? allyIndex++ : enemyIndex++;
         // 固定前后排。单人居中，双人占左右两个位置，阵亡后不补位。
-        const float x = count == 1 ? 0.5f : 0.35f + 0.30f * index / (count - 1);
-        const float y = unit.isAlly ? 0.25f : 0.46f;
+        float x = count == 1 ? 0.5f : 0.35f + 0.30f * index / (count - 1);
+        float y = unit.isAlly ? 0.25f : 0.46f;
+        if (allies == 2) {
+            // 双人横向分区。左侧上方给单张悬停预览，右侧给敌方意图。
+            x = unit.isAlly ? 0.155f + 0.26f * index
+                            : count == 1 ? 0.765f : 0.65f + 0.23f * index;
+            y = unit.isAlly ? 0.265f : 0.38f;
+        }
         auto* piece = UnitWidget::create(unit);
         piece->setPosition(getContentSize().width * x, getContentSize().height * y);
         piece->setScale(unit.isAlly ? 1.06f : 0.92f);
@@ -145,15 +151,21 @@ void BattleBoardView::refresh(const std::vector<UnitViewData>& units) {
     }
 }
 
-UnitWidget* BattleBoardView::player() const {
+UnitWidget* BattleBoardView::player(const std::string& id) const {
     for (auto* piece : pieces_) {
-        if (piece->isAlly() && piece->isAlive()) return piece;
+        if (piece->isAlly() && piece->isAlive() && (id.empty() || id == piece->id())) return piece;
     }
     return nullptr;
 }
 
-void BattleBoardView::playPlayerAction(sbire::TargetType target, const std::string& targetId) {
-    auto* attacker = player();
+cocos2d::Vec2 BattleBoardView::allyPosition(const std::string& id) const {
+    auto* ally = player(id);
+    return ally ? ally->getPosition() : cocos2d::Vec2::ZERO;
+}
+
+void BattleBoardView::playPlayerAction(sbire::TargetType target, const std::string& targetId,
+                                       const std::string& sourceId) {
+    auto* attacker = player(sourceId);
     if (!attacker) return;
 
     if (target == sbire::TargetType::Enemy) {

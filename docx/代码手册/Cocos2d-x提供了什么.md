@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | 窗口、帧率、页面切换 | `Application`、`GLViewImpl`、`Director`、`Scene` | [AppDelegate](../../Classes/AppDelegate.cpp#L35) 配置画面，[各场景](scenes/README.md)根据整局阶段决定去哪一页 |
 | 文字、棋子、地砖、血条 | `Node`、`Label`、`Sprite`、`DrawNode`、`LayerColor` | [棋盘](../../Classes/ui/BattleBoardView.cpp#L35)、[棋子](../../Classes/ui/UnitWidget.cpp#L52)、[血条](../../Classes/ui/Bar.cpp#L26)决定内容、位置和比例 |
-| 主菜单、手牌、选敌 | `Menu`、`MenuItemLabel`、`EventDispatcher`、触摸和鼠标监听器 | [选择角色](../../Classes/scenes/MainMenuScene.cpp#L80)、[选牌](../../Classes/ui/CardWidget.cpp#L189)、[命中敌人](../../Classes/ui/BattleBoardView.cpp#L212) |
+| 主菜单、手牌、选敌 | `Menu`、`MenuItemLabel`、`EventDispatcher`、触摸和鼠标监听器 | [选择角色](../../Classes/scenes/MainMenuScene.cpp#L84)、[选牌](../../Classes/ui/CardWidget.cpp#L189)、[命中敌人](../../Classes/ui/BattleBoardView.cpp#L224) |
 | 排队、飞牌、延迟转场 | `ActionManager`、`Scheduler`、`Sequence`、`Spawn`、`CallFunc` | [QueueView](../../Classes/ui/QueueView.cpp#L97) 编排动作，[BattleScene](../../Classes/scenes/BattleScene.cpp#L148) 选择结算时机 |
 | 对象创建、持有与释放 | `Ref`、`autorelease`、父子节点关系 | [HandView](../../Classes/ui/HandView.cpp#L84) 把同一个控件转交给队列 |
 | 插画、音效、用户偏好 | `FileUtils`、`TextureCache`、`UserDefault`，以及部分平台的 `AudioEngine` | [资源包选择和回退](../../Classes/services/ResourcePackManager.cpp#L183)、[平台音频分支](../../Classes/services/AudioService.cpp#L471)、[设置项和默认值](../../Classes/services/GameSettings.cpp#L29) |
@@ -91,8 +91,8 @@ BattleScene
 | 操作 | 项目怎样判断 |
 | --- | --- |
 | [按下手牌后移出牌面再松开](../../Classes/ui/CardWidget.cpp#L203) | 如果正常收到 `onTouchEnded` 且回调仍在，控件仍会调用回调。松手时没有再测边界。收到 `onTouchCancelled` 则只复位外观 |
-| [按下棋子后移开再松开](../../Classes/ui/BattleBoardView.cpp#L240) | 松手时重新命中测试。只有和按下时同一枚棋子才上报 ID。单纯悬停由另一个鼠标监听器处理 |
-| [点主菜单按钮](../../Classes/scenes/MainMenuScene.cpp#L48) | 引擎 [`Menu`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCMenu.cpp#L283) 激活选中项，[`MenuItem::activate`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCMenuItem.cpp#L100) 调用回调。[`CC_CALLBACK_1`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/base/ccMacros.h#L341) 用 `std::bind` 绑定对象和成员函数，留出一个参数接收发送者 |
+| [按下棋子后移开再松开](../../Classes/ui/BattleBoardView.cpp#L252) | 松手时重新命中测试。只有和按下时同一枚棋子才上报 ID。单纯悬停由另一个鼠标监听器处理 |
+| [点主菜单按钮](../../Classes/scenes/MainMenuScene.cpp#L49) | 引擎 [`Menu`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCMenu.cpp#L283) 激活选中项，[`MenuItem::activate`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCMenuItem.cpp#L100) 调用回调。[`CC_CALLBACK_1`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/base/ccMacros.h#L341) 用 `std::bind` 绑定对象和成员函数，留出一个参数接收发送者 |
 | [滚轮看地图](../../Classes/scenes/MapScene.cpp#L214)或[按 Esc 关闭设置](../../Classes/ui/SettingsDialog.cpp#L124) | 分别使用鼠标和键盘事件。滚动步长、上下限和关闭逻辑都在项目中 |
 
 ## 飞牌为什么能在动画结束时结算
@@ -133,7 +133,7 @@ sequenceDiagram
 ```
 
 - **谁让时间往前走？** [`Director`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/base/CCDirector.cpp#L132) 把动作管理器注册给 [`Scheduler`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/base/CCScheduler.cpp#L823)。[`Node::runAction`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCNode.cpp#L1456) 指定动作及其目标。[`ActionManager::update`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionManager.cpp#L440) 每帧把时间差 `dt` 传给动作。
-- **哪些同时做，哪些排先后？** [`Spawn`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInterval.cpp#L824) 同时推进移动、缩放和透明度。`EaseCubicActionOut` 让移动在靠近终点时减速。[`Sequence`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInterval.cpp#L353) 让飞入先完成，随后 [`CallFunc`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInstant.cpp#L415) 执行回调。真正弹出队首、执行牌效的是项目的 [`BattleEngine::resolveNextCard`](../../Classes/core/BattleEngine.cpp#L115)。
+- **哪些同时做，哪些排先后？** [`Spawn`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInterval.cpp#L824) 同时推进移动、缩放和透明度。`EaseCubicActionOut` 让移动在靠近终点时减速。[`Sequence`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInterval.cpp#L353) 让飞入先完成，随后 [`CallFunc`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/2d/CCActionInstant.cpp#L415) 执行回调。真正弹出队首、执行牌效的是项目的 [`BattleEngine::resolveNextCard`](../../Classes/core/BattleEngine.cpp#L119)。
 - **快速战斗改了什么？** [队列动画](../../Classes/ui/QueueView.cpp#L22)的飞入和飞出各设为 0.20 秒，开启后各乘 [0.55](../../Classes/services/GameSettings.cpp#L117)，即各约 0.11 秒。修改的是指定动作的时长，伤害数值、结算次序和全局帧间隔保持不变。
 - **为何有时看不到飞出？** [`resolveCard`](../../Classes/scenes/BattleScene.cpp#L165) 发现战斗结束并成功写回后会直接清理队列。普通情况下才会[飞出、释放活动位、继续下一张](../../Classes/ui/QueueView.cpp#L111)。
 
@@ -196,12 +196,12 @@ sequenceDiagram
 
 | 平台 | 实际调用 |
 | --- | --- |
-| Windows | [`postWinMciSfx`](../../Classes/services/AudioService.cpp#L416) 调用 Cocos 的 [`FileUtils::fullPathForFilename`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/platform/CCFileUtils.cpp#L817) 求完整路径，再由项目的 [MCI 工作线程](../../Classes/services/AudioService.cpp#L127)处理播放命令，构建时链接 [`winmm`](../../CMakeLists.txt#L196) |
+| Windows | [`postWinMciSfx`](../../Classes/services/AudioService.cpp#L416) 调用 Cocos 的 [`FileUtils::fullPathForFilename`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/platform/CCFileUtils.cpp#L817) 求完整路径，再由项目的 [MCI 工作线程](../../Classes/services/AudioService.cpp#L127)处理播放命令，构建时链接 [`winmm`](../../CMakeLists.txt#L220) |
 | 非 Windows 条件分支 | [`CocosAudioEngine`](../../Classes/services/AudioService.cpp#L438) 是 `cocos2d::experimental::AudioEngine` 的别名，调用引擎的 [`play2d`](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/audio/include/AudioEngine.h#L134)。这里依据源码说明分支，未做跨平台运行验证 |
 
 ## 怎样在本机找到引擎源码
 
-[项目 CMake](../../CMakeLists.txt#L9) 通过 `COCOS2D_X_ROOT` 找到外部引擎目录，加载 `CocosBuildSet`，用 `add_subdirectory` 加入引擎核心。3.17.2 分支把[游戏程序链接到 `cocos2d`](../../CMakeLists.txt#L181)，并调用[引擎的构建辅助函数](../../CMakeLists.txt#L212)复制 DLL 和资源。[Win32 的资源文件实现](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/platform/win32/CCFileUtils-win32.cpp#L106)会使用 `Resources/`，所以分发图形版时要一起保留资源目录。
+[项目 CMake](../../CMakeLists.txt#L9) 通过 `COCOS2D_X_ROOT` 找到外部引擎目录，加载 `CocosBuildSet`，用 `add_subdirectory` 加入引擎核心。3.17.2 分支把[游戏程序链接到 `cocos2d`](../../CMakeLists.txt#L205)，并调用[引擎的构建辅助函数](../../CMakeLists.txt#L236)复制 DLL 和资源。[Win32 的资源文件实现](https://github.com/cocos2d/cocos2d-x/blob/cocos2d-x-3.17.2/cocos/platform/win32/CCFileUtils-win32.cpp#L106)会使用 `Resources/`，所以分发图形版时要一起保留资源目录。
 
 在仓库根目录打开 PowerShell，`$build` 换成[配置游戏](../../README.md#构建与启动)时 `-B` 指向的目录。以下命令只读已有的 CMake 缓存和源码。
 

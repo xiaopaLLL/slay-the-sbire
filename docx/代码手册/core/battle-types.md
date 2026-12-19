@@ -70,7 +70,7 @@ flowchart TD
 
 ## Intent 敌人意图
 
-具体敌人规划 `Intent` 后把它保存在 `Enemy` 里。界面调用 `describe()` 把它显示出来，引擎到敌方阶段按 `kind` 和相应数值执行。攻击预览包含传入的力量，实际扣血由引擎调用 `Actor::takeDamage()` 后得出。[意图的刷新和执行](../data/enemy.md#什么时候刷新什么时候执行) · [执行动作](../../../Classes/core/BattleEngine.cpp#L314)
+具体敌人规划 `Intent` 后把它保存在 `Enemy` 里。界面调用 `describe()` 把它显示出来，引擎到敌方阶段按 `kind` 和相应数值执行。攻击预览包含传入的力量，实际扣血由引擎调用 `Actor::takeDamage()` 后得出。[意图的刷新和执行](../data/enemy.md#什么时候刷新什么时候执行) · [执行动作](../../../Classes/core/BattleEngine.cpp#L329)
 
 ```cpp
 // Intent 的数据字段
@@ -91,4 +91,4 @@ std::string label;
 
 ## 回合规则常量
 
-`kEnergyPerTurn`、`kCardsPerTurn`、`kMaxHandSize` 都是 `constexpr int`。玩家回合开始时，Engine 把能量设为 `3`，尝试抽 `5` 张牌。`Deck` 每抽一张前检查手牌数，达到 `10` 张就停。[常量定义](../../../Classes/core/BattleTypes.h#L124) · [回合开始](../../../Classes/core/BattleEngine.cpp#L50) · [抽牌上限](../../../Classes/core/Deck.cpp#L30)
+`kEnergyPerTurn`、`kCardsPerTurn`、`kMaxHandSize` 都是 `constexpr int`。玩家回合开始时，Engine 把能量设为 `3`，尝试抽 `5` 张牌。`Deck` 每抽一张前检查手牌数，达到 `10` 张就停。[常量定义](../../../Classes/core/BattleTypes.h#L124) · [回合开始](../../../Classes/core/BattleEngine.cpp#L49) · [抽牌上限](../../../Classes/core/Deck.cpp#L30)

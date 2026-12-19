@@ -13,9 +13,9 @@
 ## 选中敌人的判定
 
 1. 场景在选中可用单敌牌时调用 `setEnemyTargeting(true)`。没有进入选敌模式也能悬停，只有进入选敌模式后才接受目标点击。
-2. [棋盘监听器](../../../Classes/ui/BattleBoardView.cpp#L220) 把触摸转到棋盘局部坐标。`hitTest` 跳过己方，`UnitWidget::containsPoint` 跳过死者，检查底座和立绘区域，并补偿攻击时主体的位移。头顶信息条不在该矩形里。
+2. [棋盘监听器](../../../Classes/ui/BattleBoardView.cpp#L232) 把触摸转到棋盘局部坐标。`hitTest` 跳过己方，`UnitWidget::containsPoint` 跳过死者，检查底座和立绘区域，并补偿攻击时主体的位移。头顶信息条不在该矩形里。
 3. 按下记录 `pressed_`，移动更新 `hovered_`。松开仍命中原棋子才触发 `onEnemyClick(piece->id())`。取消触摸或退出选敌会清掉按压状态。最终由引擎再次校验敌人存活。
-4. 引擎出队时还可能改选。[`playPlayerAction`](../../../Classes/ui/BattleBoardView.cpp#L155) 对单敌目标按**实际返回的实例 ID** 找棋子。自身牌播放翻转。控件保留 `AllEnemies` 的表现分支，当前连击由引擎直接处理，牌库没有用此目标类型的牌。
+4. 引擎出队时还可能改选。[`playPlayerAction`](../../../Classes/ui/BattleBoardView.cpp#L166) 对单敌目标按**实际返回的实例 ID** 找棋子。自身牌播放翻转。控件保留 `AllEnemies` 的表现分支，当前连击由引擎直接处理，牌库没有用此目标类型的牌。
 
 ## 为什么一次刷新只看到一种受击反馈
 

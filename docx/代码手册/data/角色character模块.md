@@ -81,7 +81,7 @@ std::string characterResourceKey(CharacterId id);
 
 ## 守灯人的护盾怎样保留
 
-下图沿着[开战遗物](遗物模块relic.md#具体遗物)和[玩家回合开始](../../../Classes/core/BattleEngine.cpp#L50)两个时机，追踪同一个玩家的护盾。
+下图沿着[开战遗物](遗物模块relic.md#具体遗物)和[玩家回合开始](../../../Classes/core/BattleEngine.cpp#L49)两个时机，追踪同一个玩家的护盾。
 
 ```mermaid
 flowchart TD
@@ -113,4 +113,4 @@ flowchart TD
 
 - 开局时，`RunState::startNewRun()` 读取角色定义，用 `maxHp` 设置当前和最大生命，复制 `startingDeck`，再加入 `startingRelic`。[RunState.cpp](../../../Classes/run/RunState.cpp#L25) · [整局进度](../run/run-state.md)
 - `CardLibrary::startingDeck(CharacterId character)` 读取同一份 `startingDeck` 并返回 `std::vector<std::string>`。[CardLibrary.cpp](../../../Classes/data/CardLibrary.cpp#L28) · [卡牌模块](卡牌card模块.md)
-- `mechanicText` 用于展示「守灯」的说明。保留一半护盾的规则由 `BattleEngine::beginPlayerTurn()` 执行，从第二回合开始生效。[BattleEngine.cpp](../../../Classes/core/BattleEngine.cpp#L50)
+- `mechanicText` 用于展示「守灯」的说明。保留一半护盾的规则由 `BattleEngine::beginPlayerTurn()` 执行，从第二回合开始生效。[BattleEngine.cpp](../../../Classes/core/BattleEngine.cpp#L49)

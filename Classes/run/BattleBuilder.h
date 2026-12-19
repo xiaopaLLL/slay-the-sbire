@@ -15,7 +15,8 @@ class RunState;
 BattleSetup makeBattleSetup(const RunState& run, const Encounter& encounter, std::uint32_t seed);
 
 // 正式进入战斗使用这个入口。准备不完整时返回空指针，调用方仍可保留原来的房间。
+// 传入队友时用两份个人进度和同一份遭遇开局。
 std::unique_ptr<BattleEngine> createBattle(const RunState& run, const Encounter& encounter,
-                                           std::uint32_t seed);
+                                           std::uint32_t seed, const RunState* teammate = nullptr);
 
 }  // namespace sbire

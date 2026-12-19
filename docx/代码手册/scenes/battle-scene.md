@@ -67,7 +67,7 @@ sequenceDiagram
 | 队列还有牌 | 只登记 `pendingEndTurn_`，拒绝后续新牌 | 继续飞牌，最后一次飞出后 `processQueue` 在空队列上再推进一次，读 `endTurnExecuted` |
 | 有牌排队，但其中一张已经致胜 | 引擎取消后续记录、清结束请求 | 直接结算并清表现队列，不会再进入敌方行动 |
 
-**敌方动画读取刷新前的棋子快照。** 此时引擎已经结算完行动，可能已规划下一轮意图。`playEnemyActions` 先按画面上一次记录的存活与意图启动动作，再刷新状态。毒死、玩家中途倒下等情况下，动画并非逐条回放规则事件。核对实际伤害和出手顺序请看 [`beginEnemyTurn`](../../../Classes/core/BattleEngine.cpp#L268) 和 `BattleState::log()`。
+**敌方动画读取刷新前的棋子快照。** 此时引擎已经结算完行动，可能已规划下一轮意图。`playEnemyActions` 先按画面上一次记录的存活与意图启动动作，再刷新状态。毒死、玩家中途倒下等情况下，动画并非逐条回放规则事件。核对实际伤害和出手顺序请看 [`beginEnemyTurn`](../../../Classes/core/BattleEngine.cpp#L285) 和 `BattleState::log()`。
 
 ## 一场战斗怎样只离开一次
 

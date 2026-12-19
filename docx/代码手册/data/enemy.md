@@ -70,7 +70,7 @@ flowchart TD
 ```
 
 1. 开战遗物之后、首轮抽牌之前规划一次。每张牌完成牌效、遗物、弃牌和连击后再刷新。进入下一轮时在处理护盾和补牌后刷新。
-2. [敌方阶段](../../../Classes/core/BattleEngine.cpp#L268)先结算所有敌人的中毒，随后存活者按原顺序行动。中毒跨过半血线不会立刻重算意图。敌人施给玩家的毒要等下一次玩家收尾才发作。
-3. [执行意图](../../../Classes/core/BattleEngine.cpp#L314)时 `Attack` 逐段加力量，`AttackDefend` 只打一次再加盾，`Heal` 可以附带盾。`advanceIntent` 在整个动作后调用一次。
+2. [敌方阶段](../../../Classes/core/BattleEngine.cpp#L285)先结算所有敌人的中毒，随后存活者按原顺序行动。中毒跨过半血线不会立刻重算意图。敌人施给玩家的毒要等下一次玩家收尾才发作。
+3. [执行意图](../../../Classes/core/BattleEngine.cpp#L329)时 `Attack` 逐段加力量，`AttackDefend` 只打一次再加盾，`Heal` 可以附带盾。`advanceIntent` 在整个动作后调用一次。
 
 [灰烬狼测试](../../../tests/test_battle.cpp#L159)未带余烬灯，需要两张「防御」才能跨过 6 盾。守灯人正常开战有 5 盾，第一张就触发变招。

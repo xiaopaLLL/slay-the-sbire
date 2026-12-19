@@ -1,6 +1,6 @@
 # slay-the-sbire
 
-《程序设计范式》四人课程项目。当前可玩版本是单机卡组构筑冒险，使用 C++17 和 Cocos2d-x 3.17.2。玩家在「灰烬回廊」选路，通过战斗调整牌组，在宝箱和精英战中收集遗物，击败本章首领。
+《程序设计范式》四人课程项目。支持单机与双人局域网合作，使用 C++17 和 Cocos2d-x 3.17.2。玩家在「灰烬回廊」选路，通过战斗调整牌组，在宝箱和精英战中收集遗物，击败本章首领。
 
 **[从 core 开始读代码](docx/代码手册/core/README.md)** · [完整代码手册](docx/代码手册/README.md) · [近期变更与验证结果](docx/代码手册/源码复核.md) · [项目文档目录](docs/README.md)
 
@@ -8,7 +8,9 @@
 
 ## 当前怎么玩
 
-从主菜单直接选择角色。先点起点，再选高亮的下一站。滚轮可上下浏览分支路线。地图包含 15 行房间，前后另有起点和首领，第 9 行为宝箱，第 15 行为营火。
+**双人**在主菜单点「双人合作 · 局域网」。一人建房，另一人输入房主的 IPv4 和端口（默认 `32172`）。两人选角、准备，由房主开始。可以选同一角色。[建房、打牌与通关步骤](docs/联机/08-运行与验收.md)
+
+**单机**从主菜单直接选择角色。先点起点，再选高亮的下一站。滚轮可上下浏览分支路线。地图包含 15 行房间，前后另有起点和首领，第 9 行为宝箱，第 15 行为营火。
 
 | 角色 | 初始生命 | 开战遗物 | 每回合的特点 |
 | --- | ---: | --- | --- |
@@ -42,6 +44,10 @@ cmake --build build/local --config Release --parallel 2 -- /p:CL_MPCount=2
 # 单场战斗与整局测试
 .\build\local\Release\core_tests.exe
 .\build\local\Release\run_tests.exe
+.\build\local\Release\coop_tests.exe
+
+# 本机开两个独立进程，测试局域网协议和整章通关
+.\scripts\test-coop.ps1 -BuildDir build/local
 
 # 无窗口运行，第一条手动，后两条自动
 .\build\local\Release\sbire_console.exe
@@ -62,18 +68,19 @@ cmake --build build/local --config Release --parallel 2 -- /p:CL_MPCount=2
 | 调角色、牌池、遗物和敌人 | [data](Classes/data) 和 [CardFactory](Classes/core/CardFactory.cpp) | [内容定义](docx/代码手册/data/README.md) |
 | 改地图、遭遇、进度和奖励 | [run](Classes/run) | [整局流程](docx/代码手册/run/README.md) |
 | 追踪界面点击、动画和规则结算 | [BattleScene](Classes/scenes/BattleScene.cpp) · [BattleEngine](Classes/core/BattleEngine.cpp) | [前后端如何连接](docx/代码手册/前后端如何连接.md) · [Cocos2d-x 提供了什么](docx/代码手册/Cocos2d-x提供了什么.md) |
-| 查两端输入和页面跳转 | [scenes](Classes/scenes) · [console](Classes/console) | [七个场景](docx/代码手册/scenes/README.md) · [ActRunner](docx/代码手册/run/act-runner.md) |
+| 改双人玩法、房间和同步 | [coop](Classes/coop) · [net](Classes/net) · [CoopScene](Classes/scenes/CoopScene.cpp) | [出牌调用链与消息](docs/联机/09-代码与消息.md) |
+| 查单机输入和页面跳转 | [scenes](Classes/scenes) · [console](Classes/console) | [七个场景](docx/代码手册/scenes/README.md) · [ActRunner](docx/代码手册/run/act-runner.md) |
 | 查手牌、棋盘、日志和动画 | [ui](Classes/ui) | [控件关系](docx/代码手册/ui/README.md) |
 | 换素材、调声音和设置 | [services](Classes/services) · [资源包](Resources/packs/README.md) | [设置、资源与音频](docx/代码手册/services/README.md) |
 | 验证修改 | [tests](tests) · [scripts](scripts) · [CMake](CMakeLists.txt) | [改动检查](docx/代码手册/改动检查.md) |
 
 ## 双人联机设计
 
-[双人联机设计](docs/联机/README.md)的交付目标是**两台设备在局域网共同打完一章**。允许重复选角、悬停展示单张手牌和共享阶段自由出牌。局内保留两份构筑，断线不能续玩。见[规则决策表](docs/联机/README.md#规则决策表)、[工作量估算](docs/联机/05-架构重构方案.md#工程量与简化方案)、[双人功能方案](docs/联机/06-双人联机功能方案.md)和[整章通关验收](docs/联机/07-整章进度与通关.md#两台电脑怎样验收通关)。当前可运行版本仍为单机。
+[双人局域网合作](docs/联机/README.md)支持从建房到首领战的完整一章。两人可以自由交错出牌，悬停只会展示当前一张。双方独立构筑，共同投票选路、分配遗物、在营火互相照料。开局后中断无法续玩。[13 项规则](docs/联机/README.md#规则决策表) · [运行与双机验收](docs/联机/08-运行与验收.md) · [代码与消息](docs/联机/09-代码与消息.md)
 
 ## 课程范围与资料
 
-课程选题包含局域网双人合作。当前 `Classes/net/` 仅预留目录，尚无联机、冒险存档或排行榜。设置可以保存，卡牌与敌人从 C++ 内容库加载。[2026-12-09 的归档](archive/README.md)保留了守灯人与焚香师的历史版本，不参与当前构建。
+当前只支持两名玩家手动连接，没有互联网匹配、冒险存档或排行榜。设置可以保存，卡牌与敌人从 C++ 内容库加载。[2026-12-09 的归档](archive/README.md)保留了守灯人与焚香师的历史版本，不参与当前构建。
 
 团队的[第三方与 AI 声明](docs/06-第三方与AI声明.md)区分了实际依赖与早期选型。[AI 使用记录](docs/ai-logs/)按日期存放。提交前还需由素材提供者核对资源来源与许可，成员核对各自负责的代码与记录。
 

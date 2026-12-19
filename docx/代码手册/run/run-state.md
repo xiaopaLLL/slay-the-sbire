@@ -53,8 +53,8 @@ flowchart TD
 | [setHp](../../../Classes/run/RunState.cpp#L51) | 给出最终生命，战后由结算函数调用 | 将生命限制在零和上限之间。单独调用没有结算防重检查 |
 | [restHealAmount](../../../Classes/run/RunState.cpp#L64) | 预览营火可恢复量 | 只计算，取基础恢复量与缺失生命的较小值。基础量为上限的 30% 向下取整，至少一点 |
 | [heal](../../../Classes/run/RunState.cpp#L56) | 实际恢复生命 | 只接受正增量，最多回满 |
-| [addCard](../../../Classes/run/RunState.cpp#L87) | 追加能由工厂创建的卡牌 | 保存 ID 并累计新增张数，允许同名牌 |
-| [addRelic](../../../Classes/run/RunState.cpp#L101) | 加入已登记且[尚未持有](../../../Classes/run/RunState.cpp#L122)的遗物 | 按获得顺序保存 ID。若有永久生命加成，同时增加上限和当前生命，缺失量不变 |
+| [addCard](../../../Classes/run/RunState.cpp#L92) | 追加能由工厂创建的卡牌 | 保存 ID 并累计新增张数，允许同名牌 |
+| [addRelic](../../../Classes/run/RunState.cpp#L106) | 加入已登记且[尚未持有](../../../Classes/run/RunState.cpp#L127)的遗物 | 按获得顺序保存 ID。若有永久生命加成，同时增加上限和当前生命，缺失量不变 |
 
 `addCard` 和 `addRelic` 只判断内容能否加入进度。[会话](game-session.md#候选领取与防止重复点击)先验证阶段和候选，写入成功才清空这一批选项。这样既允许整局里有同名牌，又能阻止同一场奖励重复领取。
 
@@ -75,7 +75,7 @@ flowchart TD
 | `relics_` | [relics()](../../../Classes/run/RunState.h#L67) | 清空旧列表后登记初始遗物，同一 ID 只保留一次 |
 | `cardsAdded_` | [cardsAdded()](../../../Classes/run/RunState.h#L79) | 从零累计成功追加的牌，初始牌不计入 |
 | `battlesWon_` | [battlesWon()](../../../Classes/run/RunState.h#L84) | 从零累计胜利，包含首领战 |
-| `settledBattleNodes_` | [内部集合](../../../Classes/run/RunState.h#L104) | 新局清空，同时记录已结算的胜利和败北 |
+| `settledBattleNodes_` | [内部集合](../../../Classes/run/RunState.h#L105) | 新局清空，同时记录已结算的胜利和败北 |
 
 [初始牌组](../../../Classes/run/RunState.cpp#L38)直接从角色模板复制，绕过了 `addCard` 的逐张检查。若初始牌数与组装结果不同，检查[未能创建的 ID](battle-builder.md#最容易漏掉的失败路径)。
 

@@ -25,7 +25,7 @@ flowchart TD
 
 ## Relic
 
-`Relic` 是遗物的基类。具体遗物提供 ID、名称、说明及触发类型，并重写需要的回调。战斗引擎在对应时机按遗物获得顺序调用回调。[Relic.h](../../../Classes/core/Relic.h#L14) · [回调分发](../../../Classes/core/BattleEngine.cpp#L383)
+`Relic` 是遗物的基类。具体遗物提供 ID、名称、说明及触发类型，并重写需要的回调。战斗引擎在对应时机按遗物获得顺序调用回调。[Relic.h](../../../Classes/core/Relic.h#L15) · [回调分发](../../../Classes/core/BattleEngine.cpp#L416)
 
 | 接口 | 输入 | 输出 | 功能 |
 | --- | --- | --- | --- |
@@ -51,21 +51,22 @@ public:
     // 基类回调默认是空实现，参数名写在注释里供阅读，具体遗物按需重写。
 
     // 开战时调用，在敌人规划初始意图和玩家首次抽牌之前。
-    virtual void onBattleStart(BattleState& /*state*/) {}
+    virtual void onBattleStart(BattleState& /*state*/, BattlePlayer& /*owner*/) {}
 
     // 卡牌效果结算后、该牌进入弃牌堆前调用。
     // card 是打出的牌，targetId 是本次结算传入的目标 ID，可以为空。
-    virtual void onCardPlayed(BattleState& /*state*/, const Card& /*card*/,
+    virtual void onCardPlayed(BattleState& /*state*/, BattlePlayer& /*owner*/,
+                              const Card& /*card*/,
                               const std::string& /*targetId*/) {}
 
     // 玩家结束回合时调用，在弃置手牌之后、结算玩家中毒之前。
-    virtual void onTurnEnd(BattleState& /*state*/) {}
+    virtual void onTurnEnd(BattleState& /*state*/, BattlePlayer& /*owner*/) {}
 };
 ```
 
 ## 引擎如何选择回调
 
-[BattleEngine::triggerRelics](../../../Classes/core/BattleEngine.cpp#L383) 按获得顺序遍历遗物，用引擎传入的事件选择同名回调。它没有调用 `relic->trigger()` 做筛选。新增战斗遗物时要重写对应的虚函数，只改 `trigger()` 的返回值不会让效果生效。获得时立即生效的「灰烬护符」由 `RunState::addRelic()` 单独处理。
+[BattleEngine::triggerRelics](../../../Classes/core/BattleEngine.cpp#L416) 按获得顺序遍历持有者的遗物。回调通过 `BattlePlayer& owner` 读写本人状态，甲的发条心脏只给甲抽牌。引擎用传入的事件选择同名回调。它没有调用 `relic->trigger()` 做筛选。新增战斗遗物时要重写对应的虚函数，只改 `trigger()` 的返回值不会让效果生效。获得时立即生效的「灰烬护符」由 `RunState::addRelic()` 单独处理。
 
 ## 具体遗物
 
@@ -143,7 +144,7 @@ flowchart TD
 | `name()` | 无 | `std::string` | 返回「灰烬护符」。 |
 | `description()` | 无 | `std::string` | 返回「获得时：最大生命 +8。」 |
 | `trigger()` | 无 | `RelicTrigger` | 返回 `RelicTrigger::Passive`。 |
-| [relicMaxHpBonus](../../../Classes/data/RelicLibrary.cpp#L182) | `const std::string& id` | `int` | 遗物库对 `ash_charm` 返回 `8`。获得时由 `RunState::addRelic()` 应用加成，当前生命和最大生命各增加 8 点。[获得遗物](../../../Classes/run/RunState.cpp#L101) |
+| [relicMaxHpBonus](../../../Classes/data/RelicLibrary.cpp#L182) | `const std::string& id` | `int` | 遗物库对 `ash_charm` 返回 `8`。获得时由 `RunState::addRelic()` 应用加成，当前生命和最大生命各增加 8 点。[获得遗物](../../../Classes/run/RunState.cpp#L106) |
 
 ## RelicLibrary
 
@@ -169,4 +170,4 @@ int relicMaxHpBonus(const std::string& id);
 
 [`GameSession::prepareRelics`](../../../Classes/run/GameSession.cpp) 从全部五件中剔除已持有 ID 后洗牌。初始遗物没有专属限制，另一名角色仍可能获得它。精英胜利时即准备遗物，但要先选牌或跳过，才能调用 `claimRelic`。宝箱可以直接离开。
 
-- `RunState` 保存整局拥有的遗物 ID，初始遗物来自 `CharacterDef::startingRelic`。开战时，`BattleBuilder` 用 `createRelic(id)` 为本场战斗创建遗物对象。[开局初始化](../../../Classes/run/RunState.cpp#L25) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L51)
+- `RunState` 保存整局拥有的遗物 ID，初始遗物来自 `CharacterDef::startingRelic`。开战时，`BattleBuilder` 用 `createRelic(id)` 为本场战斗创建遗物对象。[开局初始化](../../../Classes/run/RunState.cpp#L25) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L40)

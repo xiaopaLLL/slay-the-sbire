@@ -67,6 +67,11 @@ int RunState::restHealAmount() const {
 }
 
 bool RunState::settleBattle(int nodeId, const BattleState& battle) {
+    return !battle.cooperative() && settleBattle(nodeId, battle, 0);
+}
+
+bool RunState::settleBattle(int nodeId, const BattleState& battle, int seat) {
+    if (seat < 0 || seat >= battle.playerCount()) return false;
     const auto phase = battle.phase();
     if (nodeId < 0 || (phase != BattlePhase::Victory && phase != BattlePhase::Defeat)) {
         return false;
@@ -77,7 +82,7 @@ bool RunState::settleBattle(int nodeId, const BattleState& battle) {
     if (!settledBattleNodes_.insert(nodeId).second) {
         return false;
     }
-    setHp(battle.player().hp());
+    setHp(battle.participant(seat).actor.hp());
     if (phase == BattlePhase::Victory) {
         ++battlesWon_;
     }

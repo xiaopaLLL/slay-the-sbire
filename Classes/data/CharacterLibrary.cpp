@@ -13,7 +13,7 @@ namespace sbire {
 namespace {
 
 // 角色静态数据：生命、初始牌组、机制说明、初始遗物。
-// 当前只有守灯人；完整版双角色数据在归档中。
+// 单机与双人选角共用这两份配置，同角色的战斗状态各自创建。
 const std::vector<CharacterDef>& buildCharacters() {
     static const std::vector<CharacterDef> kCharacters = {
         {

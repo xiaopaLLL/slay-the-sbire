@@ -38,11 +38,16 @@ public:
     const std::vector<std::shared_ptr<Card>>& hand() const {
         return hand_;
     }
+    // 同一副本重洗后再入手也换编号，旧选择不能意外打出新手牌。
+    int entryAt(int index) const { return entries_.at(index); }
+
     std::shared_ptr<Card> takeFromHand(int index);  // 移出手牌并交给调用方暂存。
 
     void moveToDiscard(std::shared_ptr<Card> card);  // 将引擎交回的卡牌放入弃牌堆。
 
 private:
+    std::vector<int> entries_;
+    int nextEntry_ = 1;
     std::vector<std::shared_ptr<Card>> drawPile_;  // 从末尾取牌
     std::vector<std::shared_ptr<Card>> hand_;         // 按当前顺序展示和选择
     std::vector<std::shared_ptr<Card>> discardPile_; // 保存结算完或被弃掉的牌

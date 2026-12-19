@@ -4,6 +4,8 @@
 
 ## 单场战斗总图
 
+单机和双人合作共用一个引擎。先按下文了解单机队列，再对照[双人确认顺序](../../../docs/联机/09-代码与消息.md#先从一次出牌读起)。合作模式按座位选择玩家，所有存活玩家都结束后才换轮。
+
 **`BattleEngine` 决定下一步，`BattleState` 保存本场战况。** 先记住三件事。开战时引擎拿到一份全新的状态。打牌时先入队，牌效留到出队时执行。只有收到结束请求、处理完待结算牌且战斗仍在继续，才会换回合。
 
 [看对象归属](#先分清-engine-和-state) · [追一张牌的目标](#出牌从受理到生效) · [查一次伤害](#扣血和判定胜负由谁负责) · [查最后一张牌与结束请求](#结束回合与出牌队列怎样衔接)
@@ -14,8 +16,8 @@
 
 ```mermaid
 flowchart TD
-    Start["BattleEngine::start 建立 BattleState"] --> First["洗牌，触发开战遗物，规划意图"]
-    First --> Begin["准备首轮能量和手牌"]
+    Start["BattleEngine::start 建立 BattleState"] --> First["洗牌，触发开战遗物"]
+    First --> Begin["准备首轮能量和手牌，刷新敌人意图"]
     Begin --> Input{"玩家请求"}
     Input -->|"出牌"| Gate{"通过出牌校验？"}
     Gate -->|"否"| Bad["返回原因，手牌和能量不变"]
@@ -83,11 +85,11 @@ flowchart TD
 
 - **能否接收新请求？** 引擎只在玩家阶段接收请求。已登记结束回合时，仍能推进队列，但不能继续出牌或重复请求结束。出牌还要[校验手牌、能量和目标](battle-engine.md#出牌和结束回合如何受理)，失败时不会扣费或移牌。
 - **队列为空会自动换回合吗？** 只有收到结束请求才会收尾。没有待办时，推进不会改变战况。队列里还有牌时，只要没登记结束请求，仍可继续提交合法的出牌请求。[看等待标记怎样变化](#结束回合与出牌队列怎样衔接)
-- **引擎先检查哪一方？** 每次[检查胜负](../../../Classes/core/BattleEngine.cpp#L423)都先查敌人是否全灭。全灭就判胜，否则再看玩家是否倒下。双方都还有存活单位时，战斗继续。
+- **引擎先检查哪一方？** 每次[检查胜负](../../../Classes/core/BattleEngine.cpp#L456)都先查敌人是否全灭。全灭就判胜，否则再看玩家是否倒下。双方都还有存活单位时，战斗继续。
 
-**敌人行动可能中途停止。** 引擎在[玩家回合收尾后](../../../Classes/core/BattleEngine.cpp#L259)和[每名敌人行动后](../../../Classes/core/BattleEngine.cpp#L294)检查胜负。玩家倒下，剩余敌人就不再行动。进入敌方阶段后，[先统一结算敌方中毒](../../../Classes/core/BattleEngine.cpp#L271)，再遍历存活敌人。若最后一名敌人被毒死，这一轮玩家不会再挨打。
+**敌人行动可能中途停止。** 引擎在[玩家回合收尾后](../../../Classes/core/BattleEngine.cpp#L276)和[每名敌人行动后](../../../Classes/core/BattleEngine.cpp#L311)检查胜负。玩家倒下，剩余敌人就不再行动。进入敌方阶段后，[先统一结算敌方中毒](../../../Classes/core/BattleEngine.cpp#L288)，再遍历存活敌人。若最后一名敌人被毒死，这一轮玩家不会再挨打。
 
-双方仍有存活单位时，引擎才[进入下一轮](../../../Classes/core/BattleEngine.cpp#L307)，处理[玩家护盾](../data/角色character模块.md#守灯人的护盾怎样保留)、恢复能量、让 `Deck` [补充手牌](deck.md#开战和抽牌)，再让存活的 `Enemy` [重新规划意图](../data/enemy.md#什么时候刷新什么时候执行)。
+双方仍有存活单位时，引擎才[进入下一轮](../../../Classes/core/BattleEngine.cpp#L322)，处理[玩家护盾](../data/角色character模块.md#守灯人的护盾怎样保留)、恢复能量、让 `Deck` [补充手牌](deck.md#开战和抽牌)，再让存活的 `Enemy` [重新规划意图](../data/enemy.md#什么时候刷新什么时候执行)。
 
 ## 按总图查专题
 
@@ -144,7 +146,7 @@ flowchart TD
 | 还有哪些牌在排队 | `engine.playQueue()` |
 | 是否有等待执行的结束回合请求 | `engine.hasPendingEndTurn()` |
 
-[引擎持有的成员](../../../Classes/core/BattleEngine.h#L92) · [战斗状态里的成员](../../../Classes/core/BattleState.h#L140)
+[引擎持有的成员](../../../Classes/core/BattleEngine.h#L92) · [战斗状态里的成员](../../../Classes/core/BattleState.h#L139)
 
 ## 出牌从受理到生效
 
@@ -184,9 +186,9 @@ sequenceDiagram
     E->>S: 刷新意图并检查胜负
 ```
 
-- **提交时**，单体敌人牌选中了无效或已倒下的目标，引擎会[拒绝出牌](../../../Classes/core/BattleEngine.cpp#L98)。[请求回执](battle-types.md#commandresult-请求回执)中的 `ok` 只说明请求是否通过。
-- **出队时**，如果原目标已失效，引擎会按列表顺序[改选第一个存活的敌人](../../../Classes/core/BattleEngine.cpp#L136)。同一张牌的多项效果和出牌遗物共用这次选定的 ID。要看实际目标，读 [CardPlayStepResult](battle-types.md#cardplaystepresult-单步结果) 的 `targetId`。
-- **若前一张牌已经结束战斗**，引擎[取消并弃掉剩余牌](../../../Classes/core/BattleEngine.cpp#L186)，这些牌不会再改选目标、执行牌效或触发出牌遗物。
+- **提交时**，单体敌人牌选中了无效或已倒下的目标，引擎会[拒绝出牌](../../../Classes/core/BattleEngine.cpp#L99)。[请求回执](battle-types.md#commandresult-请求回执)中的 `ok` 只说明请求是否通过。
+- **出队时**，如果原目标已失效，引擎会按列表顺序[改选第一个存活的敌人](../../../Classes/core/BattleEngine.cpp#L140)。同一张牌的多项效果和出牌遗物共用这次选定的 ID。要看实际目标，读 [CardPlayStepResult](battle-types.md#cardplaystepresult-单步结果) 的 `targetId`。
+- **若前一张牌已经结束战斗**，引擎[取消并弃掉剩余牌](../../../Classes/core/BattleEngine.cpp#L185)，这些牌不会再改选目标、执行牌效或触发出牌遗物。
 
 [连续两张牌指定同一目标的测试](../../../tests/test_battle.cpp#L504) · [一张牌怎样执行多项效果](效果effect.md#effect)
 
@@ -224,7 +226,7 @@ flowchart TD
 
 [中毒发作](../../../Classes/core/Actor.cpp#L89)按当前层数扣血，保留护盾，随后层数减一。[引爆](../../../Classes/core/Effect.cpp#L94)先消耗层数，再把伤害交给护盾抵扣。具体数值可以对照 [Actor 的受伤示例](战斗单位actor.md#受伤结算示例)。
 
-**同一张牌有多项效果时，某一项把敌人的生命降到零，接下来会怎样？** `Card` 继续按顺序调用其余效果，各效果自行判断能否作用于目标。引擎触发出牌遗物、弃牌、检查[灰烬舞者连击](battle-engine.md#第三张牌怎样触发连击)并刷新敌人意图，随后才做这张牌的[胜负检查](../../../Classes/core/BattleEngine.cpp#L182)。
+**同一张牌有多项效果时，某一项把敌人的生命降到零，接下来会怎样？** `Card` 继续按顺序调用其余效果，各效果自行判断能否作用于目标。引擎触发出牌遗物、弃牌、检查[灰烬舞者连击](battle-engine.md#第三张牌怎样触发连击)并刷新敌人意图，随后才做这张牌的[胜负检查](../../../Classes/core/BattleEngine.cpp#L181)。
 
 ## 结束回合与出牌队列怎样衔接
 
@@ -236,11 +238,11 @@ flowchart TD
 | `resolveNextCard()` 结算了最后一张牌 | 否 | 是 | 仍是本轮玩家阶段 |
 | 再调用一次 `resolveNextCard()`，执行已登记的请求 | 否 | 否 | 敌方行动完毕，进入下一轮玩家阶段 |
 
-如果提交 `endTurn()` 时队列本来就空，引擎会[当次执行收尾](../../../Classes/core/BattleEngine.cpp#L236)。表中后两行对应两次 `resolveNextCard()` 调用。结算最后一张牌的那次返回 `resolved = true`，下一次执行等待请求才返回 `endTurnExecuted = true`。
+如果提交 `endTurn()` 时队列本来就空，引擎会[当次执行收尾](../../../Classes/core/BattleEngine.cpp#L255)。表中后两行对应两次 `resolveNextCard()` 调用。结算最后一张牌的那次返回 `resolved = true`，下一次执行等待请求才返回 `endTurnExecuted = true`。
 
 [图形版](../../../Classes/scenes/BattleScene.cpp#L148)由飞入、飞出完成回调分步推进，队列空了还会[检查等待请求](../../../Classes/scenes/BattleScene.cpp#L154)。[控制台](../../../Classes/run/ActRunner.cpp#L167)通常用 `flushPlayQueue()` 连续推进。两端共用相同的结算规则。
 
-[登记请求](../../../Classes/core/BattleEngine.cpp#L229) · [执行等待请求](../../../Classes/core/BattleEngine.cpp#L193) · [对照测试](../../../tests/test_battle.cpp#L424)
+[登记请求](../../../Classes/core/BattleEngine.cpp#L248) · [执行等待请求](../../../Classes/core/BattleEngine.cpp#L192) · [对照测试](../../../tests/test_battle.cpp#L424)
 
 ## 后续加功能时怎样查
 

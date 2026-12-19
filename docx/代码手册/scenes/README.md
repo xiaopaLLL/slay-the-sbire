@@ -38,7 +38,7 @@ flowchart TD
 
 | 场景 | 从哪里读 | 事件和去向 |
 | --- | --- | --- |
-| [MainMenuScene](../../../Classes/scenes/MainMenuScene.cpp#L71) | 两个开始按钮分别绑定 `onStart` 和 `onStartDancer` | 调 `startNewRun` 选择守灯人或灰烬舞者。`settingsOpen_` 在弹窗期间拦截开始、重复设置和退出，创建失败或关闭时复位 |
+| [MainMenuScene](../../../Classes/scenes/MainMenuScene.cpp#L75) | 两个开始按钮分别绑定 `onStart` 和 `onStartDancer` | 调 `startNewRun` 选择守灯人或灰烬舞者。`settingsOpen_` 在弹窗期间拦截开始、重复设置和退出，创建失败或关闭时复位 |
 | [MapScene](../../../Classes/scenes/MapScene.cpp#L258) | `run()` 的生命、遗物和牌数，`map()` 的节点与可达列表 | 先查可见性，再调 `enterNode(id)`。成功后按 `Map / Battle / Rest / Treasure` 分流。起点刷新地图 |
 | [BattleScene](battle-scene.md) | 已经启动的引擎、遭遇名与首领标记 | 卡牌动画回调推动规则。战斗结束后先写回，再按会话阶段转场 |
 | [RewardScene](../../../Classes/scenes/RewardScene.cpp#L96) | `cardRewards()` 与 `relicRewards()` | 选牌或跳过后自动处理精英遗物。`finishChoice` 隐藏卡牌、更新数量并启用继续。`onContinue` 只在 `Map` 时换页 |

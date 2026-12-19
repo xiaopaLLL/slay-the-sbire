@@ -130,4 +130,4 @@ flowchart TD
 | `DrawEffect(count)` | `int count` | 构造 `DrawEffect` 对象 | 保存计划抽取的张数。 |
 | `kind()` | 无 | `EffectKind` | 返回 `EffectKind::Draw`。 |
 | [apply](../../../Classes/core/Effect.cpp#L120) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 使用本场牌堆和随机数抽牌，记录实际张数。抽牌堆耗尽时可洗回弃牌堆，手牌满或两堆都空时停止。[抽牌规则](../../../Classes/core/Deck.cpp#L27) |
-| [describe](../../../Classes/core/Effect.cpp#L126) | 无 | `std::string` | 显示计划抽取的张数。 |
+| [describe](../../../Classes/core/Effect.cpp#L128) | 无 | `std::string` | 显示计划抽取的张数。 |

@@ -20,7 +20,7 @@ UnitInfoBar* UnitInfoBar::create(const UnitViewData& data) {
 
 void UnitInfoBar::build(bool ally) {
     const float width = 158;
-    const float height = ally ? 48 : 68;
+    const float height = ally ? 48.0f : 68.0f;
     setContentSize(Size(width, height));
     setAnchorPoint(Vec2(0.5f, 0));
     setCascadeOpacityEnabled(true);
@@ -73,7 +73,7 @@ void UnitInfoBar::showStatus(const UnitViewData& data) {
     std::string text;
     Color4B color = kMuted;
     if (!data.alive) {
-        text = "已阵亡";
+        text = data.isAlly && data.id != "player" ? "已倒下 · 旁观" : "已阵亡";
     } else {
         if (data.block > 0) text += "盾 " + std::to_string(data.block);
         if (data.poison > 0) text += "  毒 " + std::to_string(data.poison);

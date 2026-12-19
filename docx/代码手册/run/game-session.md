@@ -6,7 +6,7 @@
 
 ## 跟一次地图点击
 
-[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L71)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L30) 重置进度、地图、引擎和待领奖励。该接口传零时随机开局。控制台[构造会话](../../../Classes/run/GameSession.cpp#L22)时使用指定种子，包括零。
+[主菜单](../../../Classes/scenes/MainMenuScene.cpp#L75)调用 [startNewRun](../../../Classes/run/GameSession.cpp#L30) 重置进度、地图、引擎和待领奖励。该接口传零时随机开局。控制台[构造会话](../../../Classes/run/GameSession.cpp#L22)时使用指定种子，包括零。
 
 [MapScene](../../../Classes/scenes/MapScene.cpp#L258) 先检查节点可见性。进入房间后，场景根据会话返回的阶段决定接下来显示什么。图中最重要的是 **写入访问标记的时机**。
 
