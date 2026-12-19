@@ -1,7 +1,6 @@
 #include "scenes/CoopScene.h"
 
 #include <random>
-#include <utility>
 
 #include "core/Relic.h"
 #include "data/CharacterLibrary.h"
@@ -20,6 +19,28 @@ using sbire::net::Link;
 using std::to_string;
 
 namespace {
+// 整行都可点击。选择身份只切换表单，确认之后才开始监听或连接。
+void roomOption(Node* parent, float y, const std::string& title, const std::string& hint,
+                const Color4B& color, Click click) {
+    auto image = [&](bool pressed) {
+        auto* row = Node::create();
+        row->setContentSize(Size(620, 104));
+        panel(row, 310, 52, 620, 104, pressed ? kPanelLight : kPanel);
+        panel(row, 2, 52, 4, 104, color);
+        line(row, 38, 70, title, 24, color)->setAnchorPoint(Vec2(0, 0.5f));
+        line(row, 38, 32, hint, 17, kText, 500)->setAnchorPoint(Vec2(0, 0.5f));
+        auto* arrow = DrawNode::create();
+        arrow->drawSegment(Vec2(570, 62), Vec2(580, 52), 1.5f, Color4F(color));
+        arrow->drawSegment(Vec2(580, 52), Vec2(570, 42), 1.5f, Color4F(color));
+        row->addChild(arrow);
+        return row;
+    };
+    auto* item = MenuItemSprite::create(image(false), image(true), [click](Ref*) { click(); });
+    auto* menu = Menu::create(item, nullptr);
+    menu->setPosition(640, y);
+    parent->addChild(menu);
+}
+
 ui::EditBox* input(Node* parent, float x, float y, float w, const std::string& value,
                    const char* hint, int maxLength, bool numeric = false) {
     panel(parent, x, y, w, 46, kCardBorder);
@@ -143,10 +164,13 @@ void CoopScene::rebuild() {
         button(content_, 640, 240, 232, "返回主菜单", [this] { returnToMenu(); });
     } else if (link_ == Link::Joining) {
         addTitle(content_, "正在加入房间", 442);
-        line(content_, 640, 370, address_ + "  ·  " + port_, 24);
+        line(content_, 640, 370, address_ + "  ·  " + joinForm_.port, 24);
         button(content_, 640, 264, 200, "取消连接", [this] { peer_.leave(); }, kMuted);
     } else if (link_ == Link::Idle || link_ == Link::Closed) {
-        showConnect();
+        if (entry_ == Entry::Choose)
+            showEntry();
+        else
+            showConnect();
     } else if (v.stage == Stage::Lobby) {
         showLobby(v);
     } else if (v.stage == Stage::Loading || v.stage == Stage::Battle) {
@@ -168,51 +192,90 @@ void CoopScene::rebuild() {
     }
 }
 
-void CoopScene::showConnect() {
+void CoopScene::selectEntry(Entry entry) {
+    if (leaving_ || (peer_.link() != Link::Idle && peer_.link() != Link::Closed))
+        return;
+    if (entry == Entry::Choose)
+        peer_.leave();  // 清除上一次连接失败的提示，保留两份表单。
+    entry_ = entry;
+    revision_ = -1;  // 下一帧再移除当前菜单，避免在点击回调中销毁控件。
+}
+
+void CoopScene::showEntry() {
     button(content_, 102, 673, 150, "返回主菜单", [this] { returnToMenu(); }, kMuted, 38, 17);
-    addTitle(content_, "双人合作", 628);
-    line(content_, 640, 581, "同一局域网  /  共同探索灰烬回廊", 18, kMuted);
-    panel(content_, 640, 358, 936, 364);
-    panel(content_, 640, 536, 936, 3, kCardBorder);
+    addTitle(content_, "双人合作", 583);
+    line(content_, 640, 534, "和同一局域网内的队友一起探索灰烬回廊", 18, kMuted);
+    roomOption(content_, 438, "创建房间", "担任房主，将房间地址和端口分享给队友。", kAccent,
+               [this] { selectEntry(Entry::Host); });
+    roomOption(content_, 302, "加入房间", "使用房主发来的地址和端口加入队伍。", kBlock,
+               [this] { selectEntry(Entry::Join); });
+    line(content_, 640, 152, "两人需使用同一版本。开局后一方退出或断线，本局将结束。", 17, kMuted);
+}
 
-    line(content_, 282, 476, "你的昵称", 19);
-    auto* name = input(content_, 498, 476, 302, nickname_, "1 到 12 个字", 12);
-    line(content_, 785, 476, "端口", 19);
-    auto* port = input(content_, 918, 476, 178, port_, "1 到 65535", 5, true);
-    panel(content_, 640, 420, 842, 1, kCardBorder);
-    panel(content_, 640, 315, 1, 158, kCardBorder);
-    line(content_, 410, 382, "我是房主", 21, kAccent);
-    paragraph(content_, 410, 320, 342, "先创建房间，再把大厅显示的本机地址与端口告诉队友。", 17,
-              kText);
-    line(content_, 871, 382, "加入队友", 21, kBlock);
-    auto* address = input(content_, 871, 320, 320, address_, "房主的 IPv4 地址", 15);
-
-    auto* feedback = line(content_, 640, 147, message_, 18, kDanger, 1080);
-    auto connect = [this, name, port, address, feedback](bool host) {
-        if (leaving_ || (peer_.link() != Link::Idle && peer_.link() != Link::Closed))
+void CoopScene::showConnect() {
+    const bool host = entry_ == Entry::Host;
+    auto* form = host ? &hostForm_ : &joinForm_;
+    const auto& color = host ? kAccent : kBlock;
+    const float portY = host ? 346.0f : 290.0f;
+    const float nameY = portY + (host ? 72.0f : 144.0f);
+    line(content_, 640, 592, host ? "创建房间" : "加入房间", 34, color);
+    line(content_, 640, 542,
+         host ? "建房后，大厅会显示可分享的地址和端口。" : "请填写房主分享的 IPv4 地址和端口。", 18,
+         kMuted);
+    const float top = nameY + 56;
+    const float bottom = portY - 176;
+    panel(content_, 640, (top + bottom) / 2, 620, top - bottom);
+    panel(content_, 640, top - 1, 620, 2, color);
+    line(content_, 456, nameY, "你的昵称", 19);
+    auto* name = input(content_, 714, nameY, 360, form->nickname, "1 到 12 个字", 12);
+    ui::EditBox* address = nullptr;
+    if (!host) {
+        line(content_, 456, portY + 72, "房主地址", 19);
+        address = input(content_, 714, portY + 72, 360, address_, "房主的 IPv4 地址", 15);
+    }
+    line(content_, 456, portY, host ? "房间端口" : "房主端口", 19);
+    auto* port = input(content_, 714, portY, 360, form->port, "1 到 65535", 5, true);
+    auto* feedback = line(content_, 640, portY - 58, message_, 17, kDanger, 590);
+    if (message_.empty()) {
+        feedback->setString(host ? "默认端口为 32172，若已被占用可更换。"
+                                 : "同一台电脑双开时，房主地址可填 127.0.0.1。");
+        feedback->setTextColor(kMuted);
+    }
+    auto save = [this, form, name, port, address] {
+        form->nickname = trimmed(name->getText());
+        form->port = trimmed(port->getText());
+        if (address)
+            address_ = trimmed(address->getText());
+    };
+    button(
+        content_, 102, 673, 150, "返回选择",
+        [this, save] {
+            save();
+            selectEntry(Entry::Choose);
+        },
+        kMuted, 38, 17);
+    auto connect = [this, host, form, save, feedback] {
+        if (leaving_ || entry_ == Entry::Choose ||
+            (peer_.link() != Link::Idle && peer_.link() != Link::Closed))
             return;
-        nickname_ = trimmed(name->getText());
-        address_ = trimmed(address->getText());
-        port_ = trimmed(port->getText());
+        save();
+        feedback->setTextColor(kDanger);
         int number = 0;
-        if (port_.size() <= 5 && port_.find_first_not_of("0123456789") == std::string::npos) {
-            for (char c : port_) number = number * 10 + c - '0';
+        const auto& digits = form->port;
+        if (digits.size() <= 5 && digits.find_first_not_of("0123456789") == std::string::npos) {
+            for (char c : digits) number = number * 10 + c - '0';
         }
         if (number <= 0 || number > 65535) {
             feedback->setString("端口应在 1 到 65535 之间");
             return;
         }
         if (host)
-            peer_.host(nickname_, number, std::random_device{}());
+            peer_.host(form->nickname, number, std::random_device{}());
         else
-            peer_.join(nickname_, address_, number);
+            peer_.join(form->nickname, address_, number);
         feedback->setString(peer_.message());
     };
-    button(content_, 410, 239, 262, "创建房间", [connect] { connect(true); });
-    button(content_, 871, 239, 262, "加入房间", [connect] { connect(false); }, kBlock);
-    line(content_, 640, 92,
-         "两人需使用同一版本并持续在线。中途退出或断线会结束本局，进度无法恢复。", 17, kMuted);
-    line(content_, 640, 54, "同一台电脑测试时，加入地址可填 127.0.0.1。", 15, kMuted);
+    button(content_, 640, portY - 116, 360, host ? "确认创建" : "确认加入", connect, color, 48, 20);
 }
 
 void CoopScene::showLobby(const View& v) {

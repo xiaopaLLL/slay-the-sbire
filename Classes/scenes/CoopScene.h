@@ -19,8 +19,15 @@ public:
 
 private:
     using View = sbire::coop::View;
+    enum class Entry { Choose, Host, Join };
+    struct RoomForm {
+        std::string nickname = "旅人";
+        std::string port = "32172";
+    };
 
     void rebuild();
+    void selectEntry(Entry entry);
+    void showEntry();
     void showConnect();
     void showLobby(const View& v);
     void showHeader(const View& v);
@@ -37,9 +44,10 @@ private:
     cocos2d::Node* content_ = nullptr;
     cocos2d::Node* confirmation_ = nullptr;
     sbireui::CoopBattleView* battle_ = nullptr;
-    std::string nickname_ = "旅人";
+    Entry entry_ = Entry::Choose;
+    RoomForm hostForm_;
+    RoomForm joinForm_;
     std::string address_;
-    std::string port_ = "32172";
     std::string message_;
     sbire::net::Link link_ = sbire::net::Link::Idle;
     int reportPage_ = -1;
