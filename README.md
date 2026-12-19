@@ -231,6 +231,7 @@ build\Release\run_tests.exe                           # 角色/地图/流程测�
 - 怪物难度与遭遇实现：[docs/24-怪物与难度实现说明.md](docs/24-怪物与难度实现说明.md)
 - 怪物图鉴与 Class 详情：[docs/25-怪物图鉴.md](docs/25-怪物图鉴.md)
 - BattleScene 与 BattleEngine 调用关系：[docs/27-BattleScene与BattleEngine调用关系.md](docs/27-BattleScene与BattleEngine调用关系.md)
+- 前端资源与内容接入：[docs/28-前端资源与内容接入.md](docs/28-前端资源与内容接入.md)
 - 完整版归档说明：[archive/README.md](archive/README.md)
 - 环境搭建：[docs/01-环境搭建.md](docs/01-环境搭建.md)
 - [Git 准则](docs/git/git规范.md)
