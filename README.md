@@ -67,6 +67,10 @@ cmake --build build/local --config Release --parallel 2 -- /p:CL_MPCount=2
 | 换素材、调声音和设置 | [services](Classes/services) · [资源包](Resources/packs/README.md) | [设置、资源与音频](docx/代码手册/services/README.md) |
 | 验证修改 | [tests](tests) · [scripts](scripts) · [CMake](CMakeLists.txt) | [改动检查](docx/代码手册/改动检查.md) |
 
+## 双人联机设计
+
+[双人联机设计](docs/联机/README.md)的交付目标是**两台设备在局域网共同打完一章**。允许重复选角、悬停展示单张手牌和共享阶段自由出牌。局内保留两份构筑，断线不能续玩。见[规则决策表](docs/联机/README.md#规则决策表)、[工作量估算](docs/联机/05-架构重构方案.md#工程量与简化方案)、[双人功能方案](docs/联机/06-双人联机功能方案.md)和[整章通关验收](docs/联机/07-整章进度与通关.md#两台电脑怎样验收通关)。当前可运行版本仍为单机。
+
 ## 课程范围与资料
 
 课程选题包含局域网双人合作。当前 `Classes/net/` 仅预留目录，尚无联机、冒险存档或排行榜。设置可以保存，卡牌与敌人从 C++ 内容库加载。[2026-12-09 的归档](archive/README.md)保留了守灯人与焚香师的历史版本，不参与当前构建。
