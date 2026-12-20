@@ -17,6 +17,7 @@
 #include "scenes/MainMenuScene.h"
 #include "scenes/RestScene.h"
 #include "scenes/TreasureScene.h"
+#include "ui/DeckDialog.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
@@ -193,6 +194,19 @@ bool MapScene::init() {
     backItem->setPosition(Vec2(100.0f, 34.0f));
     fixedMenu->addChild(backItem);
 
+    auto* deckItem = sbireui::makeButton("牌组", 18, [this](Ref*) {
+        if (deckOpen_) {
+            return;
+        }
+        deckOpen_ = true;
+        auto* dialog = sbireui::DeckDialog::create(
+            sbire::GameSession::instance().run().deck(),
+            [this]() { deckOpen_ = false; });
+        addChild(dialog, 100);
+    }, sbireui::kBlock);
+    deckItem->setPosition(Vec2(200.0f, 34.0f));
+    fixedMenu->addChild(deckItem);
+
     auto* progress = sbireui::makeLabel("分支路线：滚轮浏览，点击高亮节点前进", 14,
                                         sbireui::kMuted);
     progress->setPosition(Vec2(sbireui::kWidth - 210.0f, 34.0f));
@@ -213,7 +227,7 @@ bool MapScene::init() {
     // 鼠标滚轮：向上滚看更高层，向下滚回起点。
     mouseListener_ = EventListenerMouse::create();
     mouseListener_->onMouseScroll = [this](EventMouse* event) {
-        if (event == nullptr) {
+        if (event == nullptr || deckOpen_) {
             return;
         }
         scrollOffset_ -= event->getScrollY() * 48.0f;

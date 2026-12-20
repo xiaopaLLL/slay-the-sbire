@@ -21,6 +21,7 @@ public:
     std::function<void()> onPlay;
     std::function<void()> onEndTurn;
     std::function<void()> onBack;
+    std::function<void()> onDeck;
 
 private:
     void buildTopBar();

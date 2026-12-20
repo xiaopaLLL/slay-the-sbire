@@ -29,4 +29,5 @@ private:
     float baseY_ = 40.0f;
     float mapLeft_ = 100.0f;
     float mapWidth_ = 1080.0f;
+    bool deckOpen_ = false;
 };

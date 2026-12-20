@@ -25,7 +25,11 @@ void BattleHUD::buildTopBar() {
     auto* back = makeButton("← 主菜单", 16, [this](Ref*) {
         if (onBack) onBack();
     }, kMuted);
-    auto* menu = Menu::create(back, nullptr);
+    auto* deck = makeButton("牌组", 16, [this](Ref*) {
+        if (onDeck) onDeck();
+    }, kBlock);
+    deck->setPosition(880.0f, 0.0f);
+    auto* menu = Menu::create(back, deck, nullptr);
     menu->setPosition(58, 32);
     top->addChild(menu);
 

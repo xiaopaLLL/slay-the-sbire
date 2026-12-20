@@ -13,6 +13,7 @@
 #include "ui/BattleBoardView.h"
 #include "ui/BattleHUD.h"
 #include "ui/BattleLogView.h"
+#include "ui/DeckDialog.h"
 #include "ui/HandView.h"
 #include "ui/QueueView.h"
 #include "ui/Theme.h"
@@ -66,6 +67,9 @@ void BattleScene::bindEvents() {// 绑定界面回调，传入场景 this 指针
     hud_->onPlay = [this]() { playCard(); };//其余牌点击打出手牌打出
     hud_->onEndTurn = [this]() { endTurn(); };
     hud_->onBack = [this]() { backToMenu(); };
+    hud_->onDeck = [this]() {
+        addChild(sbireui::DeckDialog::create(session_->run().deck()), 100);
+    };
 }
 
 void BattleScene::preloadDeckSfx() {
