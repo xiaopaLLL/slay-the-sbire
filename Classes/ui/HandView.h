@@ -19,9 +19,11 @@ public:
     std::function<void(const sbire::Card*)> onClick;
 
     void refresh(const sbire::BattleState& state, bool canPlay);
+    void refreshForSeat(const sbire::BattleState& state, int seat, bool canPlay);
     void select(const sbire::Card* card) { selected_ = card; }
     const sbire::Card* selected() const { return selected_; }
     int selectedIndex(const sbire::BattleState& state) const;
+    int selectedIndexForSeat(const sbire::BattleState& state, int seat) const;
 
     // 出牌成功后把原控件交给队列，保留它在屏幕上的位置。
     CardWidget* takeSelected();

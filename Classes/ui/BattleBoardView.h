@@ -13,7 +13,9 @@ public:
     std::function<void(const std::string&)> onEnemyClick;
     void refresh(const std::vector<UnitViewData>& units);
     void setEnemyTargeting(bool enabled);
-    void playPlayerAction(sbire::TargetType target, const std::string& targetId);
+    void playPlayerAction(sbire::TargetType target, const std::string& targetId,
+                          const std::string& sourceId = {});
+    cocos2d::Vec2 allyPosition(const std::string& id) const;
     void playEnemyActions();
 
 private:
@@ -21,7 +23,7 @@ private:
     void drawParallelogramBoard();
     void registerInputListeners();
     void refreshHighlights();
-    UnitWidget* player() const;
+    UnitWidget* player(const std::string& id = {}) const;
     UnitWidget* hitTest(const cocos2d::Vec2& point) const;
 
     std::vector<UnitWidget*> pieces_;

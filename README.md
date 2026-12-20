@@ -112,7 +112,8 @@ slay/
 │  ├─ ui/       主题、血条、卡牌与敌人控件、设置弹窗
 │  ├─ services/ 设置、资源包、音频
 │  ├─ console/  无图形界面入口
-│  └─ net/      联机（预留）
+│  ├─ coop/     联机会话、座位和 Action 顺序
+│  └─ net/      联机传输与数据协议
 ├─ archive/     完整版归档（不参与构建）
 ├─ Resources/   资源包、插画、音效与示例配置
 ├─ tests/       核心规则与关卡流程测试
@@ -155,6 +156,7 @@ build\bin\slay-the-sbire\Release\slay-the-sbire.exe   # 图形界面
 build\Release\sbire_console.exe                       # 无图形界面单层通关
 build\Release\core_tests.exe                          # 单场战斗规则测试
 build\Release\run_tests.exe                           # 角色/地图/流程测试
+build\Release\coop_tests.exe                          # 联机协议/双客户端测试
 ```
 
 ### 6.4 运行
@@ -172,9 +174,22 @@ build\Release\run_tests.exe                           # 角色/地图/流程测�
 # 测试
 .\build\Release\core_tests.exe
 .\build\Release\run_tests.exe
+.\build\Release\coop_tests.exe
 ```
 
-### 6.5 操作说明
+### 6.5 双人联机
+
+主菜单点「双人合作 · 局域网」：
+
+1. 甲选择「创建房间」，填昵称和端口（默认 `32172`）；
+2. 甲把大厅显示的本机 IPv4 和端口告诉乙；
+3. 乙选择「加入房间」，填昵称、房主地址和同一端口；
+4. 双方选角并准备，甲点「开始冒险」；
+5. 进入一场共享战斗，双方各自运行本地 `BattleEngine`，房主只负责分配动作顺序和转发数据。
+
+当前 v2.0 只实现房间、选角、准备和一场固定遭遇；地图、奖励、整章和断线续玩不在这一版。
+
+### 6.6 操作说明
 
 **图形界面**
 
@@ -234,6 +249,8 @@ build\Release\run_tests.exe                           # 角色/地图/流程测�
 - 前端资源与内容接入：[docs/28-前端资源与内容接入.md](docs/28-前端资源与内容接入.md)
 - 牌组查看弹窗：[docs/29-牌组查看弹窗.md](docs/29-牌组查看弹窗.md)
 - 联机复用单机架构方案：[docs/30-联机复用单机架构方案.md](docs/30-联机复用单机架构方案.md)
+- 联机 v2 改动清单：[docs/31-联机v2改动清单.md](docs/31-联机v2改动清单.md)
+- 联机 v2 实现说明：[docs/32-联机v2实现说明.md](docs/32-联机v2实现说明.md)
 - 完整版归档说明：[archive/README.md](archive/README.md)
 - 环境搭建：[docs/01-环境搭建.md](docs/01-环境搭建.md)
 - [Git 准则](docs/git/git规范.md)

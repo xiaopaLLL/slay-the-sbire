@@ -43,7 +43,7 @@ public:
 
         // 玩家护盾至少为 6 时，用基础伤害 9 的「破甲」替换当前动作，轮到「蜷缩」时也一样。
         // 清掉原动作的护盾值。「破甲」结算伤害时仍会由玩家护盾抵扣。
-        if (state.player().block() >= 6) {
+        if (state.highestBlock() >= 6) {
             intent.kind = IntentKind::Attack;
             intent.damage = 9;
             intent.hits = 1;
@@ -163,7 +163,7 @@ public:
             intent.label = "低吼";
         }
 
-        if (!enraged && state.player().block() >= 8) {
+        if (!enraged && state.highestBlock() >= 8) {
             intent.kind = IntentKind::Attack;
             intent.damage = 5;
             intent.hits = 2;
@@ -203,7 +203,7 @@ public:
             intent.label = "叮咬";
         }
 
-        if (phase == 2 && state.player().status(StatusType::Poison) >= 4) {
+        if (phase == 2 && state.highestPoison() >= 4) {
             intent.kind = IntentKind::Defend;
             intent.block = 6;
             intent.damage = 0;
@@ -236,8 +236,8 @@ public:
                 break;
             case 1:
                 intent.kind = IntentKind::Attack;
-                intent.damage = state.player().block() >= 10 ? 11 : 9;
-                intent.label = state.player().block() >= 10 ? "碎盾" : "重锤";
+                intent.damage = state.highestBlock() >= 10 ? 11 : 9;
+                intent.label = state.highestBlock() >= 10 ? "碎盾" : "重锤";
                 break;
             default:
                 intent.kind = IntentKind::AttackDefend;
@@ -356,7 +356,7 @@ public:
                 break;
             case 2:
                 intent.kind = IntentKind::Attack;
-                intent.damage = std::max(6, state.player().block());
+                intent.damage = std::max(6, state.highestBlock());
                 intent.label = "反照";
                 break;
             default:
@@ -366,9 +366,9 @@ public:
                 break;
         }
 
-        if ((phase == 0 || phase == 1) && state.player().block() >= 10) {
+        if ((phase == 0 || phase == 1) && state.highestBlock() >= 10) {
             intent.kind = IntentKind::Attack;
-            intent.damage = std::max(6, state.player().block());
+            intent.damage = std::max(6, state.highestBlock());
             intent.hits = 1;
             intent.block = 0;
             intent.label = "反照";

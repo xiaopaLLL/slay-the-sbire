@@ -14,6 +14,8 @@ public:
     CREATE_FUNC(BattleHUD);
     bool init() override;
     void refresh(const sbire::BattleState& state, const std::string& encounterName);
+    void refreshForSeat(const sbire::BattleState& state, int seat,
+                        const std::string& encounterName);
     void showHint(const std::string& text);
     void setPlayEnabled(bool enabled);
     void setEndTurnEnabled(bool enabled);

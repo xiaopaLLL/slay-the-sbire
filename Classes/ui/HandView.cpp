@@ -32,7 +32,11 @@ Vec2 calcHandCardPosition(int index, int count, bool selected = false) {
 }  // namespace
 
 int HandView::selectedIndex(const sbire::BattleState& state) const {
-    const auto& hand = state.deck().hand();
+    return selectedIndexForSeat(state, 0);
+}
+
+int HandView::selectedIndexForSeat(const sbire::BattleState& state, int seat) const {
+    const auto& hand = state.participant(seat).deck.hand();
     for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
         if (hand[i].get() == selected_) {
             return i;
@@ -42,8 +46,13 @@ int HandView::selectedIndex(const sbire::BattleState& state) const {
 }
 
 void HandView::refresh(const sbire::BattleState& state, bool canPlay) {
-    const auto& hand = state.deck().hand();
-    if (selected_ && selectedIndex(state) < 0) {
+    refreshForSeat(state, 0, canPlay);
+}
+
+void HandView::refreshForSeat(const sbire::BattleState& state, int seat, bool canPlay) {
+    const auto& player = state.participant(seat);
+    const auto& hand = player.deck.hand();
+    if (selected_ && selectedIndexForSeat(state, seat) < 0) {
         selected_ = nullptr;
     }
 
@@ -65,7 +74,7 @@ void HandView::refresh(const sbire::BattleState& state, bool canPlay) {
     for (int i = 0; i < count; ++i) {
         const auto* card = hand[i].get();
         if (!card) continue;
-        bool playable = canPlay && state.energy() >= card->cost();
+        bool playable = canPlay && player.energy >= card->cost();
         auto*& widget = widgets_[card];
         if (!widget) {
             widget = CardWidget::create(*card, playable, [this, card]() {

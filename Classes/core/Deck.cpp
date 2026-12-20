@@ -38,6 +38,7 @@ int Deck::draw(int count, Rng& rng) {
             drawPile_.swap(discardPile_);  // 原抽牌堆已空，交换后弃牌堆为空。
             std::shuffle(drawPile_.begin(), drawPile_.end(), rng.engine());
         }
+        entries_.push_back(nextEntry_++);
         hand_.push_back(std::move(drawPile_.back()));  // 取抽牌堆末尾的一张，追加到手牌。
         drawPile_.pop_back();
         ++drawn;
@@ -51,6 +52,7 @@ int Deck::discardHand() {
     for (auto& card : hand_) {
         discardPile_.push_back(std::move(card));
     }
+    entries_.clear();
     hand_.clear();  // 牌已经移入弃牌堆，此处清空手牌列表。
     return count;
 }
@@ -66,6 +68,7 @@ std::shared_ptr<Card> Deck::takeFromHand(int index) {
         return nullptr;
     }
     auto card = hand_[index];
+    entries_.erase(entries_.begin() + index);
     hand_.erase(hand_.begin() + index);
     return card;  // 引擎将这张牌入队，并负责后续弃置。
 }

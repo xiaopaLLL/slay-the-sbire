@@ -102,27 +102,36 @@ void BattleHUD::buildBottomBar() {
 }
 
 void BattleHUD::refresh(const sbire::BattleState& state, const std::string& encounterName) {
-    titleLabel_->setString(encounterName + " · 第 " + std::to_string(state.turn()) + " 回合");
-    const auto& player = state.player();
-    playerNameLabel_->setString(state.playerName());
-    playerHpLabel_->setString("HP " + std::to_string(player.hp()) + "/" + std::to_string(player.maxHp()));
-    playerHpBar_->setRatio(player.maxHp() > 0 ? float(player.hp()) / player.maxHp() : 0);
+    refreshForSeat(state, 0, encounterName);
+}
 
-    int block = player.block();
-    int poison = player.status(sbire::StatusType::Poison);
-    playerStatusLabel_->setString("护盾 " + std::to_string(block) + "   中毒 " + std::to_string(poison));
+void BattleHUD::refreshForSeat(const sbire::BattleState& state, int seat,
+                               const std::string& encounterName) {
+    titleLabel_->setString(encounterName + " · 第 " + std::to_string(state.turn()) + " 回合");
+    const auto& player = state.participant(seat);
+    playerNameLabel_->setString(player.name);
+    playerHpLabel_->setString("HP " + std::to_string(player.actor.hp()) + "/" +
+                              std::to_string(player.actor.maxHp()));
+    playerHpBar_->setRatio(player.actor.maxHp() > 0
+                               ? float(player.actor.hp()) / player.actor.maxHp()
+                               : 0);
+
+    int block = player.actor.block();
+    int poison = player.actor.status(sbire::StatusType::Poison);
+    playerStatusLabel_->setString("护盾 " + std::to_string(block) + "   中毒 " +
+                                  std::to_string(poison));
     playerStatusLabel_->setTextColor(poison > 0 ? kPoison : (block > 0 ? kBlock : kMuted));
 
     std::string names;
-    for (const auto& relic : state.relics()) {
+    for (const auto& relic : player.relics) {
         if (!names.empty()) names += "、";
         names += relic ? relic->name() : "?";
     }
     relicLabel_->setString(names.empty() ? "遗物：无" : "遗物：" + names);
-    energyLabel_->setString("能量 " + std::to_string(state.energy()) + "/" +
+    energyLabel_->setString("能量 " + std::to_string(player.energy) + "/" +
                             std::to_string(sbire::kEnergyPerTurn));
-    pileLabel_->setString("抽牌堆 " + std::to_string(state.deck().drawPileSize()) +
-                          "   弃牌堆 " + std::to_string(state.deck().discardPileSize()));
+    pileLabel_->setString("抽牌堆 " + std::to_string(player.deck.drawPileSize()) +
+                          "   弃牌堆 " + std::to_string(player.deck.discardPileSize()));
 }
 
 void BattleHUD::showHint(const std::string& text) {

@@ -26,9 +26,9 @@ bool Card::hasEffect(EffectKind kind) const {
     return false;
 }
 
-// 仅检查费用；目标合法性由 BattleEngine 统一校验。
+// 仅检查能量；目标合法性由 BattleEngine 统一校验。
 bool Card::canPlay(const BattleState& state) const {
-    return def_.cost >= 0 && state.energy() >= def_.cost;
+    return affordable(state.energy());
 }
 
 // 按 CardDef 中 effects 的顺序执行；每个 Effect 自己找 Actor 并改数值。在makecard后，card就带有def_

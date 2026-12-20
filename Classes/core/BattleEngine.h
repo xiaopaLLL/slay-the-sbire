@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,15 +15,9 @@
 namespace sbire {
 
 // 一场战斗的初始化参数：角色、血量、牌组、敌人、遗物、随机种子。
-struct BattleSetup {
-    CharacterId character = CharacterId::LanternKeeper;
-    std::string playerName = "守灯人";
-    int playerMaxHp = 70;
-    int playerHp = 70;
-    std::vector<std::shared_ptr<Card>> deck;
+struct BattleSetup : PlayerSetup {
     std::vector<std::unique_ptr<Enemy>> enemies;
-    std::vector<std::unique_ptr<Relic>> relics;
-    std::uint32_t seed = 12345;
+    std::optional<PlayerSetup> teammate;
 };
 
 // 持有本场战斗状态和出牌队列，推进开战、出牌结算和回合切换。
@@ -40,6 +35,10 @@ public:
     int flushPlayQueue();
     // 提交结束回合请求，队列为空时立即执行，有牌时等队列处理完。
     CommandResult endTurn();
+
+    // 双人入口：同一请求内验牌、扣费、完整结算，另一人不会插入牌效中间。
+    CommandResult playTeamCard(int seat, int handIndex, const std::string& targetId);
+    CommandResult setEnded(int seat, bool ended);
 
     // 开战成功后读取当前战况。
     const BattleState& state() const {
@@ -71,6 +70,7 @@ public:
     bool finished() const;
 
 private:
+    CommandResult enqueue(int seat, int handIndex, const std::string& targetId);
     // 按回合与角色规则处理玩家护盾，再恢复能量并抽牌。
     void beginPlayerTurn();
     // 切入敌方阶段，依次处理手牌、回合结束遗物和玩家中毒。
@@ -80,9 +80,9 @@ private:
     // 结算一名敌人已经规划好的意图，再推进它的行动序号。
     void executeEnemyIntent(Enemy& enemy);
     // 根据当前战况更新所有存活敌人的意图。
-    void refreshEnemyIntents();
+    void refreshEnemyIntents(const BattlePlayer* source = nullptr);
     // 按获得顺序分发遗物回调，出牌时同时传入卡牌和结算目标。
-    void triggerRelics(RelicTrigger trigger, const Card* card = nullptr,
+    void triggerRelics(BattlePlayer& owner, RelicTrigger trigger, const Card* card = nullptr,
                        const std::string& targetId = {});
     // 将队列中被取消的牌送进弃牌堆，返回取消的张数。
     int cancelPendingPlays(const std::string& reasonLog);
@@ -92,7 +92,6 @@ private:
     std::unique_ptr<BattleState> state_;
     CardPlayQueue playQueue_;  // 已离手并扣费、等待结算的出牌记录。
     bool pendingEndTurn_ = false;  // 有结束回合请求，等队列清空后执行。
-    int cardsPlayedThisTurn_ = 0;  // 灰烬舞者的连击计数，每个玩家回合重置。
     bool started_ = false;
 };
 

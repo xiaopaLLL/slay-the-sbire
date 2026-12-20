@@ -117,10 +117,12 @@ std::string DetonateEffect::describe() const {
 }
 
 // 抽牌效果：调用 Deck::draw；手牌满/牌堆空时实际抽到的张数可能少于 count。
-void DrawEffect::apply(BattleState& state, const std::string& /*sourceId*/,
+void DrawEffect::apply(BattleState& state, const std::string& sourceId,
                        const std::string& /*targetId*/) const {
-    const int drawn = state.deck().draw(count_, state.rng());
-    state.addLog("抽 " + std::to_string(drawn) + " 张牌");
+    auto* owner = state.owner(sourceId);
+    if (!owner) return;
+    const int drawn = owner->deck.draw(count_, owner->rng);
+    state.logFor(*owner, "抽 " + std::to_string(drawn) + " 张牌");
 }
 
 std::string DrawEffect::describe() const {

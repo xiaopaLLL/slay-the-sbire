@@ -65,6 +65,7 @@ public:
 
     // 检查当前能量是否付得起费用。
     bool canPlay(const BattleState& state) const;
+    bool affordable(int energy) const { return def_.cost >= 0 && energy >= def_.cost; }
 
     // 将出牌者和目标的战斗实例 ID 传给效果，由效果修改当前战斗状态。
     // BattleEngine 负责扣费、移动卡牌、触发遗物和检查胜负。

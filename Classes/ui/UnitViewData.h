@@ -26,4 +26,5 @@ struct UnitViewData {
 };
 
 std::vector<UnitViewData> makeUnitViews(const sbire::BattleState& state, bool boss);
+std::vector<UnitViewData> makeUnitViewsForCoop(const sbire::BattleState& state, bool boss);
 }  // namespace sbireui
