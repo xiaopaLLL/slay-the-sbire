@@ -1,64 +1,27 @@
 # BattleScene 与 BattleEngine 调用关系
 
-[整局模块图](19-当前目录与运行关系.md) · [逐步断点](13-运行时调用链.md) · [出牌时序图](../docx/代码手册/scenes/battle-scene.md#出牌时序) · [控制台怎样推进](../docx/代码手册/run/act-runner.md)
+> 版式参照 [docs/19-当前目录与运行关系.md](19-当前目录与运行关系.md) 的图文结构。  
+> 本文只整理图形版一整场战斗里 `BattleScene` 与 `BattleEngine` 的调用、返回和跳转；控制台版由 `ActRunner` 直接调用同一个引擎，不在本文展开。
+
+---
 
 ## 1. 调用关系总图
 
-箭头表示主要调用方向。控件在选牌、确认、动画完成时通知场景。场景在这些事件中读取 `state()` 和 `playQueue()`，引擎不反向持有场景。
+箭头表示调用、查询或状态流向。`BattleEngine` 不反向持有 `BattleScene`，场景通过轮询 `state()` 和 `playQueue()` 取得战况。
 
-```mermaid
-flowchart TD
-    Hand["HandView"] -->|"onClick 选牌"| Scene["BattleScene"]
-    Board["BattleBoardView"] -->|"onEnemyClick 确认目标"| Scene
-    Hud["BattleHUD"] -->|"onPlay、onEndTurn、onBack"| Scene
-    Scene -->|"battle 与 settleBattle"| Session["GameSession"]
-    Session -->|"独占 battle_"| Engine["BattleEngine"]
-    Scene -->|"playCard、endTurn、resolveNextCard"| Engine
-    Engine --> State["BattleState 生命、牌堆、敌人、日志"]
-    Engine --> Queue["CardPlayQueue 规则队列"]
-    Scene -->|"enqueue、playEnter、playExit"| View["QueueView 动画控件"]
-    View -.->|"完成回调"| Scene
-    Scene -->|"刷新队列和日志"| Log["BattleLogView"]
-    Scene -->|"已结算牌的音效"| Sound["AudioService"]
-```
+![BattleScene 与 BattleEngine 的调用关系](images/27-battle-calls.png)
 
-- **`BattleScene`** 是表现层控制器：接收控件回调、提交命令、推进飞牌、刷新界面和切换场景。它借用会话和引擎指针。
+- **`BattleScene`** 是表现层控制器：负责接收 UI 点击、启动/结束回合、驱动异步飞牌队列、刷新界面和切换场景。它只持有 `BattleEngine*`，不拥有引擎。
 - **`BattleEngine`** 是纯规则层：校验出牌、扣能量、把牌放入 `CardPlayQueue`、结算卡牌、推进敌方回合、判断胜负。它不 include `cocos2d.h`，不调用场景。
-- **`GameSession`** 跨场景持有 `battle_`（`std::unique_ptr<BattleEngine>`）。`battle()` 返回引擎引用，[`BattleScene::init()`](../Classes/scenes/BattleScene.cpp#L36) 取其地址保存为借用指针。场景销毁后，引擎仍归会话所有。
-- **UI 控件**把选牌、选敌和结束请求按[绑定关系](../Classes/scenes/BattleScene.cpp#L63)交给场景。场景用 `refresh()`、`playEnter()`、`playExit()`、`playEnemyActions()` 等接口更新显示。控件还会直接查询设置、资源或只读战况。
-- **`BattleState` 和 core 规则对象**由 `BattleEngine` 修改；`BattleScene` 通过 `state()` 与 `playQueue()` 获取只读引用。供棋子比较的新旧显示值另由 `makeUnitViews` 复制。
+- **`GameSession`** 跨场景持有 `battle_`（`std::unique_ptr<BattleEngine>`）。`BattleScene::init()` 通过 `session_->battle()` 取得裸指针；`BattleScene` 销毁后，引擎仍归 `GameSession` 所有。
+- **UI 视图**只和 `BattleScene` 交互：点击通过回调回到场景，场景再调用它们的 `refresh()`、`playEnter()`、`playExit()`、`playEnemyActions()` 等表现接口。
+- **`BattleState` 和 core 规则对象**由 `BattleEngine` 修改；`BattleScene` 只读取 `state()` 的只读快照和 `playQueue()` 的只读队列。
 
 ---
 
 ## 2. 一整场战斗：进入 → 玩家回合 → 结算 → 离开
 
-```mermaid
-flowchart TD
-    Init["进房成功，借用已开战的引擎"] --> Input["等待玩家操作"]
-    Input -->|"确认一张牌"| Play{"playCard 成功？"}
-    Play -->|"否，显示原因"| Input
-    Play -->|"是，接管手牌控件"| Process["processQueue 等待空闲"]
-    Process -->|"有队首"| Enter["playEnter 完成后 resolveCard"]
-    Enter --> Resolve["resolveNextCard 结算一张"]
-    Resolve --> Done{"已分胜负？"}
-    Done -->|"否"| Out["刷新并 playExit"]
-    Out --> Process
-    Process -->|"无队首、无挂起请求"| Input
-    Input -->|"点结束回合"| End{"引擎队列为空？"}
-    End -->|"否，挂起请求"| Process
-    End -->|"是，同步结算"| Turn["执行玩家收尾和敌方阶段"]
-    Process -->|"队列清空且有挂起请求"| Turn
-    Turn --> A["resolveEndTurn 播放表现"]
-    A --> Check{"已分胜负？"}
-    Check -->|"否，刷新"| Input
-    Check -->|"是"| Settle["首次 settleBattle 成功后安排转场"]
-    Done -->|"是，取消余牌"| Settle
-    Settle -->|"Reward"| Reward["RewardScene 选牌或跳过"]
-    Settle -->|"Victory 或 Defeat"| Result["ResultScene"]
-    Reward -->|"若有精英遗物先领取"| Map["会话回 Map，点继续后换页"]
-```
-
-图中串起了一次推进的主路径。飞牌期间只要 `canOperate()` 仍为真，就能继续提交下一张，`processQueue()` 遇到正在播放的控件会立即返回。主动返回主菜单另走 `backToMenu()`。
+![一整场战斗的调用与状态跳转](images/27-battle-flow.png)
 
 ### 2.1 进入战斗
 
@@ -66,7 +29,7 @@ flowchart TD
 2. `GameSession::enterNode()` 生成 `Encounter`，调用 `createBattle()`；`createBattle()` 创建 `BattleEngine` 并调用 `BattleEngine::start(setup)`。
 3. `GameSession::enterNode()` 成功后把 `phase_` 设为 `RunPhase::Battle`。
 4. `MapScene` 调用 `Director::replaceScene(BattleScene::createScene())`。
-5. `BattleScene::init()` 检查 `session_->phase() == RunPhase::Battle` 且 `hasBattle()`。通过后按顺序初始化界面。
+5. `BattleScene::init()` 检查 `session_->phase() == Battle` 且 `hasBattle()`，再执行：
    - `engine_ = &session_->battle()`；
    - `buildUI()`；
    - `bindEvents()`；
@@ -95,7 +58,7 @@ UI 回调绑定在 `BattleScene::bindEvents()`：
 | `BattleHUD::onEndTurn` | `BattleScene::endTurn()` |
 | `BattleHUD::onBack` | `BattleScene::backToMenu()` |
 
-`selectCard()` 只做 UI 选择：取消选择、检查能量、设置提示、`refreshSelection()`。它读取引擎状态，不提交出牌命令。
+`selectCard()` 只做 UI 选择：取消选择、检查能量、设置提示、`refreshSelection()`。它**不调用引擎**。
 
 ### 2.3 出牌：先入队，再逐张结算
 
@@ -127,24 +90,23 @@ UI 回调绑定在 `BattleScene::bindEvents()`：
 
 1. 调用 `engine_->resolveNextCard()`，真正结算队首牌；
 2. 若返回 `step.resolved && step.card`，播放卡牌音效、玩家动作和提示；
-3. `checkBattleEnd()` 成功则直接返回，场景已安排转场。
-4. 战斗继续时先 `refresh()`，再调用 `queue_->playExit`，飞出完成回调 `processQueue()`。
+3. `checkBattleEnd()`；
+4. `refresh()`；
+5. `queue_->playExit([this] { processQueue(); })` 启动下一张牌。
 
 `BattleEngine::resolveNextCard()` 内部顺序：
 
 ```text
 CardPlayQueue::popFront
-→ 单敌牌检查原目标，必要时改选首个存活敌人
 → Card::play
 → Effect::apply
 → 触发 CardPlayed 遗物
 → Deck::moveToDiscard
-→ 灰烬舞者累加出牌计数，每满三张追加一次全体伤害
 → 刷新敌人意图
 → 检查胜负
 ```
 
-若牌效已结束战斗，取消余牌并清除挂起请求。否则下次推进时，若队列为空且存在 `pendingEndTurn_`，则执行 `executeEndTurnNow()`，返回 `endTurnExecuted = true`。
+若队列为空且存在 `pendingEndTurn_`，则执行 `executeEndTurnNow()`，返回 `endTurnExecuted = true`。
 
 ### 2.4 结束回合
 
@@ -161,20 +123,21 @@ CardPlayQueue::popFront
 ```text
 队列为空：
   executeEndTurnNow()
-  弃手牌 → TurnEnd 遗物 → 玩家中毒 → 玩家仍存活才进入敌方回合
+  弃手牌 → TurnEnd 遗物 → 玩家中毒 → 敌方回合
 
 敌方回合内部：
   先结算所有存活敌人的中毒
-  → 逐个跳过倒下的敌人，幸存者各自 clearBlock → executeEnemyIntent
-  → 每次行动后 checkBattleEnd，玩家败北就停止
-  → 最后再检查胜负，战斗继续才 nextTurn → beginPlayerTurn → refreshEnemyIntents
+  → 每个敌人 clearBlock
+  → executeEnemyIntent
+  → checkBattleEnd
+  → 全部存活则 nextTurn + beginPlayerTurn
 
 队列非空：
   pendingEndTurn_ = true
   等 BattleScene 在队列清空后调用 resolveNextCard()
 ```
 
-`BattleScene::resolveEndTurn()` 在引擎处理完本次结束请求后运行。棋子播放动作时用的是刷新前的意图，实际行动以引擎日志为准。
+`BattleScene::resolveEndTurn()`：
 
 - `board_->playEnemyActions()`；
 - `hud_->showHint("敌人行动完毕")`；
@@ -215,7 +178,7 @@ CardPlayQueue::popFront
 |---|---|---|---|
 | `BattleScene::init` | `GameSession` | `phase()`、`hasBattle()`、`battle()` | 校验通过后取得引擎指针 |
 | `BattleScene` | `BattleEngine` | `state()`、`playQueue()`、`finished()`、`hasPendingEndTurn()` | 只读查询 |
-| `BattleScene::selectCard` | `HandView` / `BattleHUD` | `select()`、`showHint()` | 场景再调自己的 `refreshSelection()`，不改变规则 |
+| `BattleScene::selectCard` | `HandView` / `BattleHUD` | `select()`、`showHint()`、`refreshSelection()` | 只改表现，不改变规则 |
 | `BattleScene::playCard` | `BattleEngine` | `playCard(handIndex, targetId)` | `CommandResult`；成功时已入队并扣费 |
 | `BattleScene::playCard` | `QueueView` / `HandView` | `enqueue()`、`takeSelected()` | 把牌加入表现队列，移除手牌节点 |
 | `BattleScene::processQueue` | `QueueView` | `playEnter(entry, callback)` | 动画完成后回调 `resolveCard` |
@@ -246,8 +209,7 @@ HUD「打出选中」/ Board 点击敌人
   → QueueView::playEnter             // 飞入动画
   → 回调 BattleScene::resolveCard
   → BattleEngine::resolveNextCard    // 真正结算
-  → Card::play → Effect → Relic → Deck → 连击 → 意图与胜负
-  → BattleScene::checkBattleEnd     // 战果写回成功时到此返回
+  → Card::play → Effect → Relic → Deck
   → BattleScene::refresh
   → QueueView::playExit
   → 回调 BattleScene::processQueue   // 下一张或 pendingEndTurn
@@ -256,7 +218,7 @@ HUD「打出选中」/ Board 点击敌人
 关键边界：
 
 - `BattleEngine::playCard()` 成功不等于牌已结算，只是**入队成功**；
-- `BattleScene::processQueue()` 在 `queue_->isPlaying()` 时直接返回。仅在 `canOperate()` 为真时才接受下一张牌。
+- `BattleScene::processQueue()` 在 `queue_->isPlaying()` 时直接返回，但允许继续 `playCard` 入队；
 - 队列为空且 `hasPendingEndTurn()` 时，由 `resolveNextCard()` 执行结束回合；
 - `BattleScene` 从不调用 `BattleEngine::flushPlayQueue()`；该接口留给控制台和测试一次跑完队列。
 
@@ -271,9 +233,9 @@ HUD「打出选中」/ Board 点击敌人
 | `BattleScene` | Boss 胜利 | `ResultScene(true)` |
 | `BattleScene` | 失败 | `ResultScene(false)` |
 | `BattleScene` | 点击返回 | `MainMenuScene` |
-| `RewardScene` | 选牌和遗物处理完毕，点击继续 | `MapScene` |
+| `RewardScene` | 选牌/遗物完成 | `MapScene` |
 
-战斗结算后由定时器调用 `leaveBattle()`。主动返回走 `backToMenu()`，会取消已安排的离场回调。
+`BattleScene` 的出口统一走 `leaveBattle()`；主动返回走 `backToMenu()`，不经过结算定时器。
 
 ---
 
@@ -285,8 +247,3 @@ HUD「打出选中」/ Board 点击敌人
 - [BattleBuilder.cpp](../Classes/run/BattleBuilder.cpp)
 - [CardPlayQueue.h](../Classes/core/CardPlayQueue.h) · [CardPlayQueue.cpp](../Classes/core/CardPlayQueue.cpp)
 - [QueueView.h](../Classes/ui/QueueView.h) · [QueueView.cpp](../Classes/ui/QueueView.cpp)
-
-
-## 7. 和原图对照
-
-保留[原调用图](images/27-battle-calls.png)与[原战斗流程图](images/27-battle-flow.png)供版本对照。原图里手牌事件写成 `onCardClick`，源码字段是 `onClick`。场景在回调中刷新。普通和精英胜利的第一站是 `Reward`，处理完奖励才是 `Map`。

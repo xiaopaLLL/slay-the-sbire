@@ -3,7 +3,7 @@
 #include <functional>
 #include <string>
 
-#include "coop/CoopTypes.h"
+#include "cocos2d.h"
 #include "ui/Theme.h"
 
 namespace sbireui::coopui {
@@ -21,7 +21,5 @@ void button(cocos2d::Node* parent, float x, float y, float width, const std::str
 void portrait(cocos2d::Node* parent, float x, float y, int role, float height);
 std::string seatName(int seat, int self);
 std::string roleName(int role);
-std::string relicList(const sbire::coop::PlayerView& player);
-std::string health(const sbire::coop::PlayerView& player);
 
 }  // namespace sbireui::coopui

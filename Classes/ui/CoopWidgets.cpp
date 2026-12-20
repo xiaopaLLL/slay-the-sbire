@@ -3,7 +3,6 @@
 #include <algorithm>
 
 #include "data/CharacterLibrary.h"
-#include "data/RelicLibrary.h"
 #include "services/ResourcePackManager.h"
 
 namespace sbireui::coopui {
@@ -45,10 +44,7 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
             panel(node, width / 2, height / 2, width - 3, height - 3, click ? kPanelLight : kPanel);
         }
         line(node, width / 2, height / 2, title, size,
-             highlighted ? kBackground
-             : click     ? color
-                         : kMuted,
-             width - 12);
+             highlighted ? kBackground : click ? color : kMuted, width - 12);
         return node;
     };
     auto* normal = image(false);
@@ -65,12 +61,14 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
 }
 
 void portrait(Node* parent, float x, float y, int role, float height) {
-    if (role < 0)
+    if (role < 0) {
         return;
+    }
     auto id = static_cast<sbire::CharacterId>(role);
     const auto image = ResourcePackManager::instance().resolveCharacterImage(id);
-    if (image.empty())
+    if (image.empty()) {
         return;
+    }
     if (auto* sprite = Sprite::create(image)) {
         auto s = sprite->getContentSize();
         sprite->setScale(std::min(height / s.height, 0.92f * height / s.width));
@@ -85,20 +83,6 @@ std::string seatName(int seat, int self) {
 
 std::string roleName(int role) {
     return role < 0 ? "等待选角" : sbire::characterDef(static_cast<sbire::CharacterId>(role)).name;
-}
-
-std::string relicList(const sbire::coop::PlayerView& player) {
-    std::string list;
-    for (const auto& item : player.relics) {
-        if (!list.empty())
-            list += " · ";
-        list += sbire::relicName(item);
-    }
-    return list.empty() ? "暂无遗物" : list;
-}
-
-std::string health(const sbire::coop::PlayerView& player) {
-    return std::to_string(player.hp) + " / " + std::to_string(player.maxHp);
 }
 
 }  // namespace sbireui::coopui

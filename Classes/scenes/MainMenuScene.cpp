@@ -64,7 +64,7 @@ bool MainMenuScene::init() {
     menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 250.0f));
     addChild(menu);
 
-    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 灰烬回廊", 14, sbireui::kMuted);
+    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 双角色分支地图版", 14, sbireui::kMuted);
     hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 36.0f));
     addChild(hint);
 

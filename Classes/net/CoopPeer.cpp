@@ -2,282 +2,381 @@
 
 #include <random>
 #include <utility>
+#include <vector>
+
+#include "core/BattleTypes.h"
+#include "net/CoopProtocol.h"
 
 namespace sbire::net {
-namespace {
-using namespace coop;
-using Clock = std::chrono::steady_clock;
-
-bool validName(const std::string& name) {
-    if (name.empty() || name.size() > 48 || name.find_first_not_of(' ') == std::string::npos) {
-        return false;
-    }
-    int count = 0;
-    for (unsigned char ch : name) {
-        if (ch < 32 || ch == 127)
-            return false;
-        if ((ch & 0xc0) != 0x80)
-            ++count;
-    }
-    return count >= 1 && count <= 12;
-}
-
-}  // namespace
 
 void CoopPeer::reset() {
     wire_.close();
     session_.reset();
-    view_ = {};
     link_ = Link::Idle;
-    joined_ = helloSent_ = false;
-    handshake_ = {};
-    pending_ = serial_ = hoverSerial_ = 0;
-    message_.clear();
-    nickname_.clear();
+    hosting_ = false;
+    hello_ = false;
+    pending_ = false;
+    seat_ = 0;
+    nextSeq_ = 1;
     addresses_.clear();
+    message_.clear();
 }
 
-bool CoopPeer::host(std::string nickname, int port, std::uint32_t seed) {
+void CoopPeer::bump() {
+    ++revision_;
+}
+
+bool CoopPeer::host(const std::string& nickname, int port) {
     reset();
-    if (!validName(nickname)) {
-        message_ = "昵称长度为 1 到 12 个字";
+    std::string error;
+    if (!wire_.host(port, error)) {
+        message_ = error;
+        bump();
         return false;
     }
-    if (!wire_.host(port, message_))
-        return false;
-    auto random = std::random_device{}();
-    const int room = static_cast<int>(random & 0x3fffffffu) + 1;
-    session_ = std::make_unique<CoopSession>(std::move(nickname), room, seed);
+    session_ = std::make_unique<coop::CoopSession>(0, true, nickname);
+    hosting_ = true;
+    seat_ = 0;
+    link_ = Link::Idle;
     addresses_ = wire_.addresses();
-    view_ = session_->view(0);
-    link_ = Link::Active;
+    bump();
     return true;
 }
 
-bool CoopPeer::join(std::string nickname, const std::string& address, int port) {
+bool CoopPeer::join(const std::string& nickname, const std::string& address, int port) {
     reset();
-    if (!validName(nickname)) {
-        message_ = "昵称长度为 1 到 12 个字";
+    std::string error;
+    if (!wire_.join(address, port, error)) {
+        message_ = error;
+        bump();
         return false;
     }
-    if (!wire_.join(address, port, message_))
-        return false;
-    nickname_ = std::move(nickname);
+    session_ = std::make_unique<coop::CoopSession>(1, false, nickname);
+    hosting_ = false;
+    seat_ = 1;
     link_ = Link::Joining;
-    handshake_ = Clock::now();
+    bump();
     return true;
 }
 
-void CoopPeer::leave() {
-    if (wire_.connected() && link_ != Link::Finished) {
-        Packet bye;
-        bye.type = Message::Leave;
-        wire_.send(bye);
-    }
-    reset();
+bool CoopPeer::inBattle() const {
+    return session_ && session_->started();
 }
 
-void CoopPeer::disconnect(std::string reason) {
-    if (link_ == Link::Finished) {
-        wire_.close();
+bool CoopPeer::canStart() const {
+    return session_ && session_->canStart();
+}
+
+void CoopPeer::update() {
+    if (!session_ || link_ == Link::Closed) {
         return;
     }
-    if (session_ && session_->stage() == Stage::Lobby) {
-        wire_.closePeer();
-        handshake_ = {};
-        if (joined_) {
-            session_->leaveLobby();
-            view_ = session_->view(0);
-        }
-        joined_ = false;
-        message_ = std::move(reason);
+
+    std::vector<Packet> packets;
+    std::string error;
+    if (!wire_.poll(packets, error)) {
+        disconnect(error);
         return;
     }
-    if (view_.stage != Stage::Lobby)
-        reason += "，未收到最终战果";
-    reset();
-    link_ = Link::Closed;
-    message_ = std::move(reason);
-}
 
-void CoopPeer::reject(const std::string& reason) {
-    Packet error;
-    error.type = Message::Reject;
-    error.text = reason;
-    wire_.send(error);
-    disconnect(reason);
-}
-
-void CoopPeer::adopt(View next) {
-    const bool event =
-        view_.stage == Stage::Battle && next.revision > view_.revision &&
-        (!next.playedCard.empty() || (next.stage == Stage::Battle && next.turn > view_.turn));
-    view_ = std::move(next);
-    if (event && onBattleEvent)
-        onBattleEvent(view_);
-}
-
-bool CoopPeer::publish(int ack, std::string reason) {
-    adopt(session_->view(0));
-    if (terminal(view_.stage))
-        link_ = Link::Finished;
-    if (!joined_)
-        return true;
-    Packet update;
-    update.type = Message::Snapshot;
-    update.view = session_->view(1);
-    update.ack = ack;
-    update.text = std::move(reason);
-    if (wire_.send(update))
-        return true;
-    disconnect("无法发送战况");
-    return false;
-}
-
-bool CoopPeer::dispatch(int seat, const Command& command) {
-    const auto before = session_->revision();
-    const auto result = session_->submit(seat, command);
-    if (command.action.op == Op::Hover) {
-        if (!result.ok)
-            return false;
-        // 展示和清除走同一条有序连接，不进入出牌队列、不重复触发画面事件。
-        if (seat == 1) {
-            view_.preview = session_->view(0).preview;
-        } else {
-            Packet hover;
-            hover.type = Message::Preview;
-            hover.view = session_->view(1);
-            hover.text = hover.view.preview;
-            if (!wire_.send(hover)) {
-                disconnect("连接中断");
-                return false;
-            }
-        }
-        return true;
+    if (!hosting_ && link_ == Link::Joining && wire_.connected() && !hello_) {
+        Packet hello;
+        hello.type = Message::Hello;
+        hello.name = session_->lobby().players[1].name;
+        hello.protocol = kProtocol;
+        hello_ = send(hello);
     }
-    if (seat == 0) {
-        message_ = result.reason;
-        if (session_->revision() != before)
-            publish();
+
+    for (const auto& packet : packets) {
+        if (!receive(packet)) {
+            disconnect(message_.empty() ? "连接已中断" : message_);
+            return;
+        }
+    }
+}
+
+bool CoopPeer::send(const Packet& packet) {
+    if (!wire_.connected()) {
+        return false;
+    }
+    return wire_.send(packet);
+}
+
+bool CoopPeer::sendLobby() {
+    if (!session_ || !wire_.connected()) {
+        return false;
+    }
+    Packet packet;
+    packet.type = Message::Lobby;
+    packet.protocol = kProtocol;
+    const auto& lobby = session_->lobby();
+    for (int i = 0; i < coop::kSeats; ++i) {
+        packet.names[i] = lobby.players[i].name;
+        packet.roles[i] = lobby.players[i].role;
+        packet.readies[i] = lobby.players[i].ready;
+    }
+    return send(packet);
+}
+
+bool CoopPeer::setRole(int role) {
+    if (!session_ || !session_->setRole(role)) {
+        return false;
+    }
+    if (hosting_) {
+        sendLobby();
     } else {
-        // 拒绝或重复的命令也要回执，避免客人一直等待。
-        publish(command.number, result.reason);
+        Packet packet;
+        packet.type = Message::LobbyUpdate;
+        packet.seat = seat_;
+        packet.name = session_->lobby().players[seat_].name;
+        packet.role = role;
+        packet.ready = session_->lobby().players[seat_].ready;
+        send(packet);
     }
-    return result.ok;
+    bump();
+    return true;
 }
 
-bool CoopPeer::submit(Action action) {
-    const bool preview = action.op == Op::Hover;
-    if (link_ != Link::Active || (!preview && pending()))
-        return false;
-    const Command cmd = view_.command(preview ? ++hoverSerial_ : ++serial_, action);
-    if (session_) {
-        // 先处理此刻已经抵达的完整远端命令。保留本次点击时的步骤与轮次做过期检测。
-        update();
-        if (link_ != Link::Active)
-            return false;
-        return dispatch(0, cmd);
-    }
-    Packet request;
-    request.type = Message::Action;
-    request.command = cmd;
-    if (!wire_.send(request)) {
-        disconnect("发送失败");
+bool CoopPeer::setReady(bool ready) {
+    if (!session_ || !session_->setReady(ready)) {
         return false;
     }
-    if (!preview) {
-        pending_ = cmd.number;
-        message_.clear();
+    if (hosting_) {
+        sendLobby();
+    } else {
+        Packet packet;
+        packet.type = Message::LobbyUpdate;
+        packet.seat = seat_;
+        packet.name = session_->lobby().players[seat_].name;
+        packet.role = session_->lobby().players[seat_].role;
+        packet.ready = session_->lobby().players[seat_].ready;
+        send(packet);
     }
+    bump();
+    return true;
+}
+
+bool CoopPeer::start() {
+    if (!hosting_ || !session_ || !session_->canStart()) {
+        return false;
+    }
+    const auto config = session_->makeStartConfig(std::random_device{}());
+    if (!session_->start(config)) {
+        message_ = "战斗初始化失败";
+        bump();
+        return false;
+    }
+    nextSeq_ = 1;
+    pending_ = false;
+
+    Packet packet;
+    packet.type = Message::Start;
+    packet.seed = config.seed;
+    packet.roles = config.roles;
+    packet.names = config.names;
+    send(packet);
+    bump();
+    return true;
+}
+
+bool CoopPeer::applyHostAction(const coop::Action& action, bool notifyGuest) {
+    if (!session_) {
+        return false;
+    }
+    CommandResult result;
+    if (!session_->submitAction(action, result)) {
+        message_ = result.reason;
+        if (notifyGuest) {
+            Packet reject;
+            reject.type = Message::Reject;
+            reject.text = message_;
+            send(reject);
+        }
+        bump();
+        return false;
+    }
+
+    const int seq = nextSeq_++;
+    Packet packet;
+    packet.type = Message::Action;
+    packet.seq = seq;
+    packet.seat = action.seat;
+    packet.actionKind = static_cast<int>(action.kind);
+    packet.handToken = action.handToken;
+    packet.targetId = action.targetId;
+    send(packet);
+
+    Packet hash;
+    hash.type = Message::Hash;
+    hash.seq = seq;
+    hash.hash = session_->stateHash();
+    send(hash);
+    message_.clear();
+    bump();
+    return true;
+}
+
+bool CoopPeer::submitAction(coop::Action action) {
+    if (!session_ || !session_->started()) {
+        return false;
+    }
+    action.seat = hosting_ ? 0 : 1;
+    if (hosting_) {
+        return applyHostAction(action, false);
+    }
+    if (pending_) {
+        return false;
+    }
+    Packet packet;
+    packet.type = Message::ActionRequest;
+    packet.seat = seat_;
+    packet.actionKind = static_cast<int>(action.kind);
+    packet.handToken = action.handToken;
+    packet.targetId = action.targetId;
+    if (!send(packet)) {
+        message_ = "发送失败";
+        bump();
+        return false;
+    }
+    pending_ = true;
+    bump();
     return true;
 }
 
 bool CoopPeer::receive(const Packet& packet) {
-    if (packet.type == Message::Leave) {
-        disconnect(session_ ? "队友已离开" : "房主已关闭房间");
-        return false;
+    switch (packet.type) {
+        case Message::Hello:
+            if (hosting_ && link_ != Link::Active) {
+                session_->setPlayer(1, packet.name, -1, false);
+                Packet welcome;
+                welcome.type = Message::Welcome;
+                welcome.seat = 1;
+                send(welcome);
+                link_ = Link::Active;
+                sendLobby();
+                bump();
+            }
+            return true;
+
+        case Message::Welcome:
+            if (!hosting_) {
+                link_ = Link::Active;
+                bump();
+            }
+            return true;
+
+        case Message::Lobby:
+            if (!hosting_) {
+                for (int i = 0; i < coop::kSeats; ++i) {
+                    session_->setPlayer(i, packet.names[i], packet.roles[i], packet.readies[i]);
+                }
+                bump();
+            }
+            return true;
+
+        case Message::LobbyUpdate:
+            if (hosting_ && packet.seat >= 0 && packet.seat < coop::kSeats) {
+                session_->setPlayer(packet.seat, packet.name, packet.role, packet.ready);
+                sendLobby();
+                bump();
+            }
+            return true;
+
+        case Message::Start:
+            if (!hosting_) {
+                coop::StartConfig config;
+                config.seed = packet.seed;
+                config.roles = packet.roles;
+                config.names = packet.names;
+                if (!session_->start(config)) {
+                    message_ = "战斗初始化失败";
+                    return false;
+                }
+                nextSeq_ = 1;
+                pending_ = false;
+                bump();
+            }
+            return true;
+
+        case Message::ActionRequest:
+            if (hosting_) {
+                coop::Action action;
+                action.kind = static_cast<coop::ActionKind>(packet.actionKind);
+                action.seat = packet.seat;
+                action.handToken = packet.handToken;
+                action.targetId = packet.targetId;
+                applyHostAction(action, true);
+            }
+            return true;
+
+        case Message::Action:
+            if (!hosting_) {
+                if (packet.seq != nextSeq_) {
+                    message_ = "动作顺序不一致";
+                    return false;
+                }
+                coop::Action action;
+                action.kind = static_cast<coop::ActionKind>(packet.actionKind);
+                action.seat = packet.seat;
+                action.handToken = packet.handToken;
+                action.targetId = packet.targetId;
+                CommandResult result;
+                if (!session_->submitAction(action, result)) {
+                    message_ = result.reason.empty() ? "动作结算失败" : result.reason;
+                    return false;
+                }
+                ++nextSeq_;
+                pending_ = false;
+                bump();
+            }
+            return true;
+
+        case Message::Hash:
+            if (!hosting_ && !packet.hash.empty() && packet.hash != session_->stateHash()) {
+                message_ = "双方状态不一致，已停止本局";
+                return false;
+            }
+            return true;
+
+        case Message::Reject:
+            if (!hosting_) {
+                pending_ = false;
+                message_ = packet.text;
+                bump();
+            }
+            return true;
+
+        case Message::Leave:
+            message_ = "对方已离开房间";
+            return false;
+
+        case Message::Ping:
+            return true;
     }
-    if (packet.type == Message::Reject && !session_) {
-        disconnect(packet.text);
-        return false;
-    }
-    if (packet.protocol != kProtocol || packet.rules != kRules || packet.content != kContent) {
-        reject("联机版本不一致，请使用同一版游戏");
-        return false;
-    }
-    if (session_) {
-        if (!joined_ && packet.type == Message::Join && validName(packet.text) &&
-            session_->join(packet.text)) {
-            joined_ = true;
-            message_.clear();
-            return publish();
-        }
-        if (joined_ && packet.type == Message::Action) {
-            dispatch(1, packet.command);
-            return wire_.connected();
-        }
-    } else if (packet.type == Message::Snapshot && packet.view.self == 1 &&
-               (!joined_ || packet.view.room == view_.room)) {
-        if (packet.ack > 0 && pending_ == packet.ack) {
-            pending_ = 0;
-            message_ = packet.text;
-        }
-        if (!joined_ || packet.view.revision > view_.revision) {
-            if (view_.step != packet.view.step && packet.ack == 0)
-                message_.clear();
-            adopt(packet.view);
-            joined_ = true;
-            link_ = terminal(view_.stage) ? Link::Finished : Link::Active;
-            if (link_ == Link::Finished)
-                pending_ = 0;
-        }
-        return true;
-    } else if (packet.type == Message::Preview && joined_) {
-        if (packet.view.room == view_.room && packet.view.step == view_.step &&
-            packet.view.turn == view_.turn && view_.stage == Stage::Battle) {
-            view_.preview = packet.text;
-        }
-        return true;
-    }
-    reject("房间消息不兼容");
-    return false;
+    return true;
 }
 
-void CoopPeer::update() {
-    if (link_ == Link::Idle || link_ == Link::Closed)
-        return;
-    if (link_ == Link::Finished && !wire_.connected())
-        return;
-    std::vector<Packet> packets;
-    std::string error;
-    const bool ok = wire_.poll(packets, error);
-    for (const auto& packet : packets) {
-        if (link_ == Link::Finished)
-            break;
-        if (!receive(packet))
-            return;
-    }
-    if (!ok) {
-        disconnect(error);
+void CoopPeer::disconnect(const std::string& reason) {
+    if (link_ == Link::Closed) {
         return;
     }
-    if (!wire_.connected() || joined_)
-        return;
-    if (session_) {
-        if (handshake_ == Clock::time_point{})
-            handshake_ = Clock::now();
-    } else if (!helloSent_) {
-        Packet hello;
-        hello.type = Message::Join;
-        hello.text = nickname_;
-        helloSent_ = wire_.send(hello);
-        if (!helloSent_) {
-            disconnect("加入失败");
-            return;
-        }
+    message_ = reason;
+    link_ = Link::Closed;
+    pending_ = false;
+    wire_.close();
+    bump();
+}
+
+void CoopPeer::leave() {
+    if (wire_.connected()) {
+        Packet packet;
+        packet.type = Message::Leave;
+        send(packet);
     }
-    if (Clock::now() - handshake_ > std::chrono::seconds(10))
-        disconnect("加入房间超时");
+    wire_.close();
+    link_ = Link::Closed;
+    pending_ = false;
+    bump();
 }
 
 }  // namespace sbire::net

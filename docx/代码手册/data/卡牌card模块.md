@@ -72,8 +72,8 @@ struct CardDef {
 | [hasEffect](../../../Classes/core/Card.cpp#L20) | `EffectKind kind` | `bool` | 判断牌上是否有指定类型的效果。 |
 | [canPlay](../../../Classes/core/Card.cpp#L30) | `const BattleState& state` | `bool` | 仅检查能量是否足够。 |
 | [play](../../../Classes/core/Card.cpp#L35) | `BattleState& state`、`const std::string& sourceId`、`const std::string& targetId` | `void` | 依次调用每个效果的 `apply()` 更新战斗状态。 |
-| [description](../../../Classes/core/Card.cpp#L45) | 无 | `std::string` | 按顺序拼接各个效果的说明。 |
-| [typeName](../../../Classes/core/Card.cpp#L57) | 无 | `std::string` | 返回卡牌类型的显示文字。 |
+| [description](../../../Classes/core/Card.cpp#L44) | 无 | `std::string` | 按顺序拼接各个效果的说明。 |
+| [typeName](../../../Classes/core/Card.cpp#L56) | 无 | `std::string` | 返回卡牌类型的显示文字。 |
 
 ```cpp
 class Card {
@@ -134,59 +134,62 @@ private:
 | 接口 | 输入 | 输出 | 功能 |
 | --- | --- | --- | --- |
 | [createCard](../../../Classes/core/CardFactory.cpp#L41) | `const std::string& id` | `std::shared_ptr<Card>` | 按 ID 创建卡牌，未知 ID 返回 `nullptr`。 |
-| [isKnownCard](../../../Classes/core/CardFactory.cpp#L149) | `const std::string& id` | `bool` | 通过 `createCard()` 的返回值判断 ID 是否有效。 |
-| [allCardIds](../../../Classes/core/CardFactory.cpp#L154) | 无 | `std::vector<std::string>` | 返回工厂维护的全部牌种 ID。 |
-| [defaultCardImagePath](../../../Classes/core/CardFactory.cpp#L164) | `const std::string& id` | `std::string` | 非空 ID 生成 `images/cards/<id>.png`，空 ID 返回空串。 |
-| [defaultCardSoundPath](../../../Classes/core/CardFactory.cpp#L171) | `const std::string& id` | `std::string` | 非空 ID 生成 `audio/cards/<id>.mp3`，空 ID 返回空串。 |
+| [isKnownCard](../../../Classes/core/CardFactory.cpp#L99) | `const std::string& id` | `bool` | 通过 `createCard()` 的返回值判断 ID 是否有效。 |
+| [allCardIds](../../../Classes/core/CardFactory.cpp#L104) | 无 | `std::vector<std::string>` | 返回工厂维护的全部牌种 ID。 |
+| [defaultCardImagePath](../../../Classes/core/CardFactory.cpp#L112) | `const std::string& id` | `std::string` | 非空 ID 生成 `images/cards/<id>.png`，空 ID 返回空串。 |
+| [defaultCardSoundPath](../../../Classes/core/CardFactory.cpp#L119) | `const std::string& id` | `std::string` | 非空 ID 生成 `audio/cards/<id>.mp3`，空 ID 返回空串。 |
 
 ### 插画和音效在哪里加载
 
 工厂内部的 `makeCard()` 为缺省的路径填入默认值，显式传入的非空路径优先。直接用 `Card(def)` 构造时原样保存定义，不会自动补路径。[工厂赋值](../../../Classes/core/CardFactory.cpp#L33) · [构造函数](../../../Classes/core/Card.cpp#L17)
 
-- [CardWidget](../../../Classes/ui/CardWidget.cpp#L138) 创建时调用资源服务查找插画。找不到或创建精灵失败时，在插画区显示卡牌类型。
-- [BattleScene::resolveCard](../../../Classes/scenes/BattleScene.cpp#L165) 在单步结果确认已结算且带有卡牌后才调用 [AudioService::playCardSfx](../../../Classes/services/AudioService.cpp#L471)。排队后因战斗结束而取消的牌不会播放出牌音效。
-- [ResourcePackManager](../../../Classes/services/ResourcePackManager.cpp#L183) 先查当前包，再查默认包，最后尝试直接按相对路径查找。包内允许替换扩展名。专属音效找不到时还会查卡牌类型的通用音效。[路径测试](../../../tests/test_battle.cpp#L535) 验证路径字符串，实际文件和播放效果要另外检查。
+- [CardWidget](../../../Classes/ui/CardWidget.cpp#L137) 创建时调用资源服务查找插画。找不到或创建精灵失败时，在插画区显示卡牌类型。
+- [BattleScene::update](../../../Classes/scenes/BattleScene.cpp#L245) 在单步结果确认已结算且带有卡牌后才调用 [AudioService::playCardSfx](../../../Classes/services/AudioService.cpp#L200)。排队后因战斗结束而取消的牌不会播放出牌音效。
+- [ResourcePackManager](../../../Classes/services/ResourcePackManager.cpp#L177) 先查当前包，再查默认包，最后尝试直接按相对路径查找。包内允许替换扩展名。专属音效找不到时还会查卡牌类型的通用音效。[路径测试](../../../tests/test_battle.cpp#L527) 验证路径字符串，实际文件和播放效果要另外检查。
 
 ### 具体卡牌
 
-[`createCard`](../../../Classes/core/CardFactory.cpp#L41) 直接构建 25 种牌。[cards.json](../../../Resources/config/cards.json) 是示例文件。下表的“初始”列表示对应角色开局持有的张数，“奖励”列表示该角色战后能否抽到这项候选。两套奖励池交集为空。表中伤害是加力量、扣护盾之前的基础值，箭头表示同一张牌内的执行顺序。
+**现有 13 种牌共用 `Card`，各牌种由不同的 `CardDef` 定义。** 伤害、护盾等效果类继承 [Effect](../core/效果effect.md#具体效果)。下面把所有包含两项效果的牌并排展开，每条路径从上往下读。
 
-#### 守灯人
+```mermaid
+flowchart TD
+    A["双斩"] --> D["DamageEffect · 伤害"]
+    B["毒刃"] --> H["DamageEffect · 伤害"]
+    C["包扎 · 灯焰"] --> K["BlockEffect · 护盾"]
+    D --> D2["DamageEffect · 伤害"]
+    H --> P["PoisonEffect · 中毒"]
+    K --> L["HealEffect · 治疗"]
+    D2 --> R(["整张牌执行完毕"])
+    P --> R
+    L --> R
 
-| 名称与 ID | 费用 | 类型与目标 | 效果 | 初始 | 奖励 |
+    classDef engine fill:#eaf2ff,stroke:#456796,stroke-width:2px,color:#172739
+    classDef state fill:#e3f3e8,stroke:#2b7351,stroke-width:2px,color:#163522
+    classDef detail fill:#f4f6fa,stroke:#93a3b7,color:#263b53
+    class D,H,K,D2,P,L engine
+    class R state
+    class A,B,C detail
+```
+
+「双斩」的两段伤害各调用一次 `apply()`。引擎在整张牌执行完毕后才触发一次[出牌遗物回调](遗物模块relic.md#引擎如何选择回调)。其余九种牌各有一项效果。
+
+当前由 `CardFactory.cpp` 直接定义卡牌，[cards.json](../../../Resources/config/cards.json) 仅作示例。下表的 13 种卡牌按攻击、技能的顺序分组，同类型内保留 `CardFactory.cpp` 的定义顺序。费用以能量点计，组合效果按表内顺序结算。
+
+| ID | 名称 | 费用 | 类型 | 目标 | 效果 |
 | --- | --- | --- | --- | --- | --- |
-| 斩击 `strike` | 1 | 攻击 · 单敌 | 伤害 6 | 4 | 否 |
-| 防御 `defend` | 1 | 技能 · 自身 | 加盾 5 | 3 | 否 |
-| 余烬打击 `ember_strike` | 1 | 攻击 · 单敌 | 伤害 8 | 1 | 是 |
-| 灯焰 `ember_veil` | 1 | 技能 · 自身 | 加盾 6 → 治疗 2 | 1 | 是 |
-| 盾击 `shield_bash` | 1 | 攻击 · 单敌 | 伤害 5 → 加盾 4 | 1 | 是 |
-| 铁壁 `iron_wall` | 2 | 技能 · 自身 | 加盾 12 | — | 是 |
-| 重击 `heavy_strike` | 2 | 攻击 · 单敌 | 伤害 14 | — | 是 |
-| 包扎 `bandage` | 1 | 技能 · 自身 | 加盾 4 → 治疗 4 | — | 是 |
-| 锻护 `forge_guard` | 1 | 技能 · 自身 | 加盾 5 → 抽 1 张 | — | 是 |
-| 灯焰迸发 `lantern_flare` | 2 | 攻击 · 单敌 | 伤害 10 → 抽 1 张 | — | 是 |
-| 最后灯火 `last_light` | 2 | 攻击 · 单敌 | 伤害 8 → 加盾 8 | — | 是 |
-| 复燃 `rekindle` | 1 | 技能 · 自身 | 治疗 5 → 抽 1 张 | — | 是 |
-| 灰烬壁垒 `ash_barrier` | 2 | 技能 · 自身 | 加盾 10 → 治疗 3 | — | 是 |
-
-#### 灰烬舞者
-
-| 名称与 ID | 费用 | 类型与目标 | 效果 | 初始 | 奖励 |
-| --- | --- | --- | --- | --- | --- |
-| 星火 `spark` | 0 | 攻击 · 单敌 | 伤害 3 | 4 | 是 |
-| 虚步 `feint` | 0 | 技能 · 自身 | 加盾 2 | 3 | 是 |
-| 连斩 `flurry` | 1 | 攻击 · 单敌 | 伤害 3 ×3 | 1 | 是 |
-| 疾行 `quick_step` | 0 | 技能 · 自身 | 抽 2 张 | 1 | 是 |
-| 舞步 `dance_step` | 0 | 攻击 · 单敌 | 伤害 2 → 抽 1 张 | 1 | 是 |
-| 双斩 `twin_strike` | 1 | 攻击 · 单敌 | 伤害 4 ×2 | — | 是 |
-| 毒刃 `venom_blade` | 1 | 攻击 · 单敌 | 伤害 3 → 施毒 3 | — | 是 |
-| 剧毒 `poison` | 1 | 技能 · 单敌 | 施毒 5 | — | 是 |
-| 引爆 `detonate` | 1 | 技能 · 单敌 | 消耗最多 3 层毒，每层造成 4 点可抵挡伤害 | — | 是 |
-| 毒雾 `poison_cloud` | 2 | 技能 · 单敌 | 施毒 8 | — | 是 |
-| 返场 `encore` | 1 | 技能 · 自身 | 抽 1 张 → 加盾 3 | — | 是 |
-| 终舞 `finisher` | 2 | 攻击 · 单敌 | 伤害 5 → 伤害 5 → 抽 1 张 | — | 是 |
-
-拿「盾击」举例，选敌只决定第一项伤害落到哪里。第二项 `BlockEffect` 用 `sourceId` 给自己加盾。「连斩」的三段来自三个 `DamageEffect`，各段分开处理力量、护盾和存活检查。参见[效果循环](../core/效果effect.md#effect)。
+| `strike` | 斩击 | 1 | 攻击 | 单个敌人 | 造成 6 点伤害。 |
+| `ember_strike` | 余烬打击 | 1 | 攻击 | 单个敌人 | 造成 8 点伤害。 |
+| `heavy_strike` | 重击 | 2 | 攻击 | 单个敌人 | 造成 14 点伤害。 |
+| `twin_strike` | 双斩 | 1 | 攻击 | 单个敌人 | 连续两次造成 4 点伤害。 |
+| `venom_blade` | 毒刃 | 1 | 攻击 | 单个敌人 | 先造成 3 点伤害，再施加 3 层中毒。 |
+| `defend` | 防御 | 1 | 技能 | 自身 | 获得 5 点护盾。 |
+| `poison` | 剧毒 | 1 | 技能 | 单个敌人 | 施加 5 层中毒。 |
+| `detonate` | 引爆 | 1 | 技能 | 单个敌人 | 消耗目标最多 3 层中毒，每层造成 4 点伤害。 |
+| `iron_wall` | 铁壁 | 2 | 技能 | 自身 | 获得 12 点护盾。 |
+| `bandage` | 包扎 | 1 | 技能 | 自身 | 先获得 4 点护盾，再恢复 4 点生命。 |
+| `ember_veil` | 灯焰 | 1 | 技能 | 自身 | 先获得 6 点护盾，再恢复 2 点生命。 |
+| `poison_cloud` | 毒雾 | 2 | 技能 | 单个敌人 | 施加 8 层中毒。 |
+| `quick_step` | 疾行 | 0 | 技能 | 自身 | 抽 2 张牌。 |
 
 ## CardLibrary
 
@@ -196,9 +199,9 @@ private:
 | --- | --- | --- | --- |
 | [create](../../../Classes/data/CardLibrary.cpp#L23) | `const std::string& id` | `std::shared_ptr<Card>` | 委托 `CardFactory` 创建卡牌，未知 ID 返回 `nullptr`。 |
 | [startingDeck](../../../Classes/data/CardLibrary.cpp#L28) | `CharacterId character` | `std::vector<std::string>` | 读取角色的初始牌组 ID，允许重复。 |
-| [rewardChoices](../../../Classes/data/CardLibrary.cpp#L45) | `Rng& rng`、`CharacterId character`、`int count` | `std::vector<std::string>` | 洗乱奖励池后截取候选 ID，数量限制在 0 到池大小之间。 |
-| [rewardPool](../../../Classes/data/CardLibrary.cpp#L33) | `CharacterId character` | `std::vector<std::string>` | 返回指定角色的战后奖励池 ID。 |
-| [allCardIds](../../../Classes/data/CardLibrary.cpp#L61) | 无 | `std::vector<std::string>` | 返回工厂里登记的全部牌种 ID。 |
+| [rewardChoices](../../../Classes/data/CardLibrary.cpp#L40) | `Rng& rng`、`CharacterId character`、`int count` | `std::vector<std::string>` | 洗乱奖励池后截取候选 ID，数量限制在 0 到池大小之间。 |
+| [rewardPool](../../../Classes/data/CardLibrary.cpp#L33) | `CharacterId character` | `std::vector<std::string>` | 返回当前角色共用的战后奖励池 ID。 |
+| [allCardIds](../../../Classes/data/CardLibrary.cpp#L56) | 无 | `std::vector<std::string>` | 返回工厂里登记的全部牌种 ID。 |
 
 ```cpp
 class CardLibrary {
@@ -213,17 +216,13 @@ public:
     // 负数 count 返回空列表，超出池大小时取满整个池。
     static std::vector<std::string> rewardChoices(Rng& rng, CharacterId character, int count);
 
-    // 返回可作为战后奖励的卡牌 ID。按角色分别取池。
+    // 返回可作为战后奖励的卡牌 ID。当前角色共用同一奖励池。
     static std::vector<std::string> rewardPool(CharacterId character);
 
     // 返回工厂中登记的全部牌种 ID，包括初始牌和奖励牌。
     static std::vector<std::string> allCardIds();
 };
 ```
-
-### 三选一为什么不会重复
-
-`rewardChoices` 复制当前角色的池，先 `std::shuffle` 再截断到 `[0, pool.size()]` 范围内的数量。当前两个池内部都没有重复 ID，因而同一屏不会出现两张同种牌。不同战斗可以再抽到同一 ID。`RunState::addCard` 只查能否造牌，允许牌组有重复项。只有 [`GameSession::claimCard`](../run/game-session.md) 同时检查阶段和本轮候选。
 
 ### 工厂和卡牌库的分工
 
@@ -232,6 +231,6 @@ public:
 
 ## 对外使用
 
-- 守灯人的初始牌组里有 `defend`。开战时，`BattleBuilder` 读取这个 ID 并调用 `CardLibrary::create("defend")`，牌库转给 `createCard("defend")`，工厂再用 `makeCard()` 组装出本场可用的「防御」。[角色配置](../../../Classes/data/CharacterLibrary.cpp#L27) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L33)
-- **提交出牌。** [BattleEngine::playCard](../../../Classes/core/BattleEngine.cpp#L69) 校验后移出手牌、扣费并入队。`CommandResult::ok` 只表示请求受理，此刻「防御」还没加盾。
-- **结算牌效。** [resolveNextCard](../../../Classes/core/BattleEngine.cpp#L119) 取出队首，必要时重选敌人，调用 `Card::play()`，触发出牌遗物，再弃牌。图形版在飞入动画的完成回调中推进，控制台用 `flushPlayQueue()` 连续推进。详见[出牌队列](../core/card-play-queue.md)和[防御示例](../run/game-session.md#一张防御如何改变战况)。
+- 守灯人的初始牌组里有 `defend`。开战时，`BattleBuilder` 读取这个 ID 并调用 `CardLibrary::create("defend")`，牌库转给 `createCard("defend")`，工厂再用 `makeCard()` 组装出本场可用的「防御」。[角色配置](../../../Classes/data/CharacterLibrary.cpp#L26) · [战斗组装](../../../Classes/run/BattleBuilder.cpp#L35)
+- **提交出牌。** [BattleEngine::playCard](../../../Classes/core/BattleEngine.cpp#L74) 校验后移出手牌、扣费并入队。`CommandResult::ok` 只表示请求受理，此刻「防御」还没加盾。
+- **结算牌效。** [resolveNextCard](../../../Classes/core/BattleEngine.cpp#L114) 取出队首，必要时重选敌人，调用 `Card::play()`，触发出牌遗物，再弃牌。图形版在飞入计时结束时推进，控制台用 `flushPlayQueue()` 连续推进。详见[出牌队列](../core/card-play-queue.md)和[防御示例](../run/game-session.md#一张防御如何改变战况)。

@@ -94,32 +94,29 @@ set(RUN_HEADERS
     Classes/run/RunState.h
 )
 
-# 联机会话与传输层也可以由无窗口的双人测试驱动。
 set(COOP_SOURCES
     Classes/coop/CoopSession.cpp
     Classes/net/CoopProtocol.cpp
     Classes/net/CoopPeer.cpp
     Classes/net/LanTransport.cpp
 )
+
 set(COOP_HEADERS
-    Classes/coop/CoopSession.h
     Classes/coop/CoopTypes.h
+    Classes/coop/CoopSession.h
     Classes/net/CoopProtocol.h
     Classes/net/CoopPeer.h
     Classes/net/LanTransport.h
 )
 
 set(GAME_SOURCE
-    ${COOP_SOURCES}
     Classes/AppDelegate.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}
+    ${COOP_SOURCES}
     Classes/scenes/BattleScene.cpp
     Classes/scenes/CoopScene.cpp
-    Classes/scenes/CoopRooms.cpp
-    Classes/ui/CoopBattleView.cpp
-    Classes/ui/CoopWidgets.cpp
     Classes/scenes/MainMenuScene.cpp
     Classes/scenes/MapScene.cpp
     Classes/scenes/RestScene.cpp
@@ -133,6 +130,8 @@ set(GAME_SOURCE
     Classes/ui/BattleBoardView.cpp
     Classes/ui/BattleHUD.cpp
     Classes/ui/BattleLogView.cpp
+    Classes/ui/CoopBattleView.cpp
+    Classes/ui/CoopWidgets.cpp
     Classes/ui/HandView.cpp
     Classes/ui/QueueView.cpp
     Classes/ui/UnitViewData.cpp
@@ -147,15 +146,13 @@ set(GAME_SOURCE
 )
 
 set(GAME_HEADER
-    ${COOP_HEADERS}
     Classes/AppDelegate.h
     ${CORE_HEADERS}
     ${DATA_HEADERS}
     ${RUN_HEADERS}
+    ${COOP_HEADERS}
     Classes/scenes/BattleScene.h
     Classes/scenes/CoopScene.h
-    Classes/ui/CoopBattleView.h
-    Classes/ui/CoopWidgets.h
     Classes/scenes/MainMenuScene.h
     Classes/scenes/MapScene.h
     Classes/scenes/RestScene.h
@@ -169,6 +166,8 @@ set(GAME_HEADER
     Classes/ui/BattleBoardView.h
     Classes/ui/BattleHUD.h
     Classes/ui/BattleLogView.h
+    Classes/ui/CoopBattleView.h
+    Classes/ui/CoopWidgets.h
     Classes/ui/HandView.h
     Classes/ui/QueueView.h
     Classes/ui/UnitViewData.h
@@ -216,10 +215,11 @@ endif()
 target_include_directories(${APP_NAME}
     PRIVATE Classes
     PRIVATE ${COCOS2DX_ROOT_PATH}/cocos/audio/include
+    SYSTEM PRIVATE ${COCOS2DX_ROOT_PATH}/external
 )
 
 if(WINDOWS)
-    target_link_libraries(${APP_NAME} winmm)
+    target_link_libraries(${APP_NAME} winmm ws2_32 iphlpapi)
 endif()
 
 set_target_properties(${APP_NAME} PROPERTIES
@@ -318,21 +318,28 @@ if(MSVC)
     target_compile_options(sbire_console PRIVATE /utf-8 /W4)
 endif()
 
+# ---------------------------------------------------------------------------
+# 联机 v2：协议、座位化规则、双客户端回环测试。
+# ---------------------------------------------------------------------------
 add_executable(coop_tests
-    tests/test_coop.cpp
-    tests/test_coop_battle.cpp
-    ${CORE_SOURCES} ${DATA_SOURCES} ${RUN_SOURCES} ${COOP_SOURCES}
+    tests/test_coop_v2.cpp
+    ${CORE_SOURCES}
+    ${DATA_SOURCES}
+    ${RUN_SOURCES}
+    ${COOP_SOURCES}
 )
+
 target_include_directories(coop_tests PRIVATE Classes)
-set_target_properties(coop_tests PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_include_directories(coop_tests SYSTEM PRIVATE "${COCOS2DX_ROOT_PATH}/external")
+set_target_properties(coop_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+)
+
 if(MSVC)
     target_compile_options(coop_tests PRIVATE /utf-8 /W4)
 endif()
 
-# 使用引擎随包的 RapidJSON 头文件，独立测试无需链接 Cocos 或创建窗口。
-foreach(coop_target ${APP_NAME} coop_tests)
-    target_include_directories(${coop_target} SYSTEM PRIVATE "${COCOS2DX_ROOT_PATH}/external")
-    if(WIN32)
-        target_link_libraries(${coop_target} ws2_32 iphlpapi)
-    endif()
-endforeach()
+if(WIN32)
+    target_link_libraries(coop_tests ws2_32 iphlpapi)
+endif()

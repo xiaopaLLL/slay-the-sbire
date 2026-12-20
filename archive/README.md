@@ -1,6 +1,6 @@
 # 归档：2026-12-09 完整版（双角色 + 分支地图）
 
-> 本目录保留当时回退前的历史版本。当前 [`369275b`](../docs/12-当前实现与答辩口径.md) 已采用灰烬舞者、15 行房间和新的内容库。此处的焚香师、地图规模和测试数量都属于压缩包内的旧工程。
+> 本目录保留“回退前”的完整单层版本，便于之后恢复或对照。
 > 归档内容：`Classes/`、`Resources/`、`tests/`、`docs/`、`scripts/`、`proj.win32/`、`CMakeLists.txt`、`CMakePresets.json`、`README.md` 及格式配置。
 > 归档时间：2026-12-09
 
@@ -14,27 +14,26 @@
 - `core_tests` 14 项 + `run_tests` 6 组
 - 文档：规则说明、当前实现、单层流程、图形界面操作、AI 记录、截图
 
-## 2. 单独解压查看
+## 2. 如何恢复
 
-在仓库根目录的 PowerShell 中，先选一个空闲目录。旧工程的名称为 `EmberPath`，请让它的源码和构建缓存与当前项目分开。
-
-```powershell
-$dest = Join-Path (Get-Location) 'build/archive-20261209'
-if (Test-Path -LiteralPath $dest) { throw '目标目录已存在，请换一个新目录' }
-Expand-Archive -LiteralPath '.\archive\2026-12-09-full-version.zip' -DestinationPath $dest
-```
-
-如需编译旧版，使用解压目录中的 `CMakeLists.txt`，另选输出目录。下面是 VS 2022 示例，先按本机情况调整引擎路径。
+在仓库根目录解压覆盖（会替换当前简化版文件）：
 
 ```powershell
-$engine = 'D:/cocos_3172/cocos2d-x-3.17.2'
-$out = Join-Path $dest 'build'
-cmake -S $dest -B $out -G "Visual Studio 17 2022" -A Win32 "-DCOCOS2D_X_ROOT=$engine"
-cmake --build $out --config Release --parallel 2
+Expand-Archive -Path .\archive\2026-12-09-full-version.zip -DestinationPath . -Force
 ```
 
-[当前工程的构建方法](../README.md#构建与启动)与此归档相互独立。上面的命令只是旧版参考，本轮构建验证使用的是现行工程。
+然后重新配置/构建：
 
-## 3. 当时为什么回退
+```powershell
+cmake -S . -B build -G "Visual Studio 18 2026" -A Win32 `
+  -DCOCOS2D_X_ROOT="D:/dev/cocos2d-x-3.17.2-full/cocos2d-x-3.17.2"
+cmake --build build --config Release --parallel
+```
 
-2026-12-09 的阶段目标是先讲清单角色、单路线的一局流程，团队因此保留了回退前的压缩包。此后主工程已经重新实现角色选择和分支地图。演示当前代码无需解压。
+> 注意：当前版本已改名为 `slay-the-sbire`，恢复后工程名/窗口标题会回到 `EmberPath`。
+> 归档仅用于保留信息，不参与当前构建；`archive/` 不需要加入 CMake 源文件列表。
+
+## 3. 回退原因
+
+课程阶段目标调整为更小的垂直切片：**1 个角色 + 1 层单条直线**，先把最小闭环讲清楚；
+完整版功能保留在本压缩包中，后续需要时再恢复。

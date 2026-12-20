@@ -1,75 +1,53 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <memory>
-#include <optional>
+#include <string>
 
 #include "coop/CoopTypes.h"
 #include "core/BattleEngine.h"
-#include "run/RunState.h"
 
-namespace sbire::coop {
+namespace sbire {
 
-// 房主持有，所有操作由同一线程按收到的顺序调用。无需网络或 Cocos 即可走完整章。
+struct CommandResult;
+
+namespace coop {
+
+// 联机会话只保存房间资料和本地 BattleEngine；动作顺序由 CoopPeer 处理。
 class CoopSession {
 public:
-    CoopSession(std::string hostName, int room, std::uint32_t seed);
-    bool join(std::string guestName);
-    void leaveLobby();
-    Stage stage() const {
-        return stage_;
-    }
-    int revision() const {
-        return revision_;
-    }
-    View view(int seat) const;
-    CommandResult submit(int seat, const Command& command);
+    CoopSession(int seat, bool hosting, const std::string& name);
+
+    int seat() const { return seat_; }
+    bool hosting() const { return hosting_; }
+    const LobbyState& lobby() const { return lobby_; }
+    int lobbyRevision() const { return lobbyRevision_; }
+    int battleRevision() const { return battleRevision_; }
+
+    bool setRole(int role);
+    bool setReady(bool ready);
+    bool canStart() const;
+    StartConfig makeStartConfig(std::uint32_t seed) const;
+    bool start(const StartConfig& config);
+
+    BattleEngine* battle() { return battle_.get(); }
+    const BattleEngine* battle() const { return battle_.get(); }
+    bool started() const { return battle_ != nullptr && battle_->started(); }
+
+    bool submitAction(const Action& action, CommandResult& result);
+    std::string stateHash() const;
+
+    // 房主收到成员资料或成员收到 Lobby 快照时使用。
+    void setPlayer(int seat, const std::string& name, int role, bool ready);
 
 private:
-    struct Request {
-        Command command;
-        CommandResult result;
-    };
-
-    void enter(Stage stage);
-    CommandResult handle(int seat, Action action);
-    CommandResult choose(int seat, int value);
-    CommandResult enterNode();
-    CommandResult play(int seat, Action action);
-    CommandResult hover(int seat, int token);
-    int handIndex(int seat, int token) const;
-    void endBattle();
-    void finishRoom();
-    void awardTreasure();
-    void awardCards();
-    void rest();
-
-    int room_;
-    int step_ = 1;
-    int revision_ = 1;
-    Stage stage_ = Stage::Lobby;
-    std::array<std::string, kSeats> names_;
-    std::array<int, kSeats> roles_{{-1, -1}};
-    std::array<bool, kSeats> ready_{};
-    std::array<Request, kSeats> last_;
-    std::array<int, kSeats> lastHover_{};
-    std::array<int, kSeats> preview_{};
-    std::array<std::optional<int>, kSeats> selected_;
-
-    RunMap map_;
-    std::vector<int> route_;
-    std::array<RunState, kSeats> runs_;
-    Rng encounters_;
-    Rng draws_;
-    std::array<Rng, kSeats> rewards_;
+    int seat_ = 0;
+    bool hosting_ = false;
+    LobbyState lobby_;
     std::unique_ptr<BattleEngine> battle_;
-    std::string encounter_;
-    std::string notice_;
-    std::array<std::vector<std::string>, kSeats> choices_;
-    std::string playedCard_;
-    int actor_ = -1;
-    int target_ = -1;
+    int lobbyRevision_ = 1;
+    int battleRevision_ = 1;
 };
 
-}  // namespace sbire::coop
+}  // namespace coop
+}  // namespace sbire

@@ -1,29 +1,51 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "coop/CoopTypes.h"
 
 namespace sbire::net {
 
-// 同步修改卡牌、规则或消息字段时更换版本。客户端的纹理包和音量与版本无关。
-constexpr int kProtocol = 1;
+constexpr int kProtocol = 2;
 constexpr int kRules = 1;
 constexpr int kContent = 1;
 constexpr std::size_t kMaxMessage = 128 * 1024;
 
-enum class Message { Join, Action, Snapshot, Preview, Ping, Leave, Reject };
+enum class Message {
+    Hello = 1,
+    Welcome = 2,
+    Lobby = 3,
+    LobbyUpdate = 4,
+    Start = 5,
+    ActionRequest = 6,
+    Action = 7,
+    Reject = 8,
+    Hash = 9,
+    Ping = 10,
+    Leave = 11,
+};
 
+// 只描述交换的数据；不包含 BattleEngine / BattleState / Scene 指针。
 struct Packet {
     Message type = Message::Ping;
     int protocol = kProtocol;
-    int rules = kRules;
-    int content = kContent;
+    int seat = -1;
+    std::string name;
+    int role = -1;
+    bool ready = false;
+    std::array<int, coop::kSeats> roles{{-1, -1}};
+    std::array<std::string, coop::kSeats> names;
+    std::array<bool, coop::kSeats> readies{{false, false}};
+    std::uint32_t seed = 0;
+    int seq = 0;
+    int actionKind = 0;
+    int handToken = -1;
+    std::string targetId;
+    std::string hash;
     std::string text;
-    coop::Command command;
-    coop::View view;
-    int ack = 0;
 };
 
 // 编码含 4 字节大端长度。接收时保留未收齐的数据，允许一次读到多个包。
