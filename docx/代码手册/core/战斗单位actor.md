@@ -6,18 +6,18 @@
 
 `Actor` 是**本场战斗中的一个单位**的基础对象。它记录这个单位的实例 ID、当前生命、最大生命、护盾，以及中毒、力量等状态的层数。[Actor.h](../../../Classes/core/Actor.h#L12)
 
-- **玩家**直接由 `BattleState` 的 `Actor player_` 表示，实例 ID 是 `player`。玩家的牌堆和能量是 `BattleState` 的其他字段。[创建玩家](../../../Classes/core/BattleState.cpp#L24) · [战斗状态字段](../../../Classes/core/BattleState.h#L142)
-- **敌人**用 `Enemy` 表示。`Enemy` 继承 `Actor`，因此有同样的生命、护盾和状态接口，并额外保存敌人名称和下一步意图。组装战斗时，敌人会得到 `enemy_0`、`enemy_1` 这样的实例 ID。[Enemy.h](../../../Classes/core/Enemy.h#L15) · [敌人组装](../../../Classes/run/BattleBuilder.cpp#L43)
+- **玩家**的战斗对象是 `BattlePlayer::actor`。单机实例 ID 是 `player`，合作模式用 `player_0` 和 `player_1`。每个座位的牌堆和能量由自己的 `BattlePlayer` 持有。[创建玩家](../../../Classes/core/BattleState.cpp#L29) · [战斗状态字段](../../../Classes/core/BattleState.h#L34)
+- **敌人**用 `Enemy` 表示。`Enemy` 继承 `Actor`，因此有同样的生命、护盾和状态接口，并额外保存敌人名称和下一步意图。组装战斗时，敌人会得到 `enemy_0`、`enemy_1` 这样的实例 ID。[Enemy.h](../../../Classes/core/Enemy.h#L15) · [敌人组装](../../../Classes/run/BattleBuilder.cpp#L57)
 
-`CharacterDef` 记录守灯人的开局配置，比如 70 点最大生命、初始牌组和初始遗物。`Actor` 记录开战后这个单位的实际状态。比如守灯人带着 48 点生命进入一场战斗，`BattleState` 就用整局进度里的当前生命 48 和最大生命构建玩家的 `Actor`。受击时由这个 `Actor` 结算护盾吸收和生命损失。[角色模块](../data/角色character模块.md) · [传入整局生命](../../../Classes/run/BattleBuilder.cpp#L30) · [构造战斗状态](../../../Classes/core/BattleState.cpp#L18)
+`CharacterDef` 记录守灯人的开局配置，比如 70 点最大生命、初始牌组和初始遗物。`Actor` 记录开战后这个单位的实际状态。比如守灯人带着 48 点生命进入一场战斗，`BattleState` 就用整局进度里的当前生命 48 和最大生命构建玩家的 `Actor`。受击时由这个 `Actor` 结算护盾吸收和生命损失。[角色模块](../data/角色character模块.md) · [传入整局生命](../../../Classes/run/BattleBuilder.cpp#L28) · [构造战斗状态](../../../Classes/core/BattleState.cpp#L25)
 
 ### 玩家和敌人怎样共用一套接口
 
-`BattleState` 直接保存一个玩家对象，另存一组指向敌人的指针。`Enemy` 公开继承 `Actor`，因此找到敌人后也能通过 `Actor*` 使用同一套受伤、治疗和状态接口。
+`BattleState` 保存一到两个 `BattlePlayer`，另存一组指向敌人的指针。`Enemy` 公开继承 `Actor`，因此找到敌人后也能通过 `Actor*` 使用同一套受伤、治疗和状态接口。
 
 ```mermaid
 flowchart TD
-    S["BattleState"] -->|"直接持有"| P["player_ · Actor"]
+    S["BattleState"] -->|"按座位保存"| P["BattlePlayer · actor"]
     S -->|"逐个持有"| E["enemies_ · Enemy 对象"]
     Q(["findActor(id)"]) -->|"匹配玩家 ID"| P
     Q -->|"否则按敌人 ID 查找"| E
@@ -38,7 +38,7 @@ flowchart TD
 
 ## Actor 接口
 
-需要作用于战斗单位的卡牌效果，通过 `BattleState::findActor()` 按 `player` 或 `enemy_0` 这样的实例 ID 找到出牌者或目标，再调用下面的接口。[按 ID 查找单位](../../../Classes/core/BattleState.cpp#L91) · [效果模块](效果effect.md)
+需要作用于战斗单位的卡牌效果，通过 `BattleState::findActor()` 按 `player` 或 `enemy_0` 这样的实例 ID 找到出牌者或目标，再调用下面的接口。[按 ID 查找单位](../../../Classes/core/BattleState.cpp#L140) · [效果模块](效果effect.md)
 
 | 接口 | 输入 | 输出 | 功能 |
 | --- | --- | --- | --- |

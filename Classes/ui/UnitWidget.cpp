@@ -76,7 +76,7 @@ void UnitWidget::createCharacter() {
     character_->setCascadeOpacityEnabled(true);
     body_->addChild(character_);
 
-    float height = data_.isBoss ? 154 : 134;
+    float height = data_.isBoss ? 154.0f : 134.0f;
     auto* art = data_.standeeImagePath.empty() ? nullptr : Sprite::create(data_.standeeImagePath);
     if (!art) {
         const char* fallback = data_.isAlly ? "images/characters/default.png" : "images/enemies/default.png";

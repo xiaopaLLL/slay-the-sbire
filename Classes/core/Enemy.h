@@ -38,6 +38,14 @@ public:
     virtual void planIntent(const BattleState& state) = 0;
 
     // BattleEngine 执行完这名敌人的动作后才推进序号。下次规划时从新位置选动作。
+    // 在难度加值生效后调用一次。队员倒下不会改变上限或行动倍率。
+    void prepareCoop() {
+        if (coop_) return;
+        coop_ = true;
+        maxHp_ = (maxHp_ * 22 + 5) / 10;
+        hp_ = (hp_ * 22 + 5) / 10;
+    }
+
     void advanceIntent() {
         ++intentIndex_;
     }
@@ -49,6 +57,7 @@ public:
 protected:
     // 只替换这一步的行动计划，保留行动序号。
     void setIntent(Intent intent) {
+        if (coop_) intent.block *= 2;
         intent_ = std::move(intent);
     }
 
@@ -56,6 +65,7 @@ protected:
     std::string templateId_;
     Intent intent_;
     int intentIndex_ = 0;
+    bool coop_ = false;
 };
 
 }  // namespace sbire

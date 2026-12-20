@@ -94,12 +94,32 @@ set(RUN_HEADERS
     Classes/run/RunState.h
 )
 
+# 联机会话与传输层也可以由无窗口的双人测试驱动。
+set(COOP_SOURCES
+    Classes/coop/CoopSession.cpp
+    Classes/net/CoopProtocol.cpp
+    Classes/net/CoopPeer.cpp
+    Classes/net/LanTransport.cpp
+)
+set(COOP_HEADERS
+    Classes/coop/CoopSession.h
+    Classes/coop/CoopTypes.h
+    Classes/net/CoopProtocol.h
+    Classes/net/CoopPeer.h
+    Classes/net/LanTransport.h
+)
+
 set(GAME_SOURCE
+    ${COOP_SOURCES}
     Classes/AppDelegate.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}
     Classes/scenes/BattleScene.cpp
+    Classes/scenes/CoopScene.cpp
+    Classes/scenes/CoopRooms.cpp
+    Classes/ui/CoopBattleView.cpp
+    Classes/ui/CoopWidgets.cpp
     Classes/scenes/MainMenuScene.cpp
     Classes/scenes/MapScene.cpp
     Classes/scenes/RestScene.cpp
@@ -127,11 +147,15 @@ set(GAME_SOURCE
 )
 
 set(GAME_HEADER
+    ${COOP_HEADERS}
     Classes/AppDelegate.h
     ${CORE_HEADERS}
     ${DATA_HEADERS}
     ${RUN_HEADERS}
     Classes/scenes/BattleScene.h
+    Classes/scenes/CoopScene.h
+    Classes/ui/CoopBattleView.h
+    Classes/ui/CoopWidgets.h
     Classes/scenes/MainMenuScene.h
     Classes/scenes/MapScene.h
     Classes/scenes/RestScene.h
@@ -293,3 +317,22 @@ set_target_properties(sbire_console PROPERTIES
 if(MSVC)
     target_compile_options(sbire_console PRIVATE /utf-8 /W4)
 endif()
+
+add_executable(coop_tests
+    tests/test_coop.cpp
+    tests/test_coop_battle.cpp
+    ${CORE_SOURCES} ${DATA_SOURCES} ${RUN_SOURCES} ${COOP_SOURCES}
+)
+target_include_directories(coop_tests PRIVATE Classes)
+set_target_properties(coop_tests PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+    target_compile_options(coop_tests PRIVATE /utf-8 /W4)
+endif()
+
+# 使用引擎随包的 RapidJSON 头文件，独立测试无需链接 Cocos 或创建窗口。
+foreach(coop_target ${APP_NAME} coop_tests)
+    target_include_directories(${coop_target} SYSTEM PRIVATE "${COCOS2DX_ROOT_PATH}/external")
+    if(WIN32)
+        target_link_libraries(${coop_target} ws2_32 iphlpapi)
+    endif()
+endforeach()

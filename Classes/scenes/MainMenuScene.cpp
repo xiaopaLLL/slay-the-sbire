@@ -9,6 +9,7 @@
 
 #include "core/BattleTypes.h"
 #include "run/GameSession.h"
+#include "scenes/CoopScene.h"
 #include "scenes/MapScene.h"
 #include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
@@ -28,12 +29,12 @@ bool MainMenuScene::init() {
     sbireui::addBackground(this);
 
     auto* title = sbireui::makeLabel("slay-the-sbire", 58, sbireui::kAccent);
-    title->setPosition(Vec2(sbireui::kWidth / 2.0f, 500.0f));
+    title->setPosition(Vec2(sbireui::kWidth / 2.0f, 575.0f));
     addChild(title);
 
     auto* subtitle =
         sbireui::makeLabel("程序设计范式 · 选题三 · 卡牌构筑冒险", 22, sbireui::kMuted);
-    subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 448.0f));
+    subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 515.0f));
     addChild(subtitle);
 
     auto* description = sbireui::makeWrappedLabel(
@@ -41,7 +42,7 @@ bool MainMenuScene::init() {
         "在回合制战斗中使用卡牌与遗物，战后调整牌组，最终击败本章首领。",
         18, 720.0f, sbireui::kText);
     description->setAlignment(TextHAlignment::CENTER);
-    description->setPosition(Vec2(sbireui::kWidth / 2.0f, 370.0f));
+    description->setPosition(Vec2(sbireui::kWidth / 2.0f, 444.0f));
     addChild(description);
 
     auto* startItem =
@@ -49,18 +50,21 @@ bool MainMenuScene::init() {
     auto* dancerItem =
         sbireui::makeButton("开始冒险 · 灰烬舞者", 24,
                             CC_CALLBACK_1(MainMenuScene::onStartDancer, this), sbireui::kBlock);
+    auto* coopItem = sbireui::makeButton("双人合作 · 局域网", 26, [this](Ref*) {
+        if (!settingsOpen_) Director::getInstance()->replaceScene(CoopScene::create());
+    }, sbireui::kHeal);
     auto* settingsItem =
         sbireui::makeButton("游戏设置", 24, CC_CALLBACK_1(MainMenuScene::onSettings, this),
                             sbireui::kText);
     auto* quitItem = sbireui::makeButton("退出游戏", 22, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
-    auto* menu = Menu::create(startItem, dancerItem, settingsItem, quitItem, nullptr);
+    auto* menu = Menu::create(startItem, dancerItem, coopItem, settingsItem, quitItem, nullptr);
     menu->alignItemsVerticallyWithPadding(16.0f);
     menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 250.0f));
     addChild(menu);
 
-    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 双角色分支地图版", 14, sbireui::kMuted);
+    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 灰烬回廊", 14, sbireui::kMuted);
     hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 36.0f));
     addChild(hint);
 

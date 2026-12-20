@@ -33,9 +33,9 @@ public:
         return RelicTrigger::BattleStart;
     }
 
-    void onBattleStart(BattleState& state) override {
-        state.player().gainBlock(5);
-        state.addLog("遗物「余烬灯」：获得 5 点护盾");
+    void onBattleStart(BattleState& state, BattlePlayer& owner) override {
+        owner.actor.gainBlock(5);
+        state.logFor(owner, "遗物「余烬灯」：获得 5 点护盾");
     }
 };
 
@@ -54,7 +54,7 @@ public:
         return RelicTrigger::CardPlayed;
     }
 
-    void onCardPlayed(BattleState& state, const Card& card, const std::string& targetId) override {
+    void onCardPlayed(BattleState& state, BattlePlayer& owner, const Card& card, const std::string& targetId) override {
         if (card.type() != CardType::Skill) {
             return;
         }
@@ -62,7 +62,7 @@ public:
         // 牌效可能已击倒原目标，自身技能也可能没有传入目标。此时按列表顺序找活敌人。
         // 若调用方为自身技能传了有效的敌人 ID，毒瓶仍会优先使用它。
         Actor* target = state.findActor(targetId);
-        if (target == nullptr || target == &state.player() || !target->alive()) {
+        if (target == nullptr || !state.isEnemy(*target) || !target->alive()) {
             const auto alive = state.aliveEnemies();
             target = alive.empty() ? nullptr : alive.front();
         }
@@ -71,7 +71,7 @@ public:
         }
 
         target->addStatus(StatusType::Poison, 1);
-        state.addLog("遗物「毒瓶」：对 " + state.actorName(*target) + " 施加 1 层中毒");
+        state.logFor(owner, "遗物「毒瓶」：对 " + state.actorName(*target) + " 施加 1 层中毒");
     }
 };
 
@@ -90,9 +90,9 @@ public:
         return RelicTrigger::TurnEnd;
     }
 
-    void onTurnEnd(BattleState& state) override {
-        const int drawn = state.deck().draw(1, state.rng());
-        state.addLog("遗物「发条心脏」：抽 " + std::to_string(drawn) + " 张牌");
+    void onTurnEnd(BattleState& state, BattlePlayer& owner) override {
+        const int drawn = owner.deck.draw(1, owner.rng);
+        state.logFor(owner, "遗物「发条心脏」：抽 " + std::to_string(drawn) + " 张牌");
     }
 };
 
@@ -128,9 +128,9 @@ public:
         return RelicTrigger::BattleStart;
     }
 
-    void onBattleStart(BattleState& state) override {
-        state.player().addStatus(StatusType::Strength, 1);
-        state.addLog("遗物「余烬铃」：获得 1 层力量");
+    void onBattleStart(BattleState& state, BattlePlayer& owner) override {
+        owner.actor.addStatus(StatusType::Strength, 1);
+        state.logFor(owner, "遗物「余烬铃」：获得 1 层力量");
     }
 };
 

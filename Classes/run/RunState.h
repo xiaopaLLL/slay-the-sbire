@@ -88,6 +88,7 @@ public:
     // 同一局的每个地图节点只能进入一次，因此用节点 ID 识别战斗。
     // 首次结算胜利或失败才写回生命，只有胜利才计数。返回 false 表示没有改动。
     bool settleBattle(int nodeId, const BattleState& battle);
+    bool settleBattle(int nodeId, const BattleState& battle, int seat);
 
 private:
     // 以下默认值先于构造函数体生效。实际开局数据由 startNewRun 从角色库加载。

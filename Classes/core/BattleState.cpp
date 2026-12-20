@@ -8,29 +8,79 @@
 #include "core/BattleState.h"
 
 #include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 #include "core/Card.h"
 
 namespace sbire {
 
-// 玩家沿用开战前的剩余生命。战斗中的受伤和治疗要等流程层显式写回才会影响 RunState。在battleengine的start()里会调用BattleState的构造函数，传入玩家的初始生命值和最大生命值，创建一个Actor对象player_，并将其初始化为玩家的状态。
-BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp,
-                         int playerHp, std::vector<std::unique_ptr<Enemy>> enemies,
-                         std::vector<std::shared_ptr<Card>> deck,
-                         std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed)
-    : character_(character),
-      playerName_(std::move(playerName)),
-      player_("player", playerMaxHp, playerHp),  // 使用开战时传入的当前生命和最大生命。
-      enemies_(std::move(enemies)),
-      relics_(std::move(relics)),
-      rng_(seed) {
-    for (auto& card : deck) {  // 把组装好的牌逐张放进本场抽牌堆。
-        deck_.addCard(std::move(card));
+BattlePlayer::BattlePlayer(PlayerSetup setup, std::string actorId)
+    : character(setup.character), name(std::move(setup.playerName)),
+      actor(std::move(actorId), setup.playerMaxHp, setup.playerHp),
+      relics(std::move(setup.relics)), rng(setup.seed) {
+    for (auto& card : setup.deck) deck.addCard(std::move(card));
+}
+
+BattleState::BattleState(PlayerSetup first, std::optional<PlayerSetup> second,
+                         std::vector<std::unique_ptr<Enemy>> enemies)
+    : enemies_(std::move(enemies)) {
+    players_.reserve(second ? 2 : 1);
+    players_.emplace_back(std::move(first), second ? "player_0" : "player");
+    if (second) {
+        players_.emplace_back(std::move(*second), "player_1");
+        for (auto& enemy : enemies_) {
+            if (enemy) enemy->prepareCoop();
+        }
     }
 }
 
-// 按稳定 actor id 查敌人；UI 目标选择、命令 targetId 都依赖它。
+BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp, int playerHp,
+                         std::vector<std::unique_ptr<Enemy>> enemies,
+                         std::vector<std::shared_ptr<Card>> deck,
+                         std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed)
+    : BattleState(PlayerSetup{character, std::move(playerName), playerMaxHp, playerHp,
+                              std::move(deck), std::move(relics), seed},
+                  std::nullopt, std::move(enemies)) {}
+
+const BattlePlayer& BattleState::solo() const {
+    if (cooperative()) throw std::logic_error("co-op action requires a seat");
+    return players_.front();
+}
+
+BattlePlayer& BattleState::solo() {
+    if (cooperative()) throw std::logic_error("co-op action requires a seat");
+    return players_.front();
+}
+
+BattlePlayer* BattleState::owner(const std::string& id) {
+    for (auto& p : players_) {
+        if (p.actor.id() == id) return &p;
+    }
+    return nullptr;
+}
+
+bool BattleState::teamDefeated() const {
+    return std::none_of(players_.begin(), players_.end(),
+                        [](const BattlePlayer& p) { return p.actor.alive(); });
+}
+
+int BattleState::highestBlock() const {
+    int result = 0;
+    for (const auto& p : players_) {
+        if (p.actor.alive()) result = std::max(result, p.actor.block());
+    }
+    return result;
+}
+
+int BattleState::highestPoison() const {
+    int result = 0;
+    for (const auto& p : players_) {
+        if (p.actor.alive()) result = std::max(result, p.actor.status(StatusType::Poison));
+    }
+    return result;
+}
+
 Enemy* BattleState::enemy(const std::string& id) {
     for (auto& enemy : enemies_) {
         if (enemy && enemy->id() == id) {  // 先定位对象，存活判断由调用方负责。
@@ -87,46 +137,38 @@ bool BattleState::isEnemy(const Actor& actor) const {
     return enemy(actor.id()) != nullptr;
 }
 
-// 玩家和敌人统一查找；Effect/Relic 通过它把 id 解析成 Actor。
 Actor* BattleState::findActor(const std::string& id) {
-    if (player_.id() == id) {
-        return &player_;
-    }
-    if (Enemy* target = enemy(id)) {  // 敌人继承 Actor，可以用同一接口结算伤害和状态。enemy(id)返回该敌人的裸指针，方便调用方直接访问敌人的属性和方法。
-        return target;
-    }
-    return nullptr;
+    if (auto* p = owner(id)) return &p->actor;
+    return enemy(id);
 }
 
-// const 版本沿用玩家优先的查找顺序，返回 const Actor*。
 const Actor* BattleState::findActor(const std::string& id) const {
-    if (player_.id() == id) {
-        return &player_;
+    for (const auto& p : players_) {
+        if (p.actor.id() == id) return &p.actor;
     }
-    if (const Enemy* target = enemy(id)) {
-        return target;
-    }
-    return nullptr;
+    return enemy(id);
 }
 
-// 日志显示名：玩家用 playerName，敌人用 Enemy::name。
 std::string BattleState::actorName(const Actor& actor) const {
-    if (actor.id() == player_.id()) {
-        return playerName_;
+    for (const auto& p : players_) {
+        if (actor.id() == p.actor.id()) return p.name;
     }
-    if (const Enemy* target = enemy(actor.id())) {
-        return target->name();
-    }
+    if (const Enemy* target = enemy(actor.id())) return target->name();
     return "敌人";
 }
 
 // 扣能量；不足时返回 false，由 BattleEngine 在出牌前先校验。
 bool BattleState::spendEnergy(int amount) {
-    if (amount < 0 || energy_ < amount) {
+    if (amount < 0 || solo().energy < amount) {
         return false;
     }
-    energy_ -= amount;
+    solo().energy -= amount;
     return true;
+}
+
+void BattleState::logFor(const BattlePlayer& player, std::string line) {
+    if (cooperative()) line = player.name + " · " + line;
+    addLog(std::move(line));
 }
 
 // 按发生顺序存下消息，供界面及控制台读取。

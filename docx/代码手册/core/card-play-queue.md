@@ -2,9 +2,9 @@
 
 [core 入门](README.md) · [手册目录](../README.md#按模块找文档)
 
-`CardPlayQueue` 是 `BattleEngine` 持有的**待结算出牌队列**。出牌通过校验后，引擎从 `Deck` 取走手牌并扣费，再把这次出牌排进队列。轮到它时，引擎取出记录，执行牌效和出牌遗物，最后把牌送入弃牌堆。[出牌入队](../../../Classes/core/BattleEngine.cpp#L105) · [出队与结算](../../../Classes/core/BattleEngine.cpp#L127) · [三堆牌](deck.md)
+`CardPlayQueue` 是 `BattleEngine` 持有的**待结算出牌队列**。出牌通过校验后，引擎从 `Deck` 取走手牌并扣费，再把这次出牌排进队列。轮到它时，引擎取出记录，执行牌效和出牌遗物，最后把牌送入弃牌堆。[出牌入队](../../../Classes/core/BattleEngine.cpp#L108) · [出队与结算](../../../Classes/core/BattleEngine.cpp#L132) · [三堆牌](deck.md)
 
-两个入口使用同一条队列。图形版 [BattleScene::update](../../../Classes/scenes/BattleScene.cpp#L245) 按动画进度分帧调用 `resolveNextCard()`。控制台 [ActRunner::runBattle](../../../Classes/run/ActRunner.cpp#L126) 每次成功出牌后就调用 `flushPlayQueue()`。队列本身运行在调用方线程上。
+两个入口共用队列实现，各自拥有独立的战斗。图形版 [BattleScene::processQueue](../../../Classes/scenes/BattleScene.cpp#L148) 安排飞入动画，完成后由 `resolveCard()` 调用 `resolveNextCard()`，飞出完成再尝试推进。详见[动画与队列](../scenes/battle-scene.md)。控制台 [ActRunner::runBattle](../../../Classes/run/ActRunner.cpp#L126) 每次成功出牌后就调用 `flushPlayQueue()`。队列本身运行在调用方线程上。
 
 ## 队首由谁取走
 
@@ -41,20 +41,20 @@ struct CardPlayEntry {
 };
 ```
 
-外层 `std::deque<CardPlayEntry>` 管记录的顺序，可以在两端插入。记录里的 `std::shared_ptr<Card>` 持有那张实际打出的牌。比如手牌 `[A, B, C]` 里选了下标 `1` 的 B，移走后 C 会占据下标 `1`，已经入队的记录仍指向 B。抽牌或再次出牌也不会影响待结算记录指向的卡牌。[队列定义](../../../Classes/core/CardPlayQueue.h#L15) · [移出手牌](../../../Classes/core/Deck.cpp#L65)
+外层 `std::deque<CardPlayEntry>` 管记录的顺序，可以在两端插入。记录里的 `std::shared_ptr<Card>` 持有那张实际打出的牌。比如手牌 `[A, B, C]` 里选了下标 `1` 的 B，移走后 C 会占据下标 `1`，已经入队的记录仍指向 B。抽牌或再次出牌也不会影响待结算记录指向的卡牌。[队列定义](../../../Classes/core/CardPlayQueue.h#L15) · [移出手牌](../../../Classes/core/Deck.cpp#L66)
 
 ## 队列顺序和编号
 
-常规出牌用 `enqueueBack()` 追加到队尾，引擎用 `popFront()` 取队首。先后打出 A、B、C，就按 **A → B → C** 取出，也就是先进先出（FIFO）。`enqueueFront()` 可以把一条记录放到最前面，目前常规出牌走的是队尾入口。[常规出牌](../../../Classes/core/BattleEngine.cpp#L107) · [队首插入](../../../Classes/core/CardPlayQueue.cpp#L33)
+常规出牌用 `enqueueBack()` 追加到队尾，引擎用 `popFront()` 取队首。先后打出 A、B、C，就按 **A → B → C** 取出，也就是先进先出（FIFO）。`enqueueFront()` 可以把一条记录放到最前面，目前常规出牌走的是队尾入口。[常规出牌](../../../Classes/core/BattleEngine.cpp#L110) · [队首插入](../../../Classes/core/CardPlayQueue.cpp#L33)
 
-`sequenceId` 记录**入队先后**，实际取牌顺序由**队列位置**决定。比如 A、B 从队尾入队，拿到编号 `1`、`2`。如果 C 从队首入队，它拿到新编号 `3`，此时从队首到队尾是 `[C(3), A(1), B(2)]`，下一张取 C。[队列操作测试](../../../tests/test_battle.cpp#L266)
+`sequenceId` 记录**入队先后**，实际取牌顺序由**队列位置**决定。比如 A、B 从队尾入队，拿到编号 `1`、`2`。如果 C 从队首入队，它拿到新编号 `3`，此时从队首到队尾是 `[C(3), A(1), B(2)]`，下一张取 C。[队列操作测试](../../../tests/test_battle.cpp#L274)
 
 ## 引擎什么时候取牌和清队列
 
-1. **显示下一张牌。** 界面可用 `peekFront()` 读取队首准备动画，也可用 `entries()` 展示全部待结算牌。真正取走记录的是引擎的 `popFront()`。[界面读取队首](../../../Classes/scenes/BattleScene.cpp#L299) · [待结算列表](../../../Classes/scenes/BattleScene.cpp#L394)
-2. **结算一张牌。** `resolveNextCard()` 取出队首，按记录中的出牌者和目标结算。若单体敌人牌的原目标已倒下，引擎会选第一个仍存活的敌人。牌效和出牌遗物处理完后，这张牌进入弃牌堆。[选目标与结算](../../../Classes/core/BattleEngine.cpp#L127)
-3. **等待结束回合。** 队列有牌时点结束回合，引擎先记下请求。最后一张牌结算后，战斗若还在继续，下一次推进才执行已登记的结束回合。[登记请求](../../../Classes/core/BattleEngine.cpp#L197) · [队列空后的推进](../../../Classes/core/BattleEngine.cpp#L170)
-4. **分出胜负或开启新战斗。** 战斗结束时，引擎用 `clear()` 领回剩余记录，把未结算的牌送入弃牌堆。开启新战斗时用 `reset()` 清空队列，下一条记录从编号 `1` 开始。[取消待结算牌](../../../Classes/core/BattleEngine.cpp#L384) · [开战重置](../../../Classes/core/BattleEngine.cpp#L35)
+1. **显示下一张牌。** 界面可用 `peekFront()` 读取队首准备动画，也可用 `entries()` 展示全部待结算牌。真正取走记录的是引擎的 `popFront()`。[界面读取队首](../../../Classes/scenes/BattleScene.cpp#L151) · [待结算列表](../../../Classes/scenes/BattleScene.cpp#L203)
+2. **结算一张牌。** `resolveNextCard()` 取出队首，按记录中的出牌者和目标结算。若单体敌人牌的原目标已倒下，引擎会选第一个仍存活的敌人。牌效和出牌遗物处理完后，这张牌进入弃牌堆。[选目标与结算](../../../Classes/core/BattleEngine.cpp#L132)
+3. **等待结束回合。** 队列有牌时点结束回合，引擎先记下请求。最后一张牌结算后，战斗若还在继续，下一次推进才执行已登记的结束回合。[登记请求](../../../Classes/core/BattleEngine.cpp#L238) · [队列空后的推进](../../../Classes/core/BattleEngine.cpp#L192)
+4. **分出胜负或开启新战斗。** 战斗结束时，引擎用 `clear()` 领回剩余记录，把未结算的牌送入弃牌堆。开启新战斗时用 `reset()` 清空队列，下一条记录从编号 `1` 开始。[取消待结算牌](../../../Classes/core/BattleEngine.cpp#L441) · [开战重置](../../../Classes/core/BattleEngine.cpp#L34)
 
 ## CardPlayQueue 接口
 
