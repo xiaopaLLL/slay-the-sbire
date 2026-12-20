@@ -91,7 +91,7 @@ CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId)
         return CommandResult::fail("手牌为空");
     }
 
-    if (state_->energy() < card->cost()) {
+    if (card->cost() < 0 || state_->energy() < card->cost()) {
         return CommandResult::fail("能量不足（需要 " + std::to_string(card->cost()) + " 点）");
     }
 
