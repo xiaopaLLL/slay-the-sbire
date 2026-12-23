@@ -45,7 +45,10 @@ ui::EditBox* input(Node* parent, float x, float y, float w, const std::string& v
                    const char* hint, int maxLength, bool numeric = false) {
     panel(parent, x, y, w, 46, kCardBorder);
     panel(parent, x, y, w - 3, 43, kBackground);
-    auto* box = ui::EditBox::create(Size(w - 20, 40), "", ui::Widget::TextureResType::LOCAL);
+    // 背景由上面的面板绘制。3.17.0 用空路径加载背景会解引用空指针。
+    auto* background = ui::Scale9Sprite::create();
+    background->setVisible(false);
+    auto* box = ui::EditBox::create(Size(w - 20, 40), background);
     box->setPosition(Vec2(x, y));
     box->setInputMode(numeric ? ui::EditBox::InputMode::NUMERIC
                               : ui::EditBox::InputMode::SINGLE_LINE);
