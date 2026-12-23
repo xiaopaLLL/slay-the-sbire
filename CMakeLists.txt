@@ -149,6 +149,7 @@ set(GAME_SOURCE
     Classes/ui/QueueView.cpp
     Classes/ui/UnitViewData.cpp
     Classes/ui/CardWidget.cpp
+    Classes/ui/DeckDialog.cpp
     Classes/ui/CheckBoxWidget.cpp
     Classes/ui/EnemyWidget.cpp
     Classes/ui/SettingsDialog.cpp
@@ -181,6 +182,7 @@ set(GAME_HEADER
     Classes/ui/QueueView.h
     Classes/ui/UnitViewData.h
     Classes/ui/CardWidget.h
+    Classes/ui/DeckDialog.h
     Classes/ui/CheckBoxWidget.h
     Classes/ui/EnemyWidget.h
     Classes/ui/SettingsDialog.h

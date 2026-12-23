@@ -14,7 +14,7 @@ void BattleHUD::refresh(const sbire::play::GameView& view_, const sbire::play::G
     panel(this, 640, 672, 1280, 96);
     panel(this, 640, 624, 1280, 2, kCardBorder);
     panel(this, 640, 227, 1280, 2, kCardBorder);
-    button(this, 117, 690, 169, "退出本局", [this] { leave(); }, kMuted, 34, 16);
+    button(this, 71, 690, 118, "退出本局", [this] { leave(); }, kMuted, 34, 16);
     const auto turn =
         view_.stage == Stage::Loading ? "载入中" : "第 " + to_string(view_.turn) + " 轮";
     line(this, 117, 649, view_.encounter + "  ·  " + turn, 17, kAccent, 218);

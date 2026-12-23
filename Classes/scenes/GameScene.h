@@ -20,6 +20,7 @@ public:
 private:
     void send(const sbire::play::Input& input);
     void rebuild();
+    void showDeck();
     void requestLeave();
     void returnToMenu();
 

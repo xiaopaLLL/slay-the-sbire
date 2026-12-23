@@ -631,11 +631,14 @@ void testLocalPort() {
     auto submit = [&](GameAction action) { return port.submit(action) == Receipt::Accepted; };
     const auto& v = port.view();
     expect(!v.team() && v.node == -1 && v.available.size() == 1, "one local seat");
+    const auto mapDeck = v.ownDeck;
+    expect(mapDeck == CardLibrary::startingDeck(CharacterId::LanternKeeper), "solo map deck");
     expect(!submit(Rest{0}) && !submit(ChooseNode{-1}) && v.revision == 1,
            "rejected commands do not move the map");
     expect(submit(ChooseNode{v.available.at(0)}) && submit(ChooseNode{v.available.at(0)}) &&
                v.stage == Stage::Battle && v.route.size() == 2,
            "local start and battle through shared actions");
+    expect(v.ownDeck == mapDeck && v.hand.size() < mapDeck.size(), "run deck separate from hand");
     BattlePlayback playback;
     playback.start(v);
     const auto initial = v;

@@ -8,6 +8,7 @@
 #include "coop/CoopSession.h"
 #include "coop_bot.h"
 #include "coop_checks.h"
+#include "data/CardLibrary.h"
 #include "data/RelicLibrary.h"
 #include "net/CoopPeer.h"
 #include "net/CoopProtocol.h"
@@ -78,13 +79,21 @@ struct Team {
 
 void testProtocol() {
     using namespace sbire::net;
-    Team team(1);
+    Team team(1, 0, 1);
     Packet initial;
     initial.type = Message::Snapshot;
     initial.view = team.game.view(1);
     std::string frame = encode(initial);
     Packet received;
-    std::string stream;
+    auto badDeck = initial;
+    badDeck.view.ownDeck.at(0) = "unknown";
+    std::string stream = encode(badDeck);
+    check(readPacket(stream, received) == ReadStatus::Invalid, "invalid deck entry");
+    badDeck = initial;
+    badDeck.view.ownDeck.pop_back();
+    stream = encode(badDeck);
+    check(readPacket(stream, received) == ReadStatus::Invalid, "incomplete deck");
+    stream.clear();
     for (std::size_t i = 0; i < frame.size() - 1; ++i) {
         stream += frame[i];
         check(readPacket(stream, received) == ReadStatus::Incomplete, "partial frame");
@@ -92,8 +101,11 @@ void testProtocol() {
     stream += frame.back();
     team.firstBattle();
     initial.view = team.game.view(1);
-    stream += encode(initial);
+    const auto battleFrame = encode(initial);
+    check(battleFrame.find("\"ownDeck\"") == std::string::npos, "no repeated deck in battle");
+    stream += battleFrame;
     check(readPacket(stream, received) == ReadStatus::Complete && received.view.map.size() > 0 &&
+              received.view.ownDeck == CardLibrary::startingDeck(CharacterId::AshDancer) &&
               received.view.map[0].next.size() > 0 && !stream.empty(),
           "map frame");
     check(readPacket(stream, received) == ReadStatus::Complete && stream.empty() &&
@@ -262,6 +274,9 @@ void testFirstReward() {
     check(map.stage == Stage::Map && map.me().deckSize == 11 && map.other().deckSize == 10 &&
               map.choices.empty(),
           "11 / 10 on map");
+    check(map.ownDeck.size() == 11 && map.ownDeck.back() == a.choices.front() &&
+              game.view(1).ownDeck == prior.ownDeck,
+          "reward changes only its owner's deck");
     request.number += 400;
     check(!game.submit(0, request).ok && game.revision() == map.revision, "no reward re-entry");
     for (int seat : {0, 1}) team.send(seat, {Op::Vote, coop_test::vote(map)});
@@ -421,6 +436,24 @@ void testNetwork() {
     auto sync = [&] {
         pump([&] { return guest.view().revision == host.view().revision && !guest.pending(); },
              "sync snapshots");
+        // 两台机器只比较公开战况，私人手牌、牌组和抽弃信息不参与比较。
+        const auto& a = host.view();
+        const auto& b = guest.view();
+        check(a.stage == b.stage && a.node == b.node && a.turn == b.turn && a.log == b.log &&
+                  a.enemies.size() == b.enemies.size(),
+              "same stage, encounter and public log");
+        for (int i = 0; i < kSeats; ++i) {
+            const auto& x = a.players[i];
+            const auto& y = b.players[i];
+            check(x.name == y.name && x.role == y.role && x.hp == y.hp && x.block == y.block &&
+                      x.energy == y.energy && x.ended == y.ended && x.handSize == y.handSize,
+                  "synchronized public seat state");
+        }
+        for (std::size_t i = 0; i < a.enemies.size(); ++i)
+            check(a.enemies[i].instanceId == b.enemies[i].instanceId &&
+                      a.enemies[i].hp == b.enemies[i].hp &&
+                      a.enemies[i].intent == b.enemies[i].intent,
+                  "synchronized enemies after each action");
     };
     check(host.submit({Op::Ready, 1}) && guest.submit({Op::Select, 1}), "ready and select");
     sync();
@@ -429,6 +462,8 @@ void testNetwork() {
     host.submit({Op::Start});
     sync();
     check(guest.view().stage == Stage::Map, "map on client");
+    const auto guestDeck = guest.view().ownDeck;
+    check(guestDeck.size() == 10, "guest map has the full run deck");
     const int node = coop_test::vote(guest.view());
     play::IGamePort& remote = guest;
     play::IGamePort& local = host;
@@ -441,7 +476,8 @@ void testNetwork() {
     local.submit(play::Loaded{});
     remote.submit(play::Loaded{});
     sync();
-    check(guest.view().stage == Stage::Battle, "open shared turn");
+    check(guest.view().stage == Stage::Battle && guest.view().ownDeck == guestDeck,
+          "open shared turn with deck from loading");
     const int revision = guest.view().revision;
     host.submit({Op::Hover, host.view().hand.at(0).token});
     guest.submit({Op::Hover, guest.view().hand.at(0).token});
@@ -469,6 +505,7 @@ void testNetwork() {
     local.submit(GameAction{EndTurn{}});
     remote.submit(GameAction{EndTurn{}});
     sync();
+    check(guest.view().ownDeck == guestDeck, "draw and discard do not change the run deck");
     check(hostEvents == guestEvents && hostEvents.size() == 4 && hostEvents[2] == -1 &&
               hostEvents.back() == -1,
           "one waiting step followed by the common enemy turn");

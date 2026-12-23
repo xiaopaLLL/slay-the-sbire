@@ -6,6 +6,7 @@
 #include "scenes/MainMenuScene.h"
 #include "scenes/RoomPages.h"
 #include "ui/BattlePage.h"
+#include "ui/DeckDialog.h"
 #include "ui/GameWidgets.h"
 
 USING_NS_CC;
@@ -124,6 +125,25 @@ void GameScene::rebuild() {
         };
         content_->addChild(pages);
         pages->render(v, pending_, message_, report_, summary_);
+    }
+
+    // 同一按钮服务两种模式。弹窗随页面销毁，网络与已确认的战斗表现照常推进。
+    if (!interrupted_ && !summary_ && (battle_ || v.stage == Stage::Map)) {
+        button(
+            content_, battle_ ? 182.0f : 1179.0f, battle_ ? 690.0f : 581.0f,
+            battle_ ? 78.0f : 146.0f, "牌组", [this] { showDeck(); }, kBlock, 34, 16);
+    }
+}
+
+void GameScene::showDeck() {
+    if (leaving_ || confirmation_ || content_->getChildByName("deckDialog"))
+        return;
+    if (battle_)
+        battle_->clearHover();
+    const auto& deck = port_->view().ownDeck;
+    if (!deck.empty()) {
+        if (auto* dialog = DeckDialog::create(deck))
+            content_->addChild(dialog, 100, "deckDialog");
     }
 }
 

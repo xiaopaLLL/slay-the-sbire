@@ -63,6 +63,8 @@ GameView makeView(const GameSession& session, int seat) {
     v.route = session.map().route();
     v.selection = session.selection(seat).value_or(-1);
     v.notice = session.notice();
+    if (v.stage == Stage::Map || v.stage == Stage::Battle)
+        v.ownDeck = session.run(seat).deck();
     v.events = session.events();
     // 最后一击已离开战斗房间，仍用只读战场核对本人的实例 ID。
     if (!v.events.empty()) {

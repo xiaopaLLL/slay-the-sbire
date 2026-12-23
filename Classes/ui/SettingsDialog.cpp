@@ -46,7 +46,9 @@ bool SettingsDialog::initWith(CloseCallback onClose) {
 
     onClose_ = std::move(onClose);
     previewCardIds_ = {"strike", "defend", "ember_strike", "poison",
-                       "detonate", "heavy_strike", "ember_veil", "quick_step"};
+                       "detonate", "heavy_strike", "ember_veil", "quick_step",
+                       "spark", "flurry", "shield_bash", "lantern_flare",
+                       "dance_step", "finisher"};
     previewCardIndex_ = 0;
 
     setContentSize(cocos2d::Size(kWidth, kHeight));

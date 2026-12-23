@@ -77,6 +77,9 @@ void fields(Archive& ar, T& obj) {
         ar("available", obj.available);
         ar("columns", obj.columns);
         ar("route", obj.route);
+        // 整局牌组只在地图和战斗载入时同步，逐次出牌不重复传输。
+        if (obj.stage == Stage::Map || obj.stage == Stage::Loading)
+            ar("ownDeck", obj.ownDeck);
         ar("hand", obj.hand);
         ar("enemies", obj.enemies);
         ar("choices", obj.choices);
@@ -339,6 +342,11 @@ bool validView(const View& v) {
     if (v.finalBoard &&
         (v.finalBoard->turn <= 0 || !validBoard(*v.finalBoard, Stage::Battle, v.self)))
         return false;
+    if (v.stage == Stage::Map || v.stage == Stage::Loading) {
+        if (v.me().deckSize != static_cast<int>(v.ownDeck.size()) ||
+            !std::all_of(v.ownDeck.begin(), v.ownDeck.end(), CardLibrary::contains))
+            return false;
+    }
     if (v.me().handSize != static_cast<int>(v.hand.size()))
         return false;
     for (const auto& h : v.hand) {

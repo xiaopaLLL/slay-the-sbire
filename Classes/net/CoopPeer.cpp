@@ -137,6 +137,10 @@ void CoopPeer::reject(const std::string& reason) {
 }
 
 void CoopPeer::adopt(View next) {
+    // 只有载入获确认后才允许出牌。同一场内整局牌组不变，客机沿用本席载入时的资料。
+    if (!session_ && next.stage == Stage::Battle && next.node == view_.node &&
+        (view_.stage == Stage::Loading || view_.stage == Stage::Battle))
+        next.ownDeck = std::move(view_.ownDeck);
     play::collectStep(view_, next, steps_);
     view_ = std::move(next);
 }

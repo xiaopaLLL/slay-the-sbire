@@ -89,6 +89,8 @@ struct GameView : BoardView {
     std::vector<int> available;
     int columns = 0;
     std::vector<int> route;
+    // 仅本人在地图或战斗中可查看的整局牌组，和本场洗牌顺序无关。
+    std::vector<std::string> ownDeck;
     std::vector<HandCard> hand;
     std::vector<std::string> choices;
     std::vector<std::string> log;  // 端口内保留本场完整记录，网络只传新增行。
