@@ -5,8 +5,8 @@
 
 #include "cocos2d.h"
 
-namespace sbire {
-class Enemy;
+namespace sbire::play {
+struct EnemyView;
 }
 
 namespace sbireui {
@@ -19,15 +19,15 @@ class EnemyWidget : public cocos2d::Node {
 public:
     using Callback = std::function<void(const std::string&)>;
 
-    static EnemyWidget* create(const sbire::Enemy& enemy, float width, float height,
+    static EnemyWidget* create(const sbire::play::EnemyView& enemy, float width, float height,
                                Callback onClick);
 
-    void refresh(const sbire::Enemy& enemy);
+    void refresh(const sbire::play::EnemyView& enemy);
     void setTargetable(bool targetable);
     void setSelected(bool selected);
 
 private:
-    bool initWith(const sbire::Enemy& enemy, float width, float height, Callback onClick);
+    bool initWith(const sbire::play::EnemyView& enemy, float width, float height, Callback onClick);
 
     cocos2d::LayerColor* border_ = nullptr;
     cocos2d::Label* nameLabel_ = nullptr;

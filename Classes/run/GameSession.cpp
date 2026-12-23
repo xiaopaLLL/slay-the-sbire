@@ -1,9 +1,7 @@
-// 图形版与控制台共享的整局流程。界面只提交选择、读取阶段，无需自行抽奖或写回战果。
 #include "run/GameSession.h"
 
 #include <algorithm>
 #include <random>
-#include <utility>
 
 #include "core/BattleEngine.h"
 #include "data/CardLibrary.h"
@@ -11,188 +9,303 @@
 #include "run/BattleBuilder.h"
 
 namespace sbire {
+namespace {
 
-// 只有图形版走这个入口，控制台的会话随 ActRunner 一起创建和销毁。
-GameSession& GameSession::instance() {
-    static GameSession session(CharacterId::LanternKeeper, std::random_device{}());
-    return session;
+const ItemIds kEmpty;
+using Result = CommandResult;
+
+int indexOf(const ItemIds& pool, const std::string& id) {
+    const auto it = std::find(pool.begin(), pool.end(), id);
+    return it == pool.end() ? -1 : static_cast<int>(it - pool.begin());
 }
 
-// 构造时精确使用传入的种子，保证控制台 --seed 0 也可复现。
+}  // namespace
+
 GameSession::GameSession(CharacterId character, std::uint32_t seed, RelicOffer offer)
-    : map_(RunMap::generate(seed)), rng_(seed), offer_(offer) {
-    run_.startNewRun(character);
+    : party_(1),
+      map_(RunMap::generate(seed)),
+      offer_(offer),
+      encounters_(seed),
+      draws_(seed ^ 0xcafe45u),
+      rewards_{Rng(seed ^ 0x12b3u), Rng(seed ^ 0x45c6u)} {
+    party_[0].startNewRun(character);
+}
+
+GameSession::GameSession(CharacterId first, CharacterId second, std::uint32_t seed)
+    : GameSession(first, seed, RelicOffer::ChooseFromTwo) {
+    party_.emplace_back().startNewRun(second);
+    map_.enter(map_.startNodeId());
+    notice_ = "两人各选一个相邻节点，分票时随机采用一票";
 }
 
 GameSession::~GameSession() = default;
 
-// 重开保留入口的遗物选法，其他进度全部重置。地图和流程使用独立的随机数引擎。所有的全局状态都在这里初始化，避免图形版的场景误读旧的遭遇和引擎。
 void GameSession::startNewRun(CharacterId character, std::uint32_t seed) {
-    const auto actualSeed = seed != 0 ? seed : static_cast<std::uint32_t>(std::random_device{}());//全盘种子用来复现
-    rng_ = Rng(actualSeed);
-    run_.startNewRun(character);//初始牌组，遗物创建全在这里
-    map_ = RunMap::generate(actualSeed);
-    battle_.reset();
-    encounter_ = Encounter{};
-    cardRewards_.clear();
-    relicRewards_.clear();
-    phase_ = RunPhase::Map;
+    const auto actual = seed ? seed : static_cast<std::uint32_t>(std::random_device{}());
+    party_.resize(1);
+    party_[0].startNewRun(character);
+    encounters_ = Rng(actual);
+    map_ = RunMap::generate(actual);
+    lastBattle_.reset();
+    encounter_ = {};
+    room_ = MapRoom{};
+    notice_.clear();
+    events_.clear();
 }
 
-// 先准备新房间，再标记访问。走不到、当前房间未结束或开战失败都不能跳到下一站。
-bool GameSession::enterNode(int nodeId) {
-    if (phase_ != RunPhase::Map || !map_.canEnter(nodeId)) {
-        return false;
-    }
+RunPhase GameSession::phase() const {
+    return std::visit([](const auto& room) { return room.phase; }, room_);
+}
 
-    const NodeType type = map_.node(nodeId).type;
-    RunPhase next = RunPhase::Map;
+NodeType GameSession::currentNodeType() const {
+    const int id = map_.currentNode();
+    return id < 0 ? NodeType::Start : map_.node(id).type;
+}
+
+std::optional<int> GameSession::selection(int seat) const {
+    if (const auto* map = std::get_if<MapRoom>(&room_))
+        return map->votes.bySeat.at(seat);
+    if (const auto* rest = std::get_if<RestRoom>(&room_))
+        return rest->targets.bySeat.at(seat);
+    if (const auto* cards = std::get_if<CardRoom>(&room_))
+        return cards->picks.bySeat.at(seat);
+    if (const auto* chest = std::get_if<TreasureRoom>(&room_))
+        return chest->picks.bySeat.at(seat);
+    return std::nullopt;
+}
+
+const ItemIds& GameSession::cardRewards(int seat) const {
+    const auto* cards = std::get_if<CardRoom>(&room_);
+    return cards ? cards->offers.at(seat) : kEmpty;
+}
+
+const ItemIds& GameSession::relicRewards() const {
+    if (const auto* cards = std::get_if<CardRoom>(&room_))
+        return cards->eliteRelics;
+    if (const auto* chest = std::get_if<TreasureRoom>(&room_))
+        return chest->pool;
+    if (const auto* relic = std::get_if<RelicRoom>(&room_))
+        return relic->pool;
+    return kEmpty;
+}
+
+int GameSession::restHealAmount(int seat) const {
+    return phase() == RunPhase::Rest ? run(seat).restHealAmount() : 0;
+}
+
+bool GameSession::claimCard(const std::string& id) {
+    return submit(0, ChooseCard{indexOf(cardRewards(), id)}).ok;
+}
+
+bool GameSession::claimRelic(const std::string& id) {
+    return submit(0, ChooseRelic{indexOf(relicRewards(), id)}).ok;
+}
+
+CommandResult GameSession::submit(int seat, const GameAction& action) {
+    if (seat < 0 || seat >= playerCount())
+        return Result::fail("席位无效");
+    if (phase() == RunPhase::Battle)
+        return fight(seat, action);
+    const auto result = submitRoom(seat, action);
+    if (result.ok)
+        events_.clear();
+    return result;
+}
+
+CommandResult GameSession::submitRoom(int seat, const GameAction& action) {
+    if (selection(seat))
+        return Result::fail("本次选择已经确认");
+
+    if (auto* map = std::get_if<MapRoom>(&room_)) {
+        if (const auto* vote = std::get_if<ChooseNode>(&action)) {
+            if (!map_.canEnter(vote->node))
+                return Result::fail("该节点不可达");
+            return choose(seat, map->votes, vote->node);
+        }
+    } else if (auto* rest = std::get_if<RestRoom>(&room_)) {
+        if (std::holds_alternative<LeaveRoom>(action))
+            return choose(seat, rest->targets, -1);
+        if (const auto* heal = std::get_if<Rest>(&action)) {
+            if (heal->target < 0 || heal->target >= playerCount())
+                return Result::fail("无效的休息目标");
+            return choose(seat, rest->targets, heal->target);
+        }
+    } else if (auto* cards = std::get_if<CardRoom>(&room_)) {
+        if (std::holds_alternative<SkipCard>(action))
+            return choose(seat, cards->picks, -1);
+        if (const auto* card = std::get_if<ChooseCard>(&action)) {
+            if (card->index < 0 || card->index >= static_cast<int>(cardRewards(seat).size()))
+                return Result::fail("无效的奖励");
+            return choose(seat, cards->picks, card->index);
+        }
+    } else if (phase() == RunPhase::Treasure || phase() == RunPhase::RelicReward) {
+        auto* chest = std::get_if<TreasureRoom>(&room_);
+        if (chest && !cooperative() && std::holds_alternative<LeaveRoom>(action)) {
+            notice_ = "已离开宝箱";
+            room_ = MapRoom{};
+            return Result::success();
+        }
+        if (const auto* pick = std::get_if<ChooseRelic>(&action)) {
+            if (pick->index < 0 || pick->index >= static_cast<int>(relicRewards().size()))
+                return Result::fail("无效的遗物");
+            if (chest)
+                return choose(seat, chest->picks, pick->index);
+            const auto& relic = relicRewards()[pick->index];
+            if (!party_[seat].addRelic(relic))
+                return Result::fail("无法获得遗物");
+            notice_ += " · 精英奖励 " + relicName(relic);
+            room_ = MapRoom{};
+            return Result::success();
+        }
+    }
+    return Result::fail("此时不能执行这个操作");
+}
+
+// 收齐前只保存选择。最后一人提交失败时，其他人已确认的选择仍然有效。
+CommandResult GameSession::choose(int seat, Picks& picks, int value) {
+    auto pending = picks;
+    pending.bySeat[seat] = value;
+    if (!pending.complete(playerCount())) {
+        picks = pending;
+        return Result::success();
+    }
+    if (phase() == RunPhase::Map)
+        return enterVotedNode(pending);
+
+    picks = pending;
+    if (auto* cards = std::get_if<CardRoom>(&room_)) {
+        if (!rooms::awardCards(party_, *cards, encounter_.elite, rewards_, notice_)) {
+            picks.bySeat[seat].reset();
+            return Result::fail("发放奖励失败");
+        }
+        if (!cards->eliteRelics.empty()) {
+            room_ = RelicRoom{std::move(cards->eliteRelics)};
+            return Result::success();
+        }
+    } else if (auto* chest = std::get_if<TreasureRoom>(&room_)) {
+        if (!rooms::awardTreasure(party_, *chest, draws_, notice_)) {
+            picks.bySeat[seat].reset();
+            return Result::fail("分配遗物失败");
+        }
+    } else {
+        rooms::rest(party_, pending, notice_);
+    }
+    room_ = MapRoom{};
+    return Result::success();
+}
+
+// 先准备房间。只有组装成功后才移动、消耗随机数并释放上一场战斗。
+CommandResult GameSession::enterVotedNode(const Picks& votes) {
+    auto draws = draws_;
+    std::string notice;
+    const int id = rooms::resolveVote(votes, draws, notice);
+    const auto& node = map_.node(id);
+    RoomState next = MapRoom{};
     Encounter encounter;
-    std::unique_ptr<BattleEngine> battle;
-    switch (type) {
+    switch (node.type) {
         case NodeType::Start:
             break;
         case NodeType::Rest:
-            next = RunPhase::Rest;
+            next = RestRoom{};
             break;
-        case NodeType::Treasure:
-            prepareRelics();
-            next = RunPhase::Treasure;
+        case NodeType::Treasure: {
+            auto pool =
+                rooms::offerRelics(party_, relicLimit(), cooperative() ? draws : encounters_);
+            if (cooperative() && pool.empty())
+                notice += " · 队伍已集齐遗物，空箱已通过";
+            else
+                next = TreasureRoom{{}, std::move(pool)};
             break;
+        }
         case NodeType::Battle:
         case NodeType::Elite:
         case NodeType::Boss: {
-            // 在随机数副本上生成遭遇。只有成功创建整场战斗，才消耗本局随机数。
-            Rng trial = rng_;
-            encounter = rollEncounter(type, map_.node(nodeId).row, trial);
-            battle = createBattle(run_, encounter, trial.nextInt(1, 1000000));
-            if (!battle) {
-                return false;
-            }
-            rng_ = std::move(trial);
-            next = RunPhase::Battle;
+            auto trial = encounters_;
+            encounter = rollEncounter(node.type, node.row, trial);
+            auto engine = createBattle(run(), encounter, trial.nextInt(1, 1000000),
+                                       cooperative() ? &run(1) : nullptr);
+            if (!engine)
+                return Result::fail("遭遇构建失败，请重新确认");
+            encounters_ = std::move(trial);
+            next = BattleRoom{std::move(engine)};
             break;
         }
     }
-
-    // 非战斗房间也会在这里清理上一次战斗，避免场景误读旧的遭遇和引擎。
-    map_.enter(nodeId);
+    map_.enter(id);
+    room_ = std::move(next);
+    lastBattle_.reset();
     encounter_ = std::move(encounter);
-    battle_ = std::move(battle);
-    phase_ = next;
-    return true;
+    draws_ = std::move(draws);
+    notice_ = std::move(notice);
+    return Result::success();
 }
 
-// 未走进起点时，沿用原有的起点类型。
-NodeType GameSession::currentNodeType() const {
-    const int current = map_.currentNode();
-    return current < 0 ? NodeType::Start : map_.node(current).type;
-}
-
-// 指针存在且引擎已启动，调用方才能读取 state()。
 bool GameSession::hasBattle() const {
-    return battle_ && battle_->started();
+    return phase() == RunPhase::Battle || lastBattle_ != nullptr;
 }
 
-// 只有首次写回成功才转阶段。败北和首领胜利都不抽奖，重复请求也不消耗随机数。
+BattleEngine& GameSession::activeBattle() {
+    return *std::get<BattleRoom>(room_).engine;
+}
+
+const BattleEngine& GameSession::battle() const {
+    if (lastBattle_)
+        return *lastBattle_;
+    return *std::get<BattleRoom>(room_).engine;
+}
+
+CommandResult GameSession::fight(int seat, const GameAction& action) {
+    if (const auto* play = std::get_if<PlayCard>(&action)) {
+        const auto& deck = activeBattle().state().participant(seat).deck;
+        const int index = deck.handIndex(seat, play->token);
+        if (index < 0)
+            return Result::fail("这张牌已不在你的手中");
+        return afterStep(activeBattle().playCard(seat, index, play->targetId));
+    }
+    if (std::holds_alternative<EndTurn>(action) || std::holds_alternative<ResumeTurn>(action))
+        return afterStep(activeBattle().setEnded(seat, std::holds_alternative<EndTurn>(action)));
+    return Result::fail("请选择战斗操作");
+}
+
+CommandResult GameSession::afterStep(CommandResult result) {
+    if (!result.ok)
+        return result;
+    events_ = activeBattle().events();
+    if (activeBattle().finished() && !settleBattle())
+        return Result::fail("战果写回失败");
+    return result;
+}
+
 bool GameSession::settleBattle() {
-    if (phase_ != RunPhase::Battle || !hasBattle()) {
+    if (phase() != RunPhase::Battle || !activeBattle().finished())
         return false;
+    const auto& state = activeBattle().state();
+    auto next = party_;
+    for (int i = 0; i < playerCount(); ++i) {
+        if (!next[i].settleBattle(map_.currentNode(), state, i))
+            return false;
     }
-    const auto& state = battle_->state();
-    if (!run_.settleBattle(map_.currentNode(), state)) {
-        return false;
-    }
-
-    if (state.phase() == BattlePhase::Defeat) {//把run_的phase_传回session的phase_，让session知道战斗已经结束
-        phase_ = RunPhase::Defeat;
+    party_ = std::move(next);
+    lastBattle_ = std::move(std::get<BattleRoom>(room_).engine);
+    notice_ = "第 " + std::to_string(state.turn()) + " 轮 · ";
+    if (state.phase() == BattlePhase::Defeat) {
+        notice_ += cooperative() ? "队伍战败" : "战败";
+        room_ = DefeatRoom{};
     } else if (encounter_.boss) {
-        phase_ = RunPhase::Victory;
+        notice_ += cooperative() ? "两人共同击败了首领" : "击败了首领";
+        room_ = VictoryRoom{};
     } else {
-        // 选牌之前就固定精英遗物。重建界面、改选或跳过都不会改变这批候选。
-        cardRewards_ = CardLibrary::rewardChoices(rng_, run_.character(), 3);
-        if (encounter_.elite) {
-            prepareRelics();
+        notice_ += cooperative() ? "队伍获胜" : "获胜";
+        rooms::rescue(party_, notice_);
+        CardRoom cards;
+        for (int i = 0; i < playerCount(); ++i) {
+            auto& rng = cooperative() ? rewards_[i] : encounters_;
+            cards.offers[i] = CardLibrary::rewardChoices(rng, run(i).character(), 3);
         }
-        phase_ = RunPhase::Reward;
+        if (encounter_.elite && !cooperative())
+            cards.eliteRelics = rooms::offerRelics(party_, relicLimit(), encounters_);
+        room_ = std::move(cards);
     }
-    return true;
-}
-
-// 精英和宝箱共用未持有遗物池。先洗牌再截断，遴选数量不改变随机数消耗顺序。
-void GameSession::prepareRelics() {
-    relicRewards_.clear();
-    for (const auto& id : allRelicIds()) {
-        if (!run_.hasRelic(id)) {
-            relicRewards_.push_back(id);
-        }
-    }
-    std::shuffle(relicRewards_.begin(), relicRewards_.end(), rng_.engine());
-    const std::size_t limit = offer_ == RelicOffer::Single ? 1 : 2;
-    if (relicRewards_.size() > limit) {
-        relicRewards_.resize(limit);
-    }
-}
-
-// 选卡成功和跳过都会消耗本次选卡机会，精英有遗物时必须先处理它。
-void GameSession::finishCardReward() {
-    cardRewards_.clear();
-    phase_ = relicRewards_.empty() ? RunPhase::Map : RunPhase::RelicReward;
-}
-
-// 本局可以有同名牌，但每次只能从当前候选中选一次。失败时保留候选以便重试。
-bool GameSession::claimCard(const std::string& id) {
-    if (phase_ != RunPhase::Reward ||
-        std::find(cardRewards_.begin(), cardRewards_.end(), id) == cardRewards_.end() ||
-        !run_.addCard(id)) {
-        return false;
-    }
-    finishCardReward();
-    return true;
-}
-
-// 奖池为空时也能显式跳过，继续处理精英遗物或返回地图。
-bool GameSession::skipCardReward() {
-    if (phase_ != RunPhase::Reward) {
-        return false;
-    }
-    finishCardReward();
-    return true;
-}
-
-// 选牌前不能提前取走精英遗物。成功领取后清空整批候选，禁止再选另一件。
-bool GameSession::claimRelic(const std::string& id) {
-    if ((phase_ != RunPhase::RelicReward && phase_ != RunPhase::Treasure) ||
-        std::find(relicRewards_.begin(), relicRewards_.end(), id) == relicRewards_.end() ||
-        !run_.addRelic(id)) {
-        return false;
-    }
-    relicRewards_.clear();
-    phase_ = RunPhase::Map;
-    return true;
-}
-
-// 预览与执行共用实际可恢复量。满血也能完成休息，但同一节点不能再次治疗。
-int GameSession::restHealAmount() const {
-    return phase_ == RunPhase::Rest ? run_.restHealAmount() : 0;
-}
-
-bool GameSession::rest() {
-    if (phase_ != RunPhase::Rest) {
-        return false;
-    }
-    run_.heal(restHealAmount());
-    phase_ = RunPhase::Map;
-    return true;
-}
-
-// 主动离开不会治疗，也不会把未拾取的宝箱内容带到下一站。
-bool GameSession::leaveRoom() {
-    if (phase_ != RunPhase::Rest && phase_ != RunPhase::Treasure) {
-        return false;
-    }
-    relicRewards_.clear();
-    phase_ = RunPhase::Map;
     return true;
 }
 

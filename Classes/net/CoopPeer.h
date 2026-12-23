@@ -1,22 +1,30 @@
 #pragma once
 
 #include <chrono>
-#include <functional>
 #include <memory>
 
-#include "coop/CoopSession.h"
+#include "coop/CoopTypes.h"
 #include "net/LanTransport.h"
+#include "play/IGamePort.h"
+
+namespace sbire::coop {
+class CoopSession;
+}
 
 namespace sbire::net {
 
 enum class Link { Idle, Joining, Active, Finished, Closed };
 
 // 界面、无窗口联调共用这一入口。只有房主持有规则，两个座位都只读本人 View。
-class CoopPeer {
+class CoopPeer final : public play::IGamePort {
 public:
+    CoopPeer();
+    ~CoopPeer() override;
+    play::Receipt submit(const play::Input& input) override;
+    play::PortUpdate poll() override;
+
     bool host(std::string nickname, int port, std::uint32_t seed);
     bool join(std::string nickname, const std::string& address, int port);
-    void update();
     bool submit(coop::Action action);
     void leave();
 
@@ -29,7 +37,7 @@ public:
     bool hosting() const {
         return session_ != nullptr;
     }
-    const coop::View& view() const {
+    const coop::View& view() const override {
         return view_;
     }
     const std::string& message() const {
@@ -42,10 +50,8 @@ public:
         return addresses_;
     }
 
-    // 仅在新出牌或进入下一轮时回调。一个网络帧可带回多次操作，逐次通知表现层。
-    std::function<void(const coop::View&)> onBattleEvent;
-
 private:
+    void update();
     void adopt(coop::View next);
     void reset();
     void disconnect(std::string reason);
@@ -54,6 +60,7 @@ private:
     bool dispatch(int seat, const coop::Command& command);
     void reject(const std::string& reason);
 
+    std::vector<play::BattleStep> steps_;
     LanTransport wire_;
     std::unique_ptr<coop::CoopSession> session_;
     coop::View view_;

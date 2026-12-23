@@ -17,10 +17,12 @@ struct CharacterDef {
     std::string mechanicName;  // 专属机制名称
     std::string mechanicText; // 专属机制的展示说明
     std::vector<std::string> startingDeck; // 按张记录的卡牌 ID
+    std::vector<std::string> rewardPool;
     std::string startingRelic; // 开局获得的遗物 ID
 };
 
 const std::vector<CharacterDef>& allCharacters();
+bool isKnownCharacter(CharacterId id);
 const CharacterDef& characterDef(CharacterId id);
 std::string characterResourceKey(CharacterId id);
 

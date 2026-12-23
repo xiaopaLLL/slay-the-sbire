@@ -4,25 +4,19 @@
 #include <string>
 #include <vector>
 
-#include "core/BattleTypes.h"
+#include "core/CardInfo.h"
 
 namespace sbire {
 
 class BattleState;
 class Effect;
 
-struct CardDef {
-    std::string id;  // 卡牌工厂和整局牌组使用的牌种 ID。
-    std::string name;  // 界面和控制台显示的名称。
-    int cost = 0;  // 打出这张牌消耗的能量。
-    CardType type = CardType::Attack;  // 攻击、技能或能力等类型。
-    TargetType target = TargetType::Enemy;  // 出牌时所需的目标类型。
+// 仅创建战斗牌时为每一张牌装入自己的效果。
+struct CardDef : CardInfo {
     std::vector<std::shared_ptr<Effect>> effects;  // 工厂按结算顺序填入效果对象。
-    std::string imagePath;  // 相对纹理包根目录的插画路径，例如 "images/cards/strike.png"。
-    std::string soundPath;  // 相对纹理包根目录的音效路径，例如 "audio/cards/strike.mp3"。
+    std::string describeEffects() const;
 };
 
-// 持有一份卡牌定义，为界面和战斗规则提供属性、说明与效果执行接口。
 class Card {
 public:
     explicit Card(CardDef def);
@@ -65,15 +59,15 @@ public:
 
     // 检查当前能量是否付得起费用。
     bool canPlay(const BattleState& state) const;
-    bool affordable(int energy) const { return def_.cost >= 0 && energy >= def_.cost; }
+    bool affordable(int energy) const { return def_.affordable(energy); }
 
     // 将出牌者和目标的战斗实例 ID 传给效果，由效果修改当前战斗状态。
     // BattleEngine 负责扣费、移动卡牌、触发遗物和检查胜负。
     void play(BattleState& state, const std::string& sourceId, const std::string& targetId) const;
 
     // 分别提供效果说明和卡牌类型的显示文字。
-    std::string description() const;
-    std::string typeName() const;
+    const std::string& description() const { return def_.description; }
+    std::string typeName() const { return def_.typeName(); }
 
 private:
     CardDef def_;

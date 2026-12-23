@@ -2,9 +2,9 @@
 
 《程序设计范式》四人课程项目。支持单机与双人局域网合作，使用 C++17 和 Cocos2d-x 3.17.2。玩家在「灰烬回廊」选路，通过战斗调整牌组，在宝箱和精英战中收集遗物，击败本章首领。
 
-**[从 core 开始读代码](docx/代码手册/core/README.md)** · [完整代码手册](docx/代码手册/README.md) · [近期变更与验证结果](docx/代码手册/源码复核.md) · [项目文档目录](docs/README.md)
+**[单机与联机重构总览](docs/单机与联机重构总览.md)** · [从 core 开始读代码](docx/代码手册/core/README.md) · [完整代码手册](docx/代码手册/README.md) · [近期变更与验证结果](docx/代码手册/源码复核.md) · [项目文档目录](docs/README.md)
 
-[![灰烬舞者对战灰蛾，右侧展开待结算队列和战斗日志](docs/images/gameplay/dancer-turn-1.png)](docs/16-图形界面操作说明.md)
+[![灰烬舞者对战灰蛾，早期界面中的出牌队列和战斗日志](docs/images/gameplay/dancer-turn-1.png)](docs/16-图形界面操作说明.md)
 
 ## 当前怎么玩
 
@@ -17,7 +17,7 @@
 | 守灯人 | 70 | 余烬灯，开战获得 5 盾 | 从第 2 回合起保留上轮剩余护盾的一半，向下取整 |
 | 灰烬舞者 | 62 | 余烬铃，开战获得 1 力量 | 本回合每结算 3 张牌，对所有活敌额外造成 3 点伤害 |
 
-两人各带 10 张牌。每个玩家回合能量恢复到 3，尝试抽 5 张。先点手牌，再点敌方棋子或「打出选中」。右上角可查看队列与日志。普通战有单敌和双敌，精英和首领各出一名。普通或精英战胜利后可选一张牌或跳过，精英遗物单独处理。击败余烬骑士或噬灯者即通关。
+两人各带 10 张牌。每个玩家回合能量恢复到 3，尝试抽 5 张。先点手牌，再点敌方棋子或「打出选中」。右侧可切换战况与日志。单机和联机都在确认出牌时完成结算，画面按顺序播放，日志保留本场完整记录。普通战有单敌和双敌，精英和首领各出一名。普通或精英战胜利后可选一张牌或跳过，精英遗物单独处理。击败余烬骑士或噬灯者即通关。
 
 [图形操作与战斗复盘](docs/16-图形界面操作说明.md) · [规则说明](docs/规则说明.md) · [25 种卡牌](docx/代码手册/data/卡牌card模块.md#具体卡牌) · [10 种敌人](docx/代码手册/data/enemy.md#十种敌人的行动规则) · [5 件遗物](docx/代码手册/data/遗物模块relic.md)
 
@@ -65,16 +65,18 @@ cmake --build build/local --config Release --parallel 2 -- /p:CL_MPCount=2
 | 任务 | 源码 | 阅读入口 |
 | --- | --- | --- |
 | 查出牌、状态、回合顺序 | [core](Classes/core) | [单场战斗](docx/代码手册/core/README.md) |
-| 调角色、牌池、遗物和敌人 | [data](Classes/data) 和 [CardFactory](Classes/core/CardFactory.cpp) | [内容定义](docx/代码手册/data/README.md) |
-| 改地图、遭遇、进度和奖励 | [run](Classes/run) | [整局流程](docx/代码手册/run/README.md) |
-| 追踪界面点击、动画和规则结算 | [BattleScene](Classes/scenes/BattleScene.cpp) · [BattleEngine](Classes/core/BattleEngine.cpp) | [前后端如何连接](docx/代码手册/前后端如何连接.md) · [Cocos2d-x 提供了什么](docx/代码手册/Cocos2d-x提供了什么.md) |
-| 改双人玩法、房间和同步 | [coop](Classes/coop) · [net](Classes/net) · [CoopScene](Classes/scenes/CoopScene.cpp) | [出牌调用链与消息](docs/联机/09-代码与消息.md) |
-| 查单机输入和页面跳转 | [scenes](Classes/scenes) · [console](Classes/console) | [七个场景](docx/代码手册/scenes/README.md) · [ActRunner](docx/代码手册/run/act-runner.md) |
+| 调角色、牌池、遗物和敌人 | [data](Classes/data) | [卡牌定义](Classes/data/CardLibrary.cpp) · [角色与牌池](Classes/data/CharacterLibrary.cpp) |
+| 改整局流程与个人进度 | [run](Classes/run) | [共用会话](Classes/run/GameSession.cpp) · [房间规则](Classes/run/RoomRules.cpp) |
+| 追踪点击、回执和画面更新 | [play](Classes/play) | [统一入口](Classes/play/IGamePort.h) · [按席生成视图](Classes/play/GameView.cpp) |
+| 改大厅、协议与连接 | [coop](Classes/coop) · [net](Classes/net) | [联机协调](Classes/coop/CoopSession.cpp) · [共用架构](docs/联机/10-单机与联机共用架构.md) |
+| 改页面、切换与控制台输入 | [scenes](Classes/scenes) · [console](Classes/console) | [游戏场景](Classes/scenes/GameScene.cpp) · [战斗页](Classes/ui/BattlePage.cpp) · [控制台](Classes/run/ActRunner.cpp) |
 | 查手牌、棋盘、日志和动画 | [ui](Classes/ui) | [控件关系](docx/代码手册/ui/README.md) |
 | 换素材、调声音和设置 | [services](Classes/services) · [资源包](Resources/packs/README.md) | [设置、资源与音频](docx/代码手册/services/README.md) |
 | 验证修改 | [tests](tests) · [scripts](scripts) · [CMake](CMakeLists.txt) | [改动检查](docx/代码手册/改动检查.md) |
 
 ## 双人联机设计
+
+**本版联机协议为 v4。** 房主与客机均需重新构建或使用同一版本的程序。
 
 [双人局域网合作](docs/联机/README.md)支持从建房到首领战的完整一章。两人可以自由交错出牌，悬停只会展示当前一张。双方独立构筑，共同投票选路、分配遗物、在营火互相照料。开局后中断无法续玩。[13 项规则](docs/联机/README.md#规则决策表) · [运行与双机验收](docs/联机/08-运行与验收.md) · [代码与消息](docs/联机/09-代码与消息.md)
 

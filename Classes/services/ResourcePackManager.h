@@ -5,8 +5,7 @@
 #include <vector>
 
 namespace sbire {
-class Card;
-class Enemy;
+struct CardInfo;
 enum class CharacterId;
 }
 
@@ -49,13 +48,12 @@ public:
     std::string resolveSound(const std::string& relativePath) const;
 
     // 卡牌专用解析入口：音频在单卡文件缺失时会按卡牌类型回退到默认音效。
-    std::string resolveCardImage(const sbire::Card& card) const;
-    std::string resolveCardSound(const sbire::Card& card) const;
+    std::string resolveCardImage(const sbire::CardInfo& card) const;
+    std::string resolveCardSound(const sbire::CardInfo& card) const;
 
     // 棋子底座与单位立牌解析入口：均走“当前纹理包 -> default 纹理包 -> 兜底”及扩展名回退链。
     std::string resolvePieceBaseImage(bool isAlly) const;
     std::string resolveCharacterImage(sbire::CharacterId character) const;
-    std::string resolveEnemyImage(const sbire::Enemy& enemy) const;
     std::string resolveEnemyImageById(const std::string& templateId) const;
 
 private:

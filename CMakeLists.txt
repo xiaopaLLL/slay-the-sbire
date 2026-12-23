@@ -39,8 +39,6 @@ set(CORE_SOURCES
     Classes/core/BattleEngine.cpp
     Classes/core/BattleState.cpp
     Classes/core/Card.cpp
-    Classes/core/CardFactory.cpp
-    Classes/core/CardPlayQueue.cpp
     Classes/core/Deck.cpp
     Classes/core/Effect.cpp
 )
@@ -51,8 +49,7 @@ set(CORE_HEADERS
     Classes/core/BattleState.h
     Classes/core/BattleTypes.h
     Classes/core/Card.h
-    Classes/core/CardFactory.h
-    Classes/core/CardPlayQueue.h
+    Classes/core/CardInfo.h
     Classes/core/Deck.h
     Classes/core/Effect.h
     Classes/core/Enemy.h
@@ -78,6 +75,7 @@ set(DATA_HEADERS
 # 关卡流程：跨战斗状态、分支地图、遭遇、战斗组装。
 set(RUN_SOURCES
     Classes/run/GameSession.cpp
+    Classes/run/RoomRules.cpp
     Classes/run/BattleBuilder.cpp
     Classes/run/Encounter.cpp
     Classes/run/EnemyCombinations.cpp
@@ -87,6 +85,9 @@ set(RUN_SOURCES
 
 set(RUN_HEADERS
     Classes/run/GameSession.h
+    Classes/run/GameAction.h
+    Classes/run/RoomRules.h
+    Classes/run/RoomState.h
     Classes/run/BattleBuilder.h
     Classes/run/Encounter.h
     Classes/run/EnemyCombinations.h
@@ -94,14 +95,29 @@ set(RUN_HEADERS
     Classes/run/RunState.h
 )
 
+# 图形与联机入口使用只读视图。可独立测试，不依赖 Cocos。
+set(PLAY_SOURCES
+    Classes/play/BattleStep.cpp
+    Classes/play/GameView.cpp
+    Classes/play/LocalGamePort.cpp
+)
+set(PLAY_HEADERS
+    Classes/play/BattleStep.h
+    Classes/play/GameView.h
+    Classes/play/IGamePort.h
+    Classes/play/LocalGamePort.h
+)
+
 # 联机会话与传输层也可以由无窗口的双人测试驱动。
 set(COOP_SOURCES
+    Classes/coop/CoopActions.cpp
     Classes/coop/CoopSession.cpp
     Classes/net/CoopProtocol.cpp
     Classes/net/CoopPeer.cpp
     Classes/net/LanTransport.cpp
 )
 set(COOP_HEADERS
+    Classes/coop/CoopActions.h
     Classes/coop/CoopSession.h
     Classes/coop/CoopTypes.h
     Classes/net/CoopProtocol.h
@@ -110,22 +126,18 @@ set(COOP_HEADERS
 )
 
 set(GAME_SOURCE
-    ${COOP_SOURCES}
+    ${PLAY_SOURCES} ${COOP_SOURCES}
     Classes/AppDelegate.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
     ${RUN_SOURCES}
-    Classes/scenes/BattleScene.cpp
+    Classes/scenes/GameScene.cpp
     Classes/scenes/CoopScene.cpp
-    Classes/scenes/CoopRooms.cpp
-    Classes/ui/CoopBattleView.cpp
-    Classes/ui/CoopWidgets.cpp
+    Classes/scenes/RoomPages.cpp
+    Classes/ui/BattlePage.cpp
+    Classes/ui/GameWidgets.cpp
     Classes/scenes/MainMenuScene.cpp
-    Classes/scenes/MapScene.cpp
-    Classes/scenes/RestScene.cpp
-    Classes/scenes/ResultScene.cpp
-    Classes/scenes/RewardScene.cpp
-    Classes/scenes/TreasureScene.cpp
+    Classes/scenes/MapPage.cpp
     Classes/services/AudioService.cpp
     Classes/services/GameSettings.cpp
     Classes/services/ResourcePackManager.cpp
@@ -146,21 +158,18 @@ set(GAME_SOURCE
 )
 
 set(GAME_HEADER
-    ${COOP_HEADERS}
+    ${PLAY_HEADERS} ${COOP_HEADERS}
     Classes/AppDelegate.h
     ${CORE_HEADERS}
     ${DATA_HEADERS}
     ${RUN_HEADERS}
-    Classes/scenes/BattleScene.h
+    Classes/scenes/GameScene.h
     Classes/scenes/CoopScene.h
-    Classes/ui/CoopBattleView.h
-    Classes/ui/CoopWidgets.h
+    Classes/ui/BattlePage.h
+    Classes/ui/GameWidgets.h
     Classes/scenes/MainMenuScene.h
-    Classes/scenes/MapScene.h
-    Classes/scenes/RestScene.h
-    Classes/scenes/ResultScene.h
-    Classes/scenes/RewardScene.h
-    Classes/scenes/TreasureScene.h
+    Classes/scenes/MapPage.h
+    Classes/scenes/RoomPages.h
     Classes/services/AudioService.h
     Classes/services/GameSettings.h
     Classes/services/ResourcePackManager.h
@@ -277,6 +286,7 @@ endif()
 # ---------------------------------------------------------------------------
 add_executable(run_tests
     tests/test_run.cpp
+    ${PLAY_SOURCES}
     Classes/run/ActRunner.cpp
     ${CORE_SOURCES}
     ${DATA_SOURCES}
@@ -319,7 +329,7 @@ endif()
 add_executable(coop_tests
     tests/test_coop.cpp
     tests/test_coop_battle.cpp
-    ${CORE_SOURCES} ${DATA_SOURCES} ${RUN_SOURCES} ${COOP_SOURCES}
+    ${CORE_SOURCES} ${DATA_SOURCES} ${RUN_SOURCES} ${PLAY_SOURCES} ${COOP_SOURCES}
 )
 target_include_directories(coop_tests PRIVATE Classes)
 set_target_properties(coop_tests PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
@@ -333,4 +343,12 @@ foreach(coop_target ${APP_NAME} coop_tests)
     if(WIN32)
         target_link_libraries(${coop_target} ws2_32 iphlpapi)
     endif()
+endforeach()
+
+# 图形和无窗口目标共用同一组依赖边界检查。
+add_custom_target(check_boundaries
+    COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check-boundaries.cmake"
+    VERBATIM)
+foreach(target ${APP_NAME} core_tests run_tests coop_tests sbire_console)
+    add_dependencies(${target} check_boundaries)
 endforeach()

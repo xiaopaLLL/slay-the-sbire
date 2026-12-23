@@ -3,31 +3,30 @@
 #include <functional>
 #include <unordered_map>
 #include "cocos2d.h"
-#include "core/CardPlayQueue.h"
+#include "play/BattleStep.h"
 
 namespace sbireui {
 class CardWidget;
 
-// 规则队列决定顺序。这里仅保存序号对应的节点和正在飞行的卡牌。
+// 只负责飞牌控件。回调只推进画面，规则在收到这一步时已完成。
 class QueueView : public cocos2d::Node {
 public:
     CREATE_FUNC(QueueView);
     bool init() override;
-    void enqueue(const sbire::CardPlayEntry& entry, CardWidget* widget);
-    void refresh(const sbire::CardPlayQueue& queue, bool pendingEnd);
-    void playEnter(const sbire::CardPlayEntry& entry, std::function<void()> done);
-    void playExit(std::function<void()> done);
-    void clear();
-
-    bool isPlaying() const { return active_ != nullptr; }
-    std::uint64_t activeId() const { return activeId_; }
-    const std::string& activeName() const { return activeName_; }
+    void enqueue(int seq, CardWidget* widget);
+    void refresh(const std::deque<sbire::play::BattleStep>& queue);
+    // 返回 false 时由页面直接显示该步，不依赖动画资源。
+    bool playEnter(const sbire::play::BattleStep& step, std::function<void()> impact);
+    bool isPlaying() const {
+        return active_ != nullptr;
+    }
 
 private:
-    std::unordered_map<std::uint64_t, CardWidget*> cards_;
+    void playExit();
+    std::unordered_map<int, CardWidget*> cards_;
     CardWidget* active_ = nullptr;
-    std::uint64_t activeId_ = 0;
     std::string activeName_;
+    float spacing_ = 0;
     cocos2d::Node* queueBannerRoot_ = nullptr;
     cocos2d::Label* queueBannerLabel_ = nullptr;
 };

@@ -1,16 +1,16 @@
 // =============================================================================
 // 文件：Classes/scenes/MainMenuScene.cpp
 // 职责：主菜单场景实现。
-// 说明：显示标题与开始/退出按钮，开始冒险时创建新 Run 并切到 MapScene。
-// 调用关系：使用 GameSession::startNewRun；通过 Director::replaceScene 切场景。
+// 说明：显示标题与开始/退出按钮，开始冒险时创建新 Run 并切到 GameScene。
+// 调用关系：使用 GameScene::solo；通过 Director::replaceScene 切场景。
 // =============================================================================
 
 #include "scenes/MainMenuScene.h"
 
 #include "core/BattleTypes.h"
-#include "run/GameSession.h"
+#include "data/CharacterLibrary.h"
 #include "scenes/CoopScene.h"
-#include "scenes/MapScene.h"
+#include "scenes/GameScene.h"
 #include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
 
@@ -45,21 +45,33 @@ bool MainMenuScene::init() {
     description->setPosition(Vec2(sbireui::kWidth / 2.0f, 444.0f));
     addChild(description);
 
-    auto* startItem =
-        sbireui::makeButton("开始冒险 · 守灯人", 26, CC_CALLBACK_1(MainMenuScene::onStart, this));
-    auto* dancerItem =
-        sbireui::makeButton("开始冒险 · 灰烬舞者", 24,
-                            CC_CALLBACK_1(MainMenuScene::onStartDancer, this), sbireui::kBlock);
-    auto* coopItem = sbireui::makeButton("双人合作 · 局域网", 26, [this](Ref*) {
-        if (!settingsOpen_) Director::getInstance()->replaceScene(CoopScene::create());
-    }, sbireui::kHeal);
-    auto* settingsItem =
-        sbireui::makeButton("游戏设置", 24, CC_CALLBACK_1(MainMenuScene::onSettings, this),
-                            sbireui::kText);
+    auto* menu = Menu::create();
+    for (const auto& character : sbire::allCharacters()) {
+        const auto id = character.id;
+        auto* start = sbireui::makeButton(
+            "开始冒险 · " + character.name, 24,
+            [this, id](Ref*) {
+                if (!settingsOpen_)
+                    Director::getInstance()->replaceScene(GameScene::solo(id));
+            },
+            id == sbire::CharacterId::LanternKeeper ? sbireui::kAccent : sbireui::kBlock);
+        menu->addChild(start);
+    }
+    auto* coopItem = sbireui::makeButton(
+        "双人合作 · 局域网", 26,
+        [this](Ref*) {
+            if (!settingsOpen_)
+                Director::getInstance()->replaceScene(CoopScene::create());
+        },
+        sbireui::kHeal);
+    auto* settingsItem = sbireui::makeButton(
+        "游戏设置", 24, CC_CALLBACK_1(MainMenuScene::onSettings, this), sbireui::kText);
     auto* quitItem = sbireui::makeButton("退出游戏", 22, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
-    auto* menu = Menu::create(startItem, dancerItem, coopItem, settingsItem, quitItem, nullptr);
+    menu->addChild(coopItem);
+    menu->addChild(settingsItem);
+    menu->addChild(quitItem);
     menu->alignItemsVerticallyWithPadding(16.0f);
     menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 250.0f));
     addChild(menu);
@@ -69,24 +81,6 @@ bool MainMenuScene::init() {
     addChild(hint);
 
     return true;
-}
-
-// 开始冒险：创建守灯人新局，切到 MapScene。
-void MainMenuScene::onStart(Ref* /*sender*/) {
-    if (settingsOpen_) {
-        return;
-    }
-    sbire::GameSession::instance().startNewRun(sbire::CharacterId::LanternKeeper);
-    Director::getInstance()->replaceScene(MapScene::createScene());
-}
-
-// 灰烬舞者：连击型角色，每第 3 张牌追加全体伤害。
-void MainMenuScene::onStartDancer(Ref* /*sender*/) {
-    if (settingsOpen_) {
-        return;
-    }
-    sbire::GameSession::instance().startNewRun(sbire::CharacterId::AshDancer);
-    Director::getInstance()->replaceScene(MapScene::createScene());
 }
 
 void MainMenuScene::onSettings(Ref* /*sender*/) {

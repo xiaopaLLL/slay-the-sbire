@@ -24,8 +24,6 @@ RunState::RunState() {
 
 void RunState::startNewRun(CharacterId character) {
     // def 是角色库中模板的只读引用。只复制这一局会用到的值，后续奖励不会改动模板。
-    // 当前调用方传入已登记的角色。若查找失败，角色库回退到首个模板，
-    // 但 character_ 仍保存调用方传入的 ID。
     const CharacterDef& def = characterDef(character);
     character_ = character;
 
@@ -90,9 +88,8 @@ bool RunState::settleBattle(int nodeId, const BattleState& battle, int seat) {
 }
 
 bool RunState::addCard(const std::string& id) {
-    // create 返回一个临时的 shared_ptr<Card>。空指针表示工厂无法创建这种牌，
-    // 此时提前返回，避免牌组和新增张数出现变化。这里不检查本次奖励候选列表。
-    if (!CardLibrary::create(id)) {
+    // 按定义校验，无需临时实例化整张牌的效果。
+    if (!CardLibrary::contains(id)) {
         return false;
     }
 

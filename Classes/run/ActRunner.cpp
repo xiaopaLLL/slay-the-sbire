@@ -114,9 +114,9 @@ void ActRunner::printVictory() const {
     }
     out_ << " 最终牌组（" << run.deck().size() << " 张）：\n";
     for (const auto& id : run.deck()) {
-        // 函数调用：CardLibrary::create() 把牌种 ID 转成 Card，读取名字/费用。
-        if (auto card = CardLibrary::create(id)) {
-            out_ << "   - " << card->name() << "（" << card->cost() << " 费）\n";
+        // 函数调用：从牌库读取不含战斗效果对象的静态卡面。
+        if (const auto* card = CardLibrary::info(id)) {
+            out_ << "   - " << card->name << "（" << card->cost << " 费）\n";
         }
     }
     out_ << "========================================\n";
@@ -124,7 +124,11 @@ void ActRunner::printVictory() const {
 
 // 战斗已经由 enterNode 创建。这里返回是否成功结算，输赢由会话的后续阶段区分。
 bool ActRunner::runBattle() {
-    auto& engine = session_.battle();
+    const auto& engine = session_.battle();
+    auto play = [&](int index) {
+        const auto& deck = engine.state().deck();
+        return session_.submit(0, PlayCard{deck.tokenAt(0, index), targetForCard(index)});
+    };
     out_ << "遭遇：" << session_.encounter().name << "\n";
 
     int lastPrintedTurn = -1;
@@ -147,24 +151,20 @@ bool ActRunner::runBattle() {
         if (autoPlay_) {
             // 自动模式：每回合最多尝试 25 次出牌，避免 0 费抽牌循环。
             if (playsThisTurn >= 25) {
-                engine.endTurn();
+                session_.submit(0, EndTurn{});
                 continue;
             }
 
             // 函数调用：chooseAutoCard() 按“先防御、再攻击、最后其他”选一张手牌。
             const int index = chooseAutoCard();
             if (index < 0) {
-                engine.endTurn();
+                session_.submit(0, EndTurn{});
                 continue;
             }
 
-            // 函数调用：playCard() 校验并“入队”，仅单体敌人牌需要目标。
-            const auto result = engine.playCard(index, targetForCard(index));
-            if (!result.ok) {
-                engine.endTurn();
+            if (!play(index).ok) {
+                session_.submit(0, EndTurn{});
             } else {
-                // 函数调用：flushPlayQueue() 连续结算队列中的卡牌，直到队列为空。
-                engine.flushPlayQueue();
                 ++playsThisTurn;
             }
             continue;
@@ -176,20 +176,17 @@ bool ActRunner::runBattle() {
         out_ << "选择：1-" << handSize << " 出牌，0 结束回合 > ";
         const int choice = readChoice(0, handSize);
         if (choice == 0) {
-            engine.endTurn();
+            session_.submit(0, EndTurn{});
         } else {
-            // 函数调用：playCard() 只入队；flushPlayQueue() 立即结算。
-            const auto result = engine.playCard(choice - 1, targetForCard(choice - 1));
+            const auto result = play(choice - 1);
             if (!result.ok) {
                 out_ << "无法出牌：" << result.reason << "\n";
-            } else {
-                engine.flushPlayQueue();
             }
         }
     }
 
     // 达到循环上限而未分胜负时中止，避免把未结算的战斗当成玩家败北。
-    if (!session_.settleBattle()) {
+    if (session_.phase() == RunPhase::Battle) {
         return false;
     }
     if (session_.phase() != RunPhase::Defeat) {
@@ -200,7 +197,7 @@ bool ActRunner::runBattle() {
 }
 
 // 从起点行打印到首领行，行数随地图配置变化。
-// 对应 GUI MapScene 的节点/连线绘制。
+// 图形版由 MapPage 展示同一份节点和连线。
 void ActRunner::printMap() const {
     out_ << "\n----------------------------------------\n";
     out_ << "地图：\n";
@@ -233,7 +230,7 @@ std::string ActRunner::describeNode(int id) const {
 }
 
 // 打印一场战斗的完整快照：所有敌人、玩家、手牌、牌堆、最近日志。
-// 对应 GUI BattleScene::refresh() 读取 BattleState 的部分。
+// 控制台直接读取只读战况，图形版由 makeView 整理本人的显示数据。
 void ActRunner::printBattle() const {
     const auto& state = session_.battle().state();
     out_ << "\n----------------------------------------\n";
@@ -289,10 +286,10 @@ bool ActRunner::offerCardReward() {
     }
     out_ << "\n[战斗奖励] 选择一张卡加入牌组：\n";
     for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
-        // 函数调用：CardLibrary::create() 只为打印名字/费用/描述。
-        if (auto card = CardLibrary::create(choices[static_cast<std::size_t>(i)])) {
-            out_ << "  " << (i + 1) << ". " << card->name() << "（" << card->cost() << " 费）："
-                 << card->description() << "\n";
+        // 函数调用：奖励页直接读取静态卡面。
+        if (const auto* card = CardLibrary::info(choices[static_cast<std::size_t>(i)])) {
+            out_ << "  " << (i + 1) << ". " << card->name << "（" << card->cost << " 费）："
+                 << card->description << "\n";
         }
     }
     out_ << "  0. 跳过\n";
@@ -313,8 +310,8 @@ bool ActRunner::offerCardReward() {
     if (!session_.claimCard(id)) {
         return false;
     }
-    if (const auto card = CardLibrary::create(id)) {
-        out_ << "已加入：" << card->name() << "\n";
+    if (const auto* card = CardLibrary::info(id)) {
+        out_ << "已加入：" << card->name << "\n";
     }
     return true;
 }

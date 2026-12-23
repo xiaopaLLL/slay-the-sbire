@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "cocos2d.h"
-#include "core/Card.h"
+#include "core/CardInfo.h"
 #include "services/GameSettings.h"
 #include "services/ResourcePackManager.h"
 
@@ -468,7 +468,7 @@ void AudioService::shutdown() {
     initialized_ = false;
 }
 
-int AudioService::playCardSfx(const sbire::Card& card) {
+int AudioService::playCardSfx(const sbire::CardInfo& card) {
     if (!initialized_) {
         init();
     }
@@ -488,7 +488,7 @@ int AudioService::playCardSfx(const sbire::Card& card) {
 #endif
 }
 
-void AudioService::preloadCardSfx(const sbire::Card& card, int copies) {
+void AudioService::preloadCardSfx(const sbire::CardInfo& card, int copies) {
     if (!initialized_) {
         init();
     }

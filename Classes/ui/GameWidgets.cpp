@@ -1,4 +1,4 @@
-#include "ui/CoopWidgets.h"
+#include "ui/GameWidgets.h"
 
 #include <algorithm>
 
@@ -6,7 +6,7 @@
 #include "data/RelicLibrary.h"
 #include "services/ResourcePackManager.h"
 
-namespace sbireui::coopui {
+namespace sbireui::widgets {
 using namespace cocos2d;
 
 Label* line(Node* parent, float x, float y, const std::string& text, int size, const Color4B& color,
@@ -87,7 +87,7 @@ std::string roleName(int role) {
     return role < 0 ? "等待选角" : sbire::characterDef(static_cast<sbire::CharacterId>(role)).name;
 }
 
-std::string relicList(const sbire::coop::PlayerView& player) {
+std::string relicList(const sbire::play::PlayerView& player) {
     std::string list;
     for (const auto& item : player.relics) {
         if (!list.empty())
@@ -97,8 +97,8 @@ std::string relicList(const sbire::coop::PlayerView& player) {
     return list.empty() ? "暂无遗物" : list;
 }
 
-std::string health(const sbire::coop::PlayerView& player) {
+std::string health(const sbire::play::PlayerView& player) {
     return std::to_string(player.hp) + " / " + std::to_string(player.maxHp);
 }
 
-}  // namespace sbireui::coopui
+}  // namespace sbireui::widgets

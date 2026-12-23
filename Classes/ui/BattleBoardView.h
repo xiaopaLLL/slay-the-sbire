@@ -16,7 +16,7 @@ public:
     void playPlayerAction(sbire::TargetType target, const std::string& targetId,
                           const std::string& sourceId = {});
     cocos2d::Vec2 allyPosition(const std::string& id) const;
-    void playEnemyActions();
+    void playEnemyAction(const sbire::BattleEvent& event);
 
 private:
     bool initWithSize(float width, float height);

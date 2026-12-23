@@ -52,7 +52,10 @@ public:
     const MapNode& node(int id) const;
 
     int currentNode() const {
-        return current_;
+        return route_.empty() ? -1 : route_.back();
+    }
+    const std::vector<int>& route() const {
+        return route_;
     }
     std::vector<int> available() const;
     bool canEnter(int id) const;
@@ -84,7 +87,7 @@ private:
     static RunMap makeFallback(const MapConfig& config, std::uint32_t seed);
 
     std::vector<MapNode> nodes_;
-    int current_ = -1;
+    std::vector<int> route_;
     int rows_ = 15;
     int columns_ = 7;
     int maxOutDegree_ = 3;

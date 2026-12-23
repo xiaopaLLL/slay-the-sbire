@@ -11,7 +11,7 @@ namespace sbire {
 class BattleState;
 
 // 一局冒险中，玩家从一个地图节点带到下一个节点的数据。
-// 图形版与控制台各自的 GameSession 持有一份 RunState，只向界面提供只读访问。
+// GameSession 为每个席位各持有一份 RunState，只向界面提供只读访问。
 // 地图、随机数、当前战斗由会话另行管理，切场景时无需重建玩家进度。
 //
 // 生命有两份。开战时 makeBattleSetup 复制本局生命，战斗中由玩家 Actor 承受伤害。
@@ -23,7 +23,7 @@ public:
 
     // 开始新的一局。按角色配置覆盖生命、牌组和遗物，清零两项统计。
     // 在原对象上重置，旧奖励不会保留。进入下一场战斗时不要调用此函数。
-    // 调用方还要单独重置地图和战斗，图形版的入口是 GameSession::startNewRun。
+    // 地图和战斗由 GameSession 按局管理。这里仅初始化该席的长期进度。
     void startNewRun(CharacterId character);
 
     // 当前角色的枚举 ID。开战用它选择角色机制，名称等静态信息从角色库查。

@@ -14,6 +14,14 @@
 #include "run/BattleBuilder.h"
 
 namespace {
+int cardActor(const sbire::play::BattleStep& v) {
+    for (const auto& event : v.events) {
+        if (event.kind == sbire::BattleEventKind::Card)
+            return event.sourceId == "player_0" ? 0 : 1;
+    }
+    return -1;
+}
+
 using namespace sbire;
 using namespace sbire::coop;
 
@@ -110,6 +118,77 @@ void testProtocol() {
     stream[3] = 2;
     stream += "{}";
     check(readPacket(stream, received) == ReadStatus::Invalid, "missing fields");
+}
+
+// 先明确战斗首包的起点，再检查新行、重复回执、跨场清空和日志缺口。
+void testIncrementalLog() {
+    using namespace sbire::net;
+    Team team(1);
+    team.firstBattle();
+    auto& game = team.game;
+    auto roundTrip = [](const Packet& packet) {
+        auto bytes = encode(packet);
+        Packet decoded;
+        check(readPacket(bytes, decoded) == ReadStatus::Complete && bytes.empty(),
+              "incremental snapshot round trip");
+        return decoded;
+    };
+    View client;
+    auto first = roundTrip(snapshot(client, game.view(1)));
+    View initial;
+    check(first.logFrom == 0 && !first.newLogLines.empty() && restoreLog(client, first, initial) &&
+              initial.log == game.view(1).log,
+          "initial battle log reconstructed");
+    client = initial;
+    for (int i = 0; i < 140 && game.stage() == Stage::Battle; ++i) {
+        const int seat = i % 2;
+        const auto prior = game.view(seat);
+        if (!prior.canAct())
+            continue;
+        const auto action = coop_test::card(prior);
+        team.send(seat, action);
+        const auto current = game.view(1);
+        auto delta = roundTrip(snapshot(client, current));
+        check(delta.logFrom == static_cast<int>(client.log.size()) &&
+                  delta.newLogLines.size() == current.log.size() - client.log.size() &&
+                  delta.view.log.empty(),
+              "wire carries only new lines");
+        if (action.op == Op::Play) {
+            const auto own = game.view(seat).events;
+            check(!own.empty() && own.front().handToken == action.value &&
+                      game.view(1 - seat).events.front().handToken == 0 &&
+                      delta.view.events.front().handToken == (seat == 1 ? action.value : 0),
+                  "only the card owner receives the draw token");
+            auto invalid = delta;
+            invalid.view.events.front().handToken = seat == 1 ? 0 : action.value;
+            auto bytes = encode(invalid);
+            Packet decoded;
+            check(readPacket(bytes, decoded) == ReadStatus::Invalid, "misdirected event token");
+        }
+        View next;
+        check(restoreLog(client, delta, next) && next.log == current.log,
+              "log never loses its beginning");
+        ++delta.logFrom;
+        check(!restoreLog(client, delta, next), "gap rejected");
+        client = std::move(next);
+        const auto repeated = roundTrip(snapshot(client, current));
+        check(repeated.newLogLines.empty() && repeated.view.events.empty(),
+              "repeated acknowledgement carries no log or events");
+    }
+    check(client.finalBoard && client.finalBoard->turn > 0 && client.enemies.empty() &&
+              !client.finalBoard->enemies.empty() && client.finalBoard->players[0].draw == 0 &&
+              client.finalBoard->players[0].discard == 0 &&
+              client.finalBoard->enemies.front().hp == 0,
+          "the reward snapshot includes the actual final board without private pile counts");
+    check(client.log.size() > 30 && client.stage == Stage::Reward,
+          "full report retained beyond previous 30-line window");
+    team.send(0, {Op::Choose, -1});
+    team.send(1, {Op::Choose, -1});
+    const auto map = roundTrip(snapshot(client, game.view(1)));
+    View cleared;
+    check(map.logFrom == 0 && map.newLogLines.empty() && restoreLog(client, map, cleared) &&
+              cleared.log.empty(),
+          "map clears finished battle history");
 }
 
 void testSession() {
@@ -250,9 +329,11 @@ void checkRoom(const View& before, const View& after, const View& otherBefore, A
             check(added == int(eligible) && now.deckSize == prior.deckSize + int(picks[seat] >= 0),
                   "personal card and elite relic");
         } else if (before.stage == Stage::Rest) {
+            check(prior.healAmount == std::min(prior.maxHp - prior.hp, prior.maxHp * 3 / 10),
+                  "camp shows actual recovery per target");
             for (int pick : picks) {
                 if (pick == seat)
-                    hp = std::min(prior.maxHp, hp + prior.maxHp * 3 / 10);
+                    hp = std::min(prior.maxHp, hp + prior.healAmount);
             }
             check(!added, "rest gives no relic");
         }
@@ -314,12 +395,13 @@ void testNetwork() {
     check(!extra.join("乙", "bad address", host.port()), "invalid IPv4");
     check(guest.join("甲", "127.0.0.1", host.port()), "join via localhost");
     check(guest.port() == host.port(), "display the same port on both devices");
+    std::vector<int> hostEvents, guestEvents;
     auto pump = [&](auto condition, const std::string& message) {
         const auto until = steady_clock::now() + seconds(3);
         do {
-            host.update();
-            guest.update();
-            extra.update();
+            for (const auto& frame : host.poll().steps) hostEvents.push_back(cardActor(frame));
+            for (const auto& frame : guest.poll().steps) guestEvents.push_back(cardActor(frame));
+            extra.poll();
             if (condition())
                 return;
             std::this_thread::sleep_for(milliseconds(1));
@@ -348,17 +430,18 @@ void testNetwork() {
     sync();
     check(guest.view().stage == Stage::Map, "map on client");
     const int node = coop_test::vote(guest.view());
-    guest.submit({Op::Vote, node});
-    host.submit({Op::Vote, node});
+    play::IGamePort& remote = guest;
+    play::IGamePort& local = host;
+    check(remote.submit(GameAction{ChooseNode{node}}) == play::Receipt::Sent && guest.pending(),
+          "guest waits for host receipt");
+    check(local.submit(GameAction{ChooseNode{node}}) == play::Receipt::Accepted,
+          "host accepts a local vote");
     sync();
     check(guest.view().stage == Stage::Loading, "same encounter");
-    host.submit({Op::Loaded});
-    guest.submit({Op::Loaded});
+    local.submit(play::Loaded{});
+    remote.submit(play::Loaded{});
     sync();
     check(guest.view().stage == Stage::Battle, "open shared turn");
-    std::vector<int> hostEvents, guestEvents;
-    host.onBattleEvent = [&](const View& v) { hostEvents.push_back(v.actor); };
-    guest.onBattleEvent = [&](const View& v) { guestEvents.push_back(v.actor); };
     const int revision = guest.view().revision;
     host.submit({Op::Hover, host.view().hand.at(0).token});
     guest.submit({Op::Hover, guest.view().hand.at(0).token});
@@ -383,11 +466,12 @@ void testNetwork() {
           "shared log and independent counts");
     check(hostEvents == guestEvents && hostEvents.size() == 2 && hostEvents[0] != hostEvents[1],
           "two events in one frame, no extra hover or rejection events");
-    host.submit({Op::End});
-    guest.submit({Op::End});
+    local.submit(GameAction{EndTurn{}});
+    remote.submit(GameAction{EndTurn{}});
     sync();
-    check(hostEvents == guestEvents && hostEvents.size() == 3 && hostEvents.back() == -1,
-          "one common enemy turn event");
+    check(hostEvents == guestEvents && hostEvents.size() == 4 && hostEvents[2] == -1 &&
+              hostEvents.back() == -1,
+          "one waiting step followed by the common enemy turn");
     guest.leave();
     pump([&] { return host.link() == Link::Closed; }, "mid-battle departure");
     check(host.view().route.empty() && !host.hosting(), "no retained progress");
@@ -398,6 +482,7 @@ void testNetworkExit(Stage stopAt) {
     using namespace sbire::net;
     using namespace std::chrono;
     CoopPeer host, guest;
+    int hostFinal = 0, guestFinal = 0;
     check(host.host("房主", 0, 1), "start chapter");
     const int port = host.port();
     check(guest.join("成员", "127.0.0.1", port), "join chapter");
@@ -418,8 +503,12 @@ void testNetworkExit(Stage stopAt) {
     };
     const auto deadline = steady_clock::now() + seconds(12);
     for (int loop = 0;; ++loop) {
-        host.update();
-        guest.update();
+        for (const auto& frame : host.poll().steps)
+            if (terminal(frame.stage))
+                ++hostFinal;
+        for (const auto& frame : guest.poll().steps)
+            if (terminal(frame.stage))
+                ++guestFinal;
         check(steady_clock::now() < deadline && host.link() != Link::Closed &&
                   guest.link() != Link::Closed,
               "unexpected interruption during chapter: " + host.message() + guest.message());
@@ -439,18 +528,26 @@ void testNetworkExit(Stage stopAt) {
         host.submit({Op::Choose, 0});
         guest.leave();
         for (int i = 0; i < 100 && host.link() != Link::Closed; ++i) {
-            host.update();
+            host.poll();
             std::this_thread::sleep_for(milliseconds(1));
         }
         check(host.link() == Link::Closed && host.view().route.empty(),
               "lost partner during reward");
     } else {
         check(host.link() == Link::Finished && guest.link() == Link::Finished, "both see outcome");
+        check(hostFinal == 1 && guestFinal == 1 && !before.events.empty() &&
+                  before.events.size() == guest.view().events.size(),
+              "terminal battle events delivered exactly once to both peers");
+        if (stopAt == Stage::Defeat) {
+            check(before.events.front().kind == BattleEventKind::Enemy &&
+                      before.events.back().kind == BattleEventKind::Fallen,
+                  "the final enemy action precedes defeat");
+        }
         auto& first = stopAt == Stage::Victory ? host : guest;
         auto& last = stopAt == Stage::Victory ? guest : host;
         first.leave();
         for (int i = 0; i < 10; ++i) {
-            last.update();
+            last.poll();
             std::this_thread::sleep_for(milliseconds(1));
         }
         check(last.link() == Link::Finished && last.view().stage == stopAt &&
@@ -477,7 +574,7 @@ void testVersions() {
         bool sent = false, rejected = false;
         for (int j = 0; j < 1000 && !rejected; ++j) {
             std::vector<Packet> packets;
-            host.update();
+            host.poll();
             client.poll(packets, error);
             if (!sent && client.connected()) {
                 Packet p;
@@ -510,8 +607,8 @@ void testIdleConnection() {
     check(host.host("甲", 0, 1) && guest.join("乙", "127.0.0.1", host.port()), "connect");
     auto deadline = steady_clock::now() + seconds(27);
     while (steady_clock::now() < deadline) {
-        host.update();
-        guest.update();
+        host.poll();
+        guest.poll();
         std::this_thread::sleep_for(milliseconds(20));
     }
     check(host.link() == Link::Active && guest.link() == Link::Active &&
@@ -521,7 +618,7 @@ void testIdleConnection() {
     // 模拟乙停止处理消息，套接字保持打开。大厅须回收乙的席位。
     deadline = steady_clock::now() + seconds(28);
     while (!host.view().other().name.empty() && steady_clock::now() < deadline) {
-        host.update();
+        host.poll();
         std::this_thread::sleep_for(milliseconds(25));
     }
     check(
@@ -547,12 +644,11 @@ int runPeer(int argc, char** argv) {
     const auto until = steady_clock::now() + seconds(90);
     int previous = -1;
     int plays = 0;
-    peer.onBattleEvent = [&](const View& v) {
-        if (v.actor == v.self && !v.playedCard.empty())
-            ++plays;
-    };
     while (steady_clock::now() < until) {
-        peer.update();
+        for (const auto& frame : peer.poll().steps) {
+            if (cardActor(frame) == peer.view().self)
+                ++plays;
+        }
         const auto& v = peer.view();
         if (peer.link() == Link::Closed)
             throw std::runtime_error(peer.message());
@@ -595,6 +691,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         testProtocol();
+        testIncrementalLog();
         testNetwork();
         testVersions();
         testNetworkExit(Stage::Reward);

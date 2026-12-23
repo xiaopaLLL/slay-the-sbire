@@ -3,6 +3,9 @@
 #include <random>
 #include <utility>
 
+#include "coop/CoopActions.h"
+#include "coop/CoopSession.h"
+
 namespace sbire::net {
 namespace {
 using namespace coop;
@@ -24,7 +27,32 @@ bool validName(const std::string& name) {
 
 }  // namespace
 
+// 连接入口只对外暴露视图和操作，规则会话的生命周期留在实现内。
+CoopPeer::CoopPeer() = default;
+CoopPeer::~CoopPeer() {
+    leave();
+}
+
+play::PortUpdate CoopPeer::poll() {
+    update();
+    play::PortUpdate result;
+    result.pending = pending();
+    result.interrupted = link_ == Link::Closed;
+    result.message = message_;
+    result.steps.swap(steps_);
+    return result;
+}
+
+play::Receipt CoopPeer::submit(const play::Input& input) {
+    using play::Receipt;
+    const auto action = coop::encodeAction(input, view_);
+    if (!action || !submit(*action))
+        return Receipt::Rejected;
+    return hosting() ? Receipt::Accepted : Receipt::Sent;
+}
+
 void CoopPeer::reset() {
+    steps_.clear();
     wire_.close();
     session_.reset();
     view_ = {};
@@ -109,23 +137,20 @@ void CoopPeer::reject(const std::string& reason) {
 }
 
 void CoopPeer::adopt(View next) {
-    const bool event =
-        view_.stage == Stage::Battle && next.revision > view_.revision &&
-        (!next.playedCard.empty() || (next.stage == Stage::Battle && next.turn > view_.turn));
+    play::collectStep(view_, next, steps_);
     view_ = std::move(next);
-    if (event && onBattleEvent)
-        onBattleEvent(view_);
 }
 
 bool CoopPeer::publish(int ack, std::string reason) {
+    // 两座的战斗日志是同一份公开记录。用本机上一次确认的位置生成客机增量。
+    Packet update;
+    if (joined_)
+        update = snapshot(view_, session_->view(1));
     adopt(session_->view(0));
     if (terminal(view_.stage))
         link_ = Link::Finished;
     if (!joined_)
         return true;
-    Packet update;
-    update.type = Message::Snapshot;
-    update.view = session_->view(1);
     update.ack = ack;
     update.text = std::move(reason);
     if (wire_.send(update))
@@ -142,12 +167,14 @@ bool CoopPeer::dispatch(int seat, const Command& command) {
             return false;
         // 展示和清除走同一条有序连接，不进入出牌队列、不重复触发画面事件。
         if (seat == 1) {
-            view_.preview = session_->view(0).preview;
+            view_.preview = session_->previewFor(0);
         } else {
             Packet hover;
             hover.type = Message::Preview;
-            hover.view = session_->view(1);
-            hover.text = hover.view.preview;
+            hover.view.room = view_.room;
+            hover.view.step = view_.step;
+            hover.view.turn = view_.turn;
+            hover.text = session_->previewFor(1);
             if (!wire_.send(hover)) {
                 disconnect("连接中断");
                 return false;
@@ -225,7 +252,13 @@ bool CoopPeer::receive(const Packet& packet) {
         if (!joined_ || packet.view.revision > view_.revision) {
             if (view_.step != packet.view.step && packet.ack == 0)
                 message_.clear();
-            adopt(packet.view);
+            // 必须先排除旧版本，重复回执不能再次追加日志或播放动画。
+            View next;
+            if (!restoreLog(view_, packet, next)) {
+                disconnect("战斗日志顺序不一致");
+                return false;
+            }
+            adopt(std::move(next));
             joined_ = true;
             link_ = terminal(view_.stage) ? Link::Finished : Link::Active;
             if (link_ == Link::Finished)

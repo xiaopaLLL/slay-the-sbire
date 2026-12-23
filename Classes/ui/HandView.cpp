@@ -1,58 +1,19 @@
 #include "ui/HandView.h"
 
 #include <algorithm>
-#include "core/BattleState.h"
-#include "core/Card.h"
+#include "data/CardLibrary.h"
+#include "services/AudioService.h"
 #include "ui/CardWidget.h"
-#include "ui/Theme.h"
 
 namespace sbireui {
 using cocos2d::Vec2;
-namespace {
-constexpr float kBaseHandSpacing = 124.0f;
-constexpr float kMaxHandSpan = 860.0f;
-constexpr float kHandY = 104.0f;
-constexpr float kHandSelectedLift = 16.0f;
-
-float calcHandSpacing(int count) {
-    if (count <= 1) {
-        return kBaseHandSpacing;
-    }
-    return std::min(kBaseHandSpacing, kMaxHandSpan / static_cast<float>(count - 1));
-}
-
-Vec2 calcHandCardPosition(int index, int count, bool selected = false) {
-    const float spacing = calcHandSpacing(count);
-    const float span = static_cast<float>(std::max(0, count - 1)) * spacing;
-    const float startX = sbireui::kWidth * 0.5f - span * 0.5f;
-    return Vec2(startX + static_cast<float>(index) * spacing,
-                kHandY + (selected ? kHandSelectedLift : 0.0f));
-}
-
-}  // namespace
-
-int HandView::selectedIndex(const sbire::BattleState& state) const {
-    const auto& hand = state.deck().hand();
-    for (int i = 0; i < static_cast<int>(hand.size()); ++i) {
-        if (hand[i].get() == selected_) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-void HandView::refresh(const sbire::BattleState& state, bool canPlay) {
-    const auto& hand = state.deck().hand();
-    if (selected_ && selectedIndex(state) < 0) {
-        selected_ = nullptr;
-    }
-
+void HandView::refresh(const sbire::play::GameView& view, int selected, bool active) {
+    const auto& hand = view.hand;
     // 只移除离开手牌的控件，避免结算刷新打断正在进行的点击。
     for (auto it = widgets_.begin(); it != widgets_.end();) {
-        const auto* key = it->first;
-        bool inHand = std::any_of(hand.begin(), hand.end(), [key](const auto& card) {
-            return card.get() == key;
-        });
+        const int key = it->first;
+        bool inHand = std::any_of(hand.begin(), hand.end(),
+                                  [key](const auto& card) { return card.token == key; });
         if (!inHand) {
             it->second->removeFromParent();
             it = widgets_.erase(it);
@@ -63,28 +24,46 @@ void HandView::refresh(const sbire::BattleState& state, bool canPlay) {
 
     const int count = static_cast<int>(hand.size());
     for (int i = 0; i < count; ++i) {
-        const auto* card = hand[i].get();
-        if (!card) continue;
-        bool playable = canPlay && state.energy() >= card->cost();
-        auto*& widget = widgets_[card];
+        const auto token = hand[i].token;
+        const auto card = sbire::CardLibrary::info(hand[i].id);
+        if (!card)
+            continue;
+        const bool playable = active && hand[i].playable;
+        auto*& widget = widgets_[token];
         if (!widget) {
-            widget = CardWidget::create(*card, playable, [this, card]() {
-                if (onClick) onClick(card);
-            });
+            AudioService::instance().preloadCardSfx(*card, 2);
+            widget = CardWidget::create(*card, playable, [this, token] { onClick(token); });
             addChild(widget);
         }
-        bool selected = card == selected_;
+        const bool chosen = token == selected;
+        const float spacing = std::min(130.0f, 894.0f / std::max(1, count - 1));
         widget->setPlayable(playable);
-        widget->setSelected(selected);
-        widget->setPosition(calcHandCardPosition(i, count, selected));
-        widget->setLocalZOrder(selected ? 100 : i);
+        widget->setSelected(chosen);
+        widget->setPosition(528 + (i - (count - 1) * 0.5f) * spacing, chosen ? 116.0f : 104.0f);
+        widget->setLocalZOrder(chosen ? 100 : i);
     }
 }
 
-CardWidget* HandView::takeSelected() {
-    auto* widget = widgets_.at(selected_);
-    widgets_.erase(selected_);
-    selected_ = nullptr;
+int HandView::hit(Vec2 point) const {
+    int token = -1;
+    int highest = -1;
+    for (const auto& entry : widgets_) {
+        const auto* widget = entry.second;
+        if (widget->getLocalZOrder() > highest && widget->getBoundingBox().containsPoint(point)) {
+            token = entry.first;
+            highest = widget->getLocalZOrder();
+        }
+    }
+    return token;
+}
+
+CardWidget* HandView::take(int token) {
+    // 多步同帧时某张新抽的牌可能从未创建过手牌控件。
+    const auto it = widgets_.find(token);
+    if (it == widgets_.end())
+        return nullptr;
+    auto* widget = it->second;
+    widgets_.erase(token);
     // 保持到本帧末尾，让 QueueView 有机会接管节点。
     widget->retain();
     widget->removeFromParent();

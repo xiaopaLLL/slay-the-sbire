@@ -1,89 +1,106 @@
 #pragma once
 
-#include <cstdint>
 #include <memory>
-#include <string>
-#include <vector>
 
-#include "core/Rng.h"
 #include "run/Encounter.h"
-#include "run/RunMap.h"
-#include "run/RunState.h"
+#include "run/GameAction.h"
+#include "run/RoomRules.h"
 
 namespace sbire {
 
 class BattleEngine;
 
-// 整局只处在一个阶段。战斗内部的玩家回合、敌方行动等仍由 BattlePhase 管理。
-enum class RunPhase {
-    Map,          // 只有在地图上才能进入下一节点。
-    Battle,       // 已成功开战，等待首次结算。
-    Reward,       // 普通或精英胜利，选一张牌或跳过。
-    RelicReward,  // 精英战的选牌已结束，还需发放一件遗物。
-    Rest,         // 休息或直接离开。
-    Treasure,     // 拾取一件遗物或直接离开，空宝箱也能离开。
-    Victory,      // 击败首领。终局只能通过开新局重置。
-    Defeat,
-};
-
-// 两种入口的遗物选择方式不同，候选生成、校验与消耗都由同一个会话类负责。
 enum class RelicOffer { Single, ChooseFromTwo };
 
+// 三个入口共用的整局流程。每局只有一张地图、一处当前房间和一场正在进行的战斗。
 class GameSession {
 public:
-    // 图形版各场景共享一个实例。控制台和测试按指定种子独立构造，包含种子 0。
-    static GameSession& instance();
     GameSession(CharacterId character, std::uint32_t seed, RelicOffer offer = RelicOffer::Single);
+    GameSession(CharacterId first, CharacterId second, std::uint32_t seed);
     GameSession(const GameSession&) = delete;
     GameSession& operator=(const GameSession&) = delete;
     ~GameSession();
 
-    // 保留图形版约定，省略种子或传 0 时随机开局。重开清除战斗和所有未领候选。
     void startNewRun(CharacterId character, std::uint32_t seed = 0);
 
-    // 外部只读进度与地图，避免绕过阶段校验直接治疗、加牌或移动。
-    RunPhase phase() const { return phase_; }
-    const RunState& run() const { return run_; }
-    const RunMap& map() const { return map_; }
-    const Encounter& encounter() const { return encounter_; }
+    RunPhase phase() const;
+    int playerCount() const {
+        return static_cast<int>(party_.size());
+    }
+    const RunState& run(int seat = 0) const {
+        return party_.at(seat);
+    }
+    const RunMap& map() const {
+        return map_;
+    }
+    const Encounter& encounter() const {
+        return encounter_;
+    }
     NodeType currentNodeType() const;
-    bool bossDefeated() const { return phase_ == RunPhase::Victory; }
+    bool bossDefeated() const {
+        return phase() == RunPhase::Victory;
+    }
+    const std::string& notice() const {
+        return notice_;
+    }
+    const std::vector<BattleEvent>& events() const {
+        return events_;
+    }
+    std::optional<int> selection(int seat) const;
+    const ItemIds& cardRewards(int seat = 0) const;
+    const ItemIds& relicRewards() const;
+    int restHealAmount(int seat = 0) const;
 
-    // 路线和阶段都合法才尝试进房。战斗准备失败时保留原位置、引擎和随机数序列。
-    bool enterNode(int nodeId);
+    CommandResult submit(int seat, const GameAction& action);
 
-    // 结算后暂时保留引擎供转场动画读取。下一次成功进房或重开后旧引用失效。
-    bool hasBattle() const;
-    BattleEngine& battle() { return *battle_; }
-    const BattleEngine& battle() const { return *battle_; }
-    bool settleBattle();
-
-    // 候选由会话一次生成，反复查看不重抽。确认后列表会清空，跨调用保留 ID 要复制。
-    const std::vector<std::string>& cardRewards() const { return cardRewards_; }
-    const std::vector<std::string>& relicRewards() const { return relicRewards_; }
+    // 单机入口的便捷调用，同样经过阶段、席位与候选校验。
+    bool enterNode(int nodeId) {
+        return submit(0, ChooseNode{nodeId}).ok;
+    }
     bool claimCard(const std::string& id);
-    bool skipCardReward();
+    bool skipCardReward() {
+        return submit(0, SkipCard{}).ok;
+    }
     bool claimRelic(const std::string& id);
+    bool rest() {
+        return submit(0, Rest{0}).ok;
+    }
+    bool leaveRoom() {
+        return submit(0, LeaveRoom{}).ok;
+    }
 
-    // 休息与直接离开都会结束房间。离开只适用于营火和宝箱，不能跳过精英遗物。
-    int restHealAmount() const;
-    bool rest();
-    bool leaveRoom();
+    // 上一场引擎保留到下一次进房，以便读取结算日志和转场。
+    bool hasBattle() const;
+    const BattleEngine& battle() const;
 
 private:
-    // 在胜利结算或进入宝箱时准备遗物。选牌和跳过共用同一条后续分支。
-    void prepareRelics();
-    void finishCardReward();
+    friend struct GameSessionTestAccess;
+    BattleEngine& activeBattle();
+    bool settleBattle();
+    bool cooperative() const {
+        return playerCount() == 2;
+    }
+    std::size_t relicLimit() const {
+        return offer_ == RelicOffer::Single ? 1 : 2;
+    }
+    CommandResult submitRoom(int seat, const GameAction& action);
+    CommandResult choose(int seat, Picks& picks, int value);
+    CommandResult enterVotedNode(const Picks& votes);
+    CommandResult fight(int seat, const GameAction& action);
+    CommandResult afterStep(CommandResult result);
 
-    RunState run_;
+    rooms::Party party_;
     RunMap map_;
-    Rng rng_;
-    std::unique_ptr<BattleEngine> battle_;
-    Encounter encounter_;
-    RunPhase phase_ = RunPhase::Map;
+    RoomState room_;
     RelicOffer offer_;
-    std::vector<std::string> cardRewards_;
-    std::vector<std::string> relicRewards_;
+    // 单机的奖励也使用 encounters_。双人按用途、席位独立取随机数。
+    Rng encounters_;
+    Rng draws_;
+    rooms::RewardRngs rewards_;
+    std::unique_ptr<const BattleEngine> lastBattle_;
+    Encounter encounter_;
+    std::string notice_;
+    std::vector<BattleEvent> events_;
 };
 
 }  // namespace sbire

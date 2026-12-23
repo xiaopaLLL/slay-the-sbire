@@ -4,7 +4,7 @@
 #include <vector>
 #include "core/BattleTypes.h"
 
-namespace sbire { class BattleState; }
+namespace sbire::play { struct GameView; }
 
 namespace sbireui {
 // 一次转换，棋盘和棋子共用。只保存显示需要的值，不持有战斗对象。
@@ -25,5 +25,5 @@ struct UnitViewData {
     std::string standeeImagePath;
 };
 
-std::vector<UnitViewData> makeUnitViews(const sbire::BattleState& state, bool boss);
+std::vector<UnitViewData> makeUnitViews(const sbire::play::GameView& view);
 }  // namespace sbireui

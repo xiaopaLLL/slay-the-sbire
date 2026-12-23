@@ -2,7 +2,7 @@
 // 文件：Classes/ui/CardWidget.cpp
 // 职责：手牌卡牌控件实现。
 // 说明：绘制费用/名称/类型/描述，处理触摸点击和选中高亮。
-// 调用关系：被 BattleScene 和 RewardScene 创建；点击回调驱动选牌/奖励选择。
+// 调用关系：由手牌、飞牌、奖励和设置页面创建；点击回调驱动选牌/奖励选择。
 // =============================================================================
 
 #include "ui/CardWidget.h"
@@ -11,7 +11,7 @@
 #include <string>
 #include <utility>
 
-#include "core/Card.h"
+#include "core/CardInfo.h"
 #include "services/ResourcePackManager.h"
 #include "ui/Theme.h"
 
@@ -73,7 +73,7 @@ void fitSpriteToBox(cocos2d::Sprite* sprite, float boxWidth, float boxHeight) {
 }  // namespace
 
 // 手牌控件工厂：创建费用/名称/类型/描述和触摸监听。
-CardWidget* CardWidget::create(const sbire::Card& card, bool playable, Callback onClick) {
+CardWidget* CardWidget::create(const sbire::CardInfo& card, bool playable, Callback onClick) {
     auto* widget = new (std::nothrow) CardWidget();
     if (widget && widget->initWith(card, playable, std::move(onClick))) {
         widget->autorelease();
@@ -83,12 +83,12 @@ CardWidget* CardWidget::create(const sbire::Card& card, bool playable, Callback 
     return nullptr;
 }
 
-bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onClick) {
+bool CardWidget::initWith(const sbire::CardInfo& card, bool playable, Callback onClick) {
     if (!cocos2d::Node::init()) {
         return false;
     }
 
-    cardType_ = card.type();
+    cardType_ = card.type;
     playable_ = playable;
     onClick_ = std::move(onClick);
     setContentSize(cocos2d::Size(kCardWidth, kCardHeight));
@@ -111,11 +111,11 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     costBadge->setPosition(cocos2d::Vec2(4.0f, kCardHeight - 28.0f));
     addChild(costBadge);
 
-    auto* costLabel = makeLabel(std::to_string(card.cost()), 15, kAccent);
+    auto* costLabel = makeLabel(std::to_string(card.cost), 15, kAccent);
     costLabel->setPosition(cocos2d::Vec2(16.0f, kCardHeight - 16.0f));
     addChild(costLabel);
 
-    nameLabel_ = makeLabel(card.name(), 13, playable ? kText : kMuted);
+    nameLabel_ = makeLabel(card.name, 13, playable ? kText : kMuted);
     nameLabel_->setWidth(kCardWidth - 34.0f);
     nameLabel_->setAlignment(cocos2d::TextHAlignment::CENTER);
     nameLabel_->setPosition(cocos2d::Vec2(72.0f, kCardHeight - 16.0f));
@@ -173,7 +173,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     descBox->setPosition(cocos2d::Vec2(6.0f, 6.0f));
     addChild(descBox);
 
-    descriptionLabel_ = makeLabel(card.description(), 11, playable ? kText : kMuted);
+    descriptionLabel_ = makeLabel(card.description, 11, playable ? kText : kMuted);
     descriptionLabel_->setWidth(kCardWidth - 20.0f);
     descriptionLabel_->setAlignment(cocos2d::TextHAlignment::LEFT);
     descriptionLabel_->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
@@ -217,7 +217,7 @@ bool CardWidget::initWith(const sbire::Card& card, bool playable, Callback onCli
     return true;
 }
 
-// 选中时放大并高亮边框；BattleScene 用它表示当前选牌。
+// 选中时放大并高亮边框；BattlePage 用它表示当前选牌。
 void CardWidget::setSelected(bool selected) {
     if (selected_ == selected) {
         return;

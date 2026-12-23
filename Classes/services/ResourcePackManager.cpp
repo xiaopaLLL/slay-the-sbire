@@ -6,8 +6,7 @@
 #include <system_error>
 
 #include "cocos2d.h"
-#include "core/Card.h"
-#include "core/Enemy.h"
+#include "core/CardInfo.h"
 #include "data/CharacterLibrary.h"
 #include "services/GameSettings.h"
 
@@ -239,21 +238,21 @@ std::string ResourcePackManager::resolveSound(const std::string& relativePath) c
     return result;
 }
 
-std::string ResourcePackManager::resolveCardImage(const sbire::Card& card) const {
-    if (!card.hasImage()) {
+std::string ResourcePackManager::resolveCardImage(const sbire::CardInfo& card) const {
+    if (card.imagePath.empty()) {
         return {};
     }
-    return resolveImage(card.imagePath());
+    return resolveImage(card.imagePath);
 }
 
-std::string ResourcePackManager::resolveCardSound(const sbire::Card& card) const {
-    if (card.hasSound()) {
-        const std::string direct = resolveSound(card.soundPath());
+std::string ResourcePackManager::resolveCardSound(const sbire::CardInfo& card) const {
+    if (!card.soundPath.empty()) {
+        const std::string direct = resolveSound(card.soundPath);
         if (!direct.empty()) {
             return direct;
         }
     }
-    const std::string fallback = cardTypeFallbackSound(card.type());
+    const std::string fallback = cardTypeFallbackSound(card.type);
     return fallback.empty() ? std::string{} : resolveSound(fallback);
 }
 
@@ -270,10 +269,6 @@ std::string ResourcePackManager::resolveCharacterImage(sbire::CharacterId charac
         }
     }
     return resolveImage("images/characters/default.png");
-}
-
-std::string ResourcePackManager::resolveEnemyImage(const sbire::Enemy& enemy) const {
-    return resolveEnemyImageById(enemy.templateId());
 }
 
 std::string ResourcePackManager::resolveEnemyImageById(const std::string& templateId) const {

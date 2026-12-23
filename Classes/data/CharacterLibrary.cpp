@@ -7,6 +7,8 @@
 
 #include "data/CharacterLibrary.h"
 
+#include <stdexcept>
+
 #include <vector>
 
 namespace sbire {
@@ -24,8 +26,10 @@ const std::vector<CharacterDef>& buildCharacters() {
             70,
             "守灯",
             "回合开始时保留一半护盾（向下取整），适合用护盾拖住敌人。",
-            {"strike", "strike", "strike", "strike", "defend", "defend", "defend",
-             "ember_strike", "ember_veil", "shield_bash"},
+            {"strike", "strike", "strike", "strike", "defend", "defend", "defend", "ember_strike",
+             "ember_veil", "shield_bash"},
+            {"ember_strike", "ember_veil", "iron_wall", "heavy_strike", "bandage", "shield_bash",
+             "forge_guard", "lantern_flare", "last_light", "rekindle", "ash_barrier"},
             "ember_lamp",
         },
         {
@@ -36,8 +40,10 @@ const std::vector<CharacterDef>& buildCharacters() {
             62,
             "连击",
             "每打出第 3 张牌，对所有敌人造成 3 点伤害。",
-            {"spark", "spark", "spark", "spark", "feint", "feint", "feint",
-             "flurry", "quick_step", "dance_step"},
+            {"spark", "spark", "spark", "spark", "feint", "feint", "feint", "flurry", "quick_step",
+             "dance_step"},
+            {"spark", "feint", "flurry", "quick_step", "twin_strike", "venom_blade", "poison",
+             "detonate", "poison_cloud", "dance_step", "encore", "finisher"},
             "cinder_bell",
         },
     };
@@ -51,14 +57,24 @@ const std::vector<CharacterDef>& allCharacters() {
     return buildCharacters();
 }
 
-// 按 CharacterId 查定义；找不到时回退到第一个角色，避免空引用。
-const CharacterDef& characterDef(CharacterId id) {
-    for (const auto& def : buildCharacters()) {//这里的auto类型应当是一个struct，CharacterDef类型，内含单个角色的所有信息
-        if (def.id == id) {
-            return def;
-        }
+namespace {
+const CharacterDef* lookup(CharacterId id) {
+    for (const auto& def : allCharacters()) {
+        if (def.id == id)
+            return &def;
     }
-    return buildCharacters().front();
+    return nullptr;
+}
+}  // namespace
+
+bool isKnownCharacter(CharacterId id) {
+    return lookup(id) != nullptr;
+}
+
+const CharacterDef& characterDef(CharacterId id) {
+    if (const auto* def = lookup(id))
+        return *def;
+    throw std::invalid_argument("未知角色");
 }
 
 std::string characterResourceKey(CharacterId id) {

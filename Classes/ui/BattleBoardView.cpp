@@ -134,15 +134,10 @@ void BattleBoardView::refresh(const std::vector<UnitViewData>& units) {
     for (const auto& unit : units) {
         const int count = unit.isAlly ? allies : static_cast<int>(units.size()) - allies;
         const int index = unit.isAlly ? allyIndex++ : enemyIndex++;
-        // 固定前后排。单人居中，双人占左右两个位置，阵亡后不补位。
-        float x = count == 1 ? 0.5f : 0.35f + 0.30f * index / (count - 1);
-        float y = unit.isAlly ? 0.25f : 0.46f;
-        if (allies == 2) {
-            // 双人横向分区。左侧上方给单张悬停预览，右侧给敌方意图。
-            x = unit.isAlly ? 0.155f + 0.26f * index
-                            : count == 1 ? 0.765f : 0.65f + 0.23f * index;
-            y = unit.isAlly ? 0.265f : 0.38f;
-        }
+        // 双方分居左右，给头顶意图和队友预览各留出位置。阵亡后其他棋子不移动。
+        const float x = unit.isAlly ? (allies == 1 ? 0.245f : 0.155f + 0.26f * index)
+                                   : (count == 1 ? 0.765f : 0.65f + 0.23f * index);
+        const float y = unit.isAlly ? 0.265f : 0.38f;
         auto* piece = UnitWidget::create(unit);
         piece->setPosition(getContentSize().width * x, getContentSize().height * y);
         piece->setScale(unit.isAlly ? 1.06f : 0.92f);
@@ -193,12 +188,23 @@ void BattleBoardView::playPlayerAction(sbire::TargetType target, const std::stri
     attacker->playSpin();
 }
 
-void BattleBoardView::playEnemyActions() {
-    // 当前规则中敌人以玩家为目标。刷新前读取本回合的意图。
-    auto* target = player();
-    if (!target) return;
+void BattleBoardView::playEnemyAction(const sbire::BattleEvent& event) {
     for (auto* piece : pieces_) {
-        if (!piece->isAlly() && piece->isAlive()) piece->playIntent(target->getPosition());
+        if (piece->id() != event.sourceId || piece->isAlly())
+            continue;
+        cocos2d::Vec2 sum = cocos2d::Vec2::ZERO;
+        int count = 0;
+        for (const auto& id : event.targets) {
+            if (auto* ally = player(id)) {
+                sum += ally->getPosition();
+                ++count;
+            }
+        }
+        if (count)
+            piece->playAttack(sum / static_cast<float>(count));
+        else
+            piece->playSpin();
+        return;
     }
 }
 

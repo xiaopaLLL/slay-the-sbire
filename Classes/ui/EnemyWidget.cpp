@@ -2,7 +2,7 @@
 // 文件：Classes/ui/EnemyWidget.cpp
 // 职责：敌人面板控件实现。
 // 说明：绘制单个敌人的名字/HP/状态/意图，目标选择时高亮并回传 enemy id。
-// 调用关系：被 BattleScene 创建；点击回调进入 BattleScene::onEnemyClicked。
+// 调用关系：只接受视图中的敌人信息，点击回传实例编号。
 // =============================================================================
 
 #include "ui/EnemyWidget.h"
@@ -11,14 +11,14 @@
 #include <string>
 #include <utility>
 
-#include "core/Enemy.h"
+#include "play/GameView.h"
 #include "ui/Bar.h"
 #include "ui/Theme.h"
 
 namespace sbireui {
 
 // 敌人面板工厂：绘制名字/HP/状态/意图，并绑定点击回调。
-EnemyWidget* EnemyWidget::create(const sbire::Enemy& enemy, float width, float height,
+EnemyWidget* EnemyWidget::create(const sbire::play::EnemyView& enemy, float width, float height,
                                  Callback onClick) {
     auto* widget = new (std::nothrow) EnemyWidget();
     if (widget && widget->initWith(enemy, width, height, std::move(onClick))) {
@@ -29,12 +29,12 @@ EnemyWidget* EnemyWidget::create(const sbire::Enemy& enemy, float width, float h
     return nullptr;
 }
 
-bool EnemyWidget::initWith(const sbire::Enemy& enemy, float width, float height, Callback onClick) {
+bool EnemyWidget::initWith(const sbire::play::EnemyView& enemy, float width, float height, Callback onClick) {
     if (!cocos2d::Node::init()) {
         return false;
     }
 
-    id_ = enemy.id();
+    id_ = enemy.instanceId;
     onClick_ = std::move(onClick);
     setContentSize(cocos2d::Size(width, height));
     setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
@@ -103,22 +103,20 @@ bool EnemyWidget::initWith(const sbire::Enemy& enemy, float width, float height,
 }
 
 // 刷新面板数据；死亡时显示“已倒下”，意图显示“—”。
-void EnemyWidget::refresh(const sbire::Enemy& enemy) {
-    id_ = enemy.id();
-    const bool alive = enemy.alive();
+void EnemyWidget::refresh(const sbire::play::EnemyView& enemy) {
+    id_ = enemy.instanceId;
+    const bool alive = enemy.hp > 0;
 
-    nameLabel_->setString(enemy.name() + (alive ? "" : "（已倒下）"));
+    nameLabel_->setString(enemy.name + (alive ? "" : "（已倒下）"));
     nameLabel_->setTextColor(alive ? kText : kMuted);
-    hpLabel_->setString("HP " + std::to_string(enemy.hp()) + "/" + std::to_string(enemy.maxHp()));
-    hpBar_->setRatio(enemy.maxHp() > 0
-                         ? static_cast<float>(enemy.hp()) / static_cast<float>(enemy.maxHp())
+    hpLabel_->setString("HP " + std::to_string(enemy.hp) + "/" + std::to_string(enemy.maxHp));
+    hpBar_->setRatio(enemy.maxHp > 0
+                         ? static_cast<float>(enemy.hp) / static_cast<float>(enemy.maxHp)
                          : 0.0f);
-    statusLabel_->setString("护盾 " + std::to_string(enemy.block()) + "   中毒 " +
-                            std::to_string(enemy.status(sbire::StatusType::Poison)) + "   力量 " +
-                            std::to_string(enemy.status(sbire::StatusType::Strength)));
-    intentLabel_->setString(alive ? "意图：" + enemy.intent().describe(
-                                                  enemy.status(sbire::StatusType::Strength))
-                                  : "—");
+    statusLabel_->setString("护盾 " + std::to_string(enemy.block) + "   中毒 " +
+                            std::to_string(enemy.poison) + "   力量 " +
+                            std::to_string(enemy.strength));
+    intentLabel_->setString(alive ? "意图：" + enemy.intent : "—");
     targetHint_->setVisible(targetable_ && alive);
 }
 

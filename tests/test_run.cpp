@@ -21,6 +21,7 @@
 #include "data/CharacterLibrary.h"
 #include "data/EnemyLibrary.h"
 #include "data/RelicLibrary.h"
+#include "play/LocalGamePort.h"
 #include "run/ActRunner.h"
 #include "run/BattleBuilder.h"
 #include "run/Encounter.h"
@@ -28,7 +29,20 @@
 #include "run/RunMap.h"
 #include "run/RunState.h"
 
+namespace sbire {
+// 测试在同一个地图节点换入可控的短战斗。产品代码只公开只读战况。
+struct GameSessionTestAccess {
+    static void start(GameSession& game, BattleSetup setup) {
+        game.activeBattle().start(std::move(setup));
+    }
+    static bool settle(GameSession& game) {
+        return game.settleBattle();
+    }
+};
+}  // namespace sbire
+
 namespace {
+using sbire::GameSessionTestAccess;
 
 int g_failures = 0;
 
@@ -88,8 +102,7 @@ void testCardLibrary() {
     const auto dancerPool = sbire::CardLibrary::rewardPool(sbire::CharacterId::AshDancer);
     const std::set<std::string> keeperSet(pool.begin(), pool.end());
     for (const auto& id : dancerPool) {
-        expect(keeperSet.count(id) == 0,
-               "keeper and dancer reward pools should not overlap");
+        expect(keeperSet.count(id) == 0, "keeper and dancer reward pools should not overlap");
         expect(sbire::CardLibrary::create(id) != nullptr,
                "every dancer reward card should be creatable");
     }
@@ -167,7 +180,8 @@ void testRunMap() {
     const int startId = map.startNodeId();
     expect(startId >= 0, "start node should exist");
     auto first = map.available();
-    expect(first.size() == 1 && first.front() == startId, "only the start node is initially available");
+    expect(first.size() == 1 && first.front() == startId,
+           "only the start node is initially available");
 
     map.enter(startId);
     auto branches = map.available();
@@ -187,13 +201,13 @@ void testRunMap() {
     expect(map.available().empty(), "no nodes after boss");
 
     sbire::RunMap again = sbire::RunMap::generate(42);
-    expect(again.nodes().size() == map.nodes().size(), "same seed should generate the same node count");
+    expect(again.nodes().size() == map.nodes().size(),
+           "same seed should generate the same node count");
     bool same = again.nodes().size() == map.nodes().size();
     for (std::size_t i = 0; same && i < again.nodes().size(); ++i) {
         const auto& a = again.nodes()[i];
         const auto& b = map.nodes()[i];
-        same = a.row == b.row && a.column == b.column && a.type == b.type &&
-               a.next == b.next;
+        same = a.row == b.row && a.column == b.column && a.type == b.type && a.next == b.next;
     }
     expect(same, "same seed should generate the same topology and types");
 
@@ -252,16 +266,13 @@ void testEncounters() {
     for (int row = 1; row <= 15; ++row) {
         for (int sample = 0; sample < 20; ++sample) {
             sbire::Rng sampleRng(static_cast<std::uint32_t>(row * 100 + sample));
-            const auto encounter =
-                sbire::rollEncounter(sbire::NodeType::Battle, row, sampleRng);
-            const bool allowed =
-                row <= 4
-                    ? (encounter.difficulty == sbire::DifficultyTag::Easy ||
-                       encounter.difficulty == sbire::DifficultyTag::Normal)
-                    : row <= 9
-                          ? (encounter.difficulty == sbire::DifficultyTag::Normal ||
-                             encounter.difficulty == sbire::DifficultyTag::Hard)
-                          : encounter.difficulty == sbire::DifficultyTag::Hard;
+            const auto encounter = sbire::rollEncounter(sbire::NodeType::Battle, row, sampleRng);
+            const bool allowed = row <= 4 ? (encounter.difficulty == sbire::DifficultyTag::Easy ||
+                                             encounter.difficulty == sbire::DifficultyTag::Normal)
+                                 : row <= 9
+                                     ? (encounter.difficulty == sbire::DifficultyTag::Normal ||
+                                        encounter.difficulty == sbire::DifficultyTag::Hard)
+                                     : encounter.difficulty == sbire::DifficultyTag::Hard;
             expect(allowed, "row " + std::to_string(row) + " stays in its difficulty band");
             expect(!encounter.enemies.empty(), "normal encounter always has enemies");
         }
@@ -305,8 +316,7 @@ void testBattleSetup() {
     expect(setup.deck.size() == run.deck().size(), "setup copies the deck");
     expect(setup.enemies.size() == 2, "setup creates both enemies");
     expect(setup.enemies[0] && setup.enemies[0]->name() == "灰烬狼", "setup first enemy name");
-    expect(setup.enemies[1] && setup.enemies[1]->name() == "腐化藤蔓",
-           "setup second enemy name");
+    expect(setup.enemies[1] && setup.enemies[1]->name() == "腐化藤蔓", "setup second enemy name");
     expect(setup.enemies[0]->id() != setup.enemies[1]->id(), "enemy ids must be unique");
     expect(setup.relics.size() == run.relics().size(), "setup copies relics");
 }
@@ -359,11 +369,12 @@ void testRunStateAcrossBattles() {
     setup.deck = {sbire::CardLibrary::create("strike")};
     sbire::BattleEngine battle;
     battle.start(std::move(setup));
-    expect(battle.endTurn().ok, "let the wolf attack");
-    expect(!run.settleBattle(3, battle.state()) && run.hp() == 50, "no writeback during player turn");
-    expect(battle.playCard(0, "enemy_0").ok, "play the finishing strike");
-    battle.resolveNextCard();
-    expect(run.settleBattle(3, battle.state()) && run.hp() == 48, "write back remaining hp on victory");
+    expect(battle.setEnded(0, true).ok, "let the wolf attack");
+    expect(!run.settleBattle(3, battle.state()) && run.hp() == 50,
+           "no writeback during player turn");
+    expect(battle.playCard(0, 0, "enemy_0").ok, "play the finishing strike");
+    expect(run.settleBattle(3, battle.state()) && run.hp() == 48,
+           "write back remaining hp on victory");
     expect(run.addCard("heavy_strike"), "claim the card reward");
     expect(run.addRelic("ash_charm"), "claim the relic reward");
     expect(!run.addRelic("ash_charm"), "a duplicate charm should have no effect");
@@ -387,7 +398,7 @@ void testRunStateAcrossBattles() {
     expect(state.deck().totalSize() == static_cast<int>(initialDeck.size()) + 1,
            "the next battle includes the reward card");
     // 空过一轮，灰烬狼攻击 7，余烬灯给的 5 点护盾先抵扣。
-    expect(engine.endTurn().ok, "the wolf should get a turn");
+    expect(engine.setEnded(0, true).ok, "the wolf should get a turn");
     expect(state.player().hp() == 54 && run.hp() == 56,
            "damage changes only the combat actor until the caller writes hp back");
 
@@ -414,14 +425,15 @@ bool winBattle(GameSession& session) {
     fight.enemies.push_back({"ash_wolf", -38, 0});
     auto setup = sbire::makeBattleSetup(session.run(), fight, 42);
     setup.deck = {sbire::CardLibrary::create("strike")};
-    auto& engine = session.battle();
-    engine.start(std::move(setup));
-    // 先受一次伤，保证接下来能检测到实际的生命写回和营火恢复。
-    if (!engine.endTurn().ok || !engine.playCard(0, "enemy_0").ok) {
+    GameSessionTestAccess::start(session, std::move(setup));
+    const auto& engine = session.battle();
+    // 先受一次伤，再通过正式操作入口出牌及结算。
+    if (!session.submit(0, sbire::EndTurn{}).ok)
         return false;
-    }
-    engine.flushPlayQueue();
-    return session.settleBattle() && engine.state().phase() == sbire::BattlePhase::Victory;
+    const auto token = engine.state().deck().tokenAt(0, 0);
+    if (!session.submit(0, sbire::PlayCard{token, "enemy_0"}).ok)
+        return false;
+    return engine.state().phase() == sbire::BattlePhase::Victory;
 }
 
 // 从目标反向沿父边选一条路。只完成途经的房间，抵达目标后保留待操作阶段。
@@ -468,8 +480,8 @@ bool reach(GameSession& session, NodeType type) {
 // 路线可达并不代表现在能走。校验失败也不应重抽候选或清空战斗。
 void testSessionGuards() {
     GameSession s(CharacterId::LanternKeeper, 42);
-    expect(!s.rest() && !s.leaveRoom() && !s.claimCard("strike") &&
-               !s.claimRelic("ash_charm") && !s.skipCardReward() && !s.settleBattle(),
+    expect(!s.rest() && !s.leaveRoom() && !s.claimCard("strike") && !s.claimRelic("ash_charm") &&
+               !s.skipCardReward() && !GameSessionTestAccess::settle(s),
            "map rejects all room-only commands");
     expect(!s.enterNode(s.map().bossNodeId()), "cannot skip the route");
     if (!reach(s, NodeType::Battle) || s.map().available().empty()) {
@@ -481,7 +493,8 @@ void testSessionGuards() {
     auto* engine = &s.battle();
     expect(!s.enterNode(next) && s.map().currentNode() == current && &s.battle() == engine,
            "unfinished battle keeps its engine and node");
-    expect(!s.settleBattle() && !s.rest() && !s.claimCard("strike"), "battle still active");
+    expect(!GameSessionTestAccess::settle(s) && !s.rest() && !s.claimCard("strike"),
+           "battle still active");
     if (!winBattle(s)) {
         expect(false, "finish normal battle");
         return;
@@ -491,7 +504,7 @@ void testSessionGuards() {
                s.run().hp() == s.battle().state().player().hp() && s.run().battlesWon() == 1,
            "win writes back hp once before rewards");
     // strike 是已知的初始牌，当前不在奖励池内，单凭工厂能造出它不能通过校验。
-    expect(!s.enterNode(next) && !s.settleBattle() && !s.claimCard("strike") &&
+    expect(!s.enterNode(next) && !GameSessionTestAccess::settle(s) && !s.claimCard("strike") &&
                !s.claimRelic("ash_charm") && !s.leaveRoom() && s.cardRewards() == choices,
            "invalid commands leave reward choices unchanged");
     if (!choices.empty()) {
@@ -501,7 +514,8 @@ void testSessionGuards() {
     }
     // 第二场使用真实组装结果，核对刚领取的牌和生命都能跨场继承。
     expect(s.enterNode(next) && s.hasBattle() && s.battle().state().deck().totalSize() == 11 &&
-               s.battle().state().player().hp() == s.run().hp(), "real next battle uses rewards");
+               s.battle().state().player().hp() == s.run().hp(),
+           "real next battle uses rewards");
     expect(winBattle(s), "second battle can settle");
     s.startNewRun(CharacterId::LanternKeeper, 42);
     expect(s.phase() == RunPhase::Map && !s.hasBattle() && s.cardRewards().empty() &&
@@ -530,13 +544,16 @@ void testSessionRooms() {
         // 还没拥有的合法遗物也必须在本次候选内，防止只靠 RunState 的去重通过测试。
         const auto all = sbire::allRelicIds();
         const auto outside = std::find_if(all.begin(), all.end(), [&](const auto& id) {
-            return !s.run().hasRelic(id) && std::find(relics.begin(), relics.end(), id) == relics.end();
+            return !s.run().hasRelic(id) &&
+                   std::find(relics.begin(), relics.end(), id) == relics.end();
         });
         expect(outside != all.end() && !s.claimRelic(*outside) && !s.run().hasRelic(*outside) &&
-                   s.relicRewards() == relics, "reject unowned relic outside this offer");
+                   s.relicRewards() == relics,
+               "reject unowned relic outside this offer");
         expect(s.claimRelic(relics.back()) && s.run().hasRelic(relics.back()) &&
                    !s.claimRelic(relics.front()) && s.phase() == RunPhase::Map &&
-                   s.relicRewards().empty() && !s.settleBattle(), "consume one elite relic");
+                   s.relicRewards().empty() && !GameSessionTestAccess::settle(s),
+               "consume one elite relic");
 
         s.startNewRun(CharacterId::LanternKeeper, 42);
         if (!reach(s, NodeType::Treasure) || s.relicRewards().empty()) {
@@ -562,12 +579,12 @@ void testSessionRooms() {
     }
     const int hp = camp.run().hp();
     const int preview = camp.restHealAmount();
-    expect(preview > 0 && camp.rest() && camp.run().hp() == hp + preview &&
-               !camp.rest() && !camp.leaveRoom() && camp.restHealAmount() == 0,
+    expect(preview > 0 && camp.rest() && camp.run().hp() == hp + preview && !camp.rest() &&
+               !camp.leaveRoom() && camp.restHealAmount() == 0,
            "camp preview and one-time heal agree");
     camp.startNewRun(CharacterId::LanternKeeper, 42);
-    expect(reach(camp, NodeType::Rest) && camp.leaveRoom() && !camp.rest() &&
-               camp.run().hp() == hp, "leave camp without healing");
+    expect(reach(camp, NodeType::Rest) && camp.leaveRoom() && !camp.rest() && camp.run().hp() == hp,
+           "leave camp without healing");
 }
 
 // 真实战败和首领胜利都要停在终局。仅进入首领节点不能提前通关。
@@ -578,16 +595,18 @@ void testSessionEndings() {
         return;
     }
     for (int i = 0; i < 50 && !s.battle().finished(); ++i) {
-        s.battle().endTurn();
+        s.submit(0, sbire::EndTurn{});
     }
-    expect(s.settleBattle() && s.phase() == RunPhase::Defeat && !s.settleBattle() &&
-               !s.rest() && !s.claimRelic("ash_charm") && s.run().hp() == 0 &&
-               !s.enterNode(s.map().available().front()), "death cannot be undone by room commands");
+    expect(s.phase() == RunPhase::Defeat && !GameSessionTestAccess::settle(s) && !s.rest() &&
+               !s.claimRelic("ash_charm") && s.run().hp() == 0 &&
+               !s.enterNode(s.map().available().front()),
+           "death cannot be undone by room commands");
     s.startNewRun(CharacterId::LanternKeeper, 42);
-    expect(reach(s, NodeType::Boss) && s.map().bossVisited() && !s.bossDefeated() &&
-               winBattle(s) && s.phase() == RunPhase::Victory && s.bossDefeated() &&
-               !s.settleBattle() && !s.skipCardReward() && s.cardRewards().empty() &&
-               s.relicRewards().empty(), "boss win ends run without rewards");
+    expect(reach(s, NodeType::Boss) && s.map().bossVisited() && !s.bossDefeated() && winBattle(s) &&
+               s.phase() == RunPhase::Victory && s.bossDefeated() &&
+               !GameSessionTestAccess::settle(s) && !s.skipCardReward() &&
+               s.cardRewards().empty() && s.relicRewards().empty(),
+           "boss win ends run without rewards");
 }
 
 // 单独测试正式开战入口，空列表、全错和部分缺失的模板都不能创建残缺战斗。
@@ -603,9 +622,162 @@ void testInvalidEncounters() {
 }
 
 // 控制台可独立运行，不能覆盖图形版正在进行的会话。输入结束也要正常退出。
+// 图形入口与真实战斗一起跑，不要求创建窗口。
+void testLocalPort() {
+    using namespace sbire;
+    using namespace sbire::play;
+    LocalGamePort local(CharacterId::LanternKeeper, 42);
+    IGamePort& port = local;
+    auto submit = [&](GameAction action) { return port.submit(action) == Receipt::Accepted; };
+    const auto& v = port.view();
+    expect(!v.team() && v.node == -1 && v.available.size() == 1, "one local seat");
+    expect(!submit(Rest{0}) && !submit(ChooseNode{-1}) && v.revision == 1,
+           "rejected commands do not move the map");
+    expect(submit(ChooseNode{v.available.at(0)}) && submit(ChooseNode{v.available.at(0)}) &&
+               v.stage == Stage::Battle && v.route.size() == 2,
+           "local start and battle through shared actions");
+    BattlePlayback playback;
+    playback.start(v);
+    const auto initial = v;
+    std::vector<int> tokens;
+    int cost = 0;
+    for (const auto& h : initial.hand) {
+        const auto* card = CardLibrary::info(h.id);
+        if (!card->affordable(v.me().energy))
+            continue;
+        const auto target = card->target == TargetType::Enemy ? "enemy_0" : "";
+        expect(submit(PlayCard{h.token, target}), "accept current token");
+        expect(!submit(PlayCard{h.token, target}), "reject replay without a new step");
+        tokens.push_back(h.token);
+        cost += card->cost;
+        if (tokens.size() == 2)
+            break;
+    }
+    expect(v.me().energy == initial.me().energy - cost && v.me().played == 2 &&
+               playback.displayed().me().played == 0,
+           "input advances independently of playback");
+    expect(submit(EndTurn{}) && v.turn == initial.turn + 1, "turn does not wait for drawing");
+    const auto update = port.poll();
+    expect(update.steps.size() == 3 && port.poll().steps.empty(), "drain once");
+    if (update.steps.size() != 3 || tokens.size() != 2)
+        return;
+    for (int i = 0; i < 3; ++i) {
+        const auto& step = update.steps[i];
+        expect(step.seq == initial.revision + i + 1 && !step.newLogLines.empty(),
+               "ordered versions and incremental log");
+        if (i < 2)
+            expect(step.card() && step.card()->handToken == tokens[i],
+                   "fly the exact card that was drawn");
+        else
+            expect(!step.card() && step.events.front().kind == BattleEventKind::Enemy,
+                   "enemy turn follows both cards");
+        expect(playback.push(step) && !playback.push(step), "ignore duplicate playback");
+    }
+    // 模拟客机在一次 poll 内依次收到载入完成与对方首张牌。
+    auto loading = initial;
+    loading.stage = Stage::Loading;
+    loading.turn = 0;
+    --loading.revision;
+    BattlePlayback joined;
+    joined.start(loading);
+    expect(joined.push(update.steps.front()) && joined.displayed().stage == Stage::Battle &&
+               joined.displayed().turn == initial.turn && joined.displayed().me().played == 0,
+           "loading barrier and first card may arrive in the same poll");
+    auto stale = update.steps.back();
+    ++stale.seq;
+    ++stale.node;
+    expect(!playback.push(stale) && !playback.push(update.steps.front()),
+           "wrong node or older step cannot re-enter");
+    expect(playback.displayed().log == initial.log, "no future combat log visible");
+    playback.advance();
+    expect(playback.displayed().me().played == 1 && playback.displayed().turn == initial.turn,
+           "first card presented alone");
+    playback.advance();
+    expect(playback.displayed().me().played == 2 && playback.displayed().turn == initial.turn,
+           "second card precedes enemy turn");
+    playback.advance();
+    playback.advance();
+    expect(playback.displayed().turn == v.turn && playback.displayed().log == v.log &&
+               playback.waiting().empty() && !playback.push(update.steps.back()),
+           "empty and repeated advances are harmless");
+    while (v.stage == Stage::Battle && v.turn < 100) {
+        if (!submit(EndTurn{}))
+            break;
+        const auto last = port.poll();
+        if (terminal(v.stage))
+            expect(last.steps.size() == 1 && last.steps.front().viewAfter.players[0].hp == 0 &&
+                       !last.steps.front().viewAfter.enemies.empty() && v.enemies.empty(),
+                   "show final combat board even after entering result");
+    }
+    expect(v.stage == Stage::Defeat && v.me().hp == 0 && !submit(EndTurn{}),
+           "local port settles defeat without owner intervention");
+}
+
+void testSharedRooms() {
+    using namespace sbire;
+    rooms::Party team(2);
+    team[0].setHp(40);
+    team[1].setHp(25);
+    Picks picks;
+    picks.bySeat[0] = 0;
+    picks.bySeat[1] = 0;
+    std::string notice;
+    rooms::rest(team, picks, notice);
+    expect(team[0].hp() == team[0].maxHp() && team[1].hp() == 25,
+           "two players may heal the same target and cannot overheal");
+    picks.bySeat[0] = -1;
+    picks.bySeat[1] = 1;
+    const auto preview = team[1].restHealAmount();
+    rooms::rest(team, picks, notice);
+    expect(team[1].hp() == 25 + preview, "skip and heal use the same preview");
+
+    // 乙的无效内容故意安排在甲已成功加牌、抽取精英遗物之后。
+    CardRoom cards;
+    cards.offers[0] = {"strike"};
+    cards.offers[1] = {"missing_card"};
+    cards.picks.bySeat = {0, 0};
+    rooms::RewardRngs rewards{Rng(1), Rng(2)};
+    auto saved = rewards;
+    const auto deck = team[0].deck(), relics = team[0].relics();
+    const auto prior = notice;
+    expect(!rooms::awardCards(team, cards, true, rewards, notice) && team[0].deck() == deck &&
+               team[0].relics() == relics && rewards[0].engine() == saved[0].engine() &&
+               notice == prior,
+           "no partial rewards, message or RNG advancement on second-seat failure");
+    TreasureRoom chest;
+    chest.pool = {"missing_relic", "missing_relic"};
+    chest.picks.bySeat = {0, 0};
+    Rng draws(123);
+    auto savedDraws = draws;
+    expect(!rooms::awardTreasure(team, chest, draws, notice) && team[0].relics() == relics &&
+               draws.engine() == savedDraws.engine() && notice == prior,
+           "failed collision does not consume the shared draw");
+    chest.pool = rooms::offerRelics(team, 1, draws);
+    const auto total = team[0].relics().size() + team[1].relics().size();
+    expect(rooms::awardTreasure(team, chest, draws, notice) &&
+               team[0].relics().size() + team[1].relics().size() == total + 1,
+           "single shared relic is granted to exactly one owner");
+
+    GameSession game(CharacterId::LanternKeeper, CharacterId::AshDancer, 1);
+    const int node = game.map().available().front();
+    expect(!game.submit(-1, ChooseNode{node}).ok && !game.submit(2, ChooseNode{node}).ok &&
+               game.submit(0, ChooseNode{node}).ok && !game.submit(0, ChooseNode{node}).ok &&
+               !game.submit(1, ChooseNode{-1}).ok && game.map().route().size() == 1 &&
+               game.selection(0) == node && !game.selection(1),
+           "one confirmed vote survives rejection");
+    expect(game.submit(1, ChooseNode{node}).ok && !game.selection(0) && !game.selection(1) &&
+               game.map().route().back() == node,
+           "switching rooms discards all votes");
+    const auto a = play::makeView(game, 0);
+    const auto b = play::makeView(game, 1);
+    expect(a.hand.size() == b.hand.size() && a.other().draw == 0 && b.other().draw == 0 &&
+               a.hand.front().token != b.hand.front().token &&
+               !game.submit(0, PlayCard{b.hand.front().token, "enemy_0"}).ok,
+           "seat-specific projection and action validation");
+}
+
 void testConsoleIsolation() {
-    auto& gui = GameSession::instance();
-    gui.startNewRun(CharacterId::LanternKeeper, 42);
+    GameSession gui(CharacterId::LanternKeeper, 42);
     expect(reach(gui, NodeType::Battle), "GUI session active");
     const int node = gui.map().currentNode();
     std::istringstream in;
@@ -619,7 +791,8 @@ void testConsoleIsolation() {
                log.str().find(cleared ? "通关！" : "[失败]") != std::string::npos,
            "automatic run reaches a normal ending");
     expect(gui.phase() == RunPhase::Battle && gui.map().currentNode() == node &&
-               gui.run().battlesWon() == 0, "CLI does not touch singleton");
+               gui.run().battlesWon() == 0,
+           "CLI does not touch another active session");
 }
 
 }  // namespace
@@ -639,6 +812,8 @@ int main() {
     testSessionRooms();
     testSessionEndings();
     testInvalidEncounters();
+    testLocalPort();
+    testSharedRooms();
     testConsoleIsolation();
 
     if (g_failures == 0) {

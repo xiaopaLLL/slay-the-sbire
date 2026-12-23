@@ -1,18 +1,18 @@
 #include "scenes/CoopScene.h"
 
+#include <algorithm>
 #include <random>
 
-#include "core/Relic.h"
 #include "data/CharacterLibrary.h"
 #include "data/RelicLibrary.h"
+#include "scenes/GameScene.h"
 #include "scenes/MainMenuScene.h"
-#include "ui/CoopBattleView.h"
-#include "ui/CoopWidgets.h"
+#include "ui/GameWidgets.h"
 #include "ui/UIEditBox/UIEditBox.h"
 
 USING_NS_CC;
 using namespace sbireui;
-using namespace sbireui::coopui;
+using namespace sbireui::widgets;
 using sbire::coop::Op;
 using sbire::coop::Stage;
 using sbire::net::Link;
@@ -90,10 +90,7 @@ bool CoopScene::init() {
     addBackground(this);
     content_ = Node::create();
     addChild(content_);
-    peer_.onBattleEvent = [this](const View& v) {
-        if (battle_)
-            battle_->playConfirmed(v);
-    };
+    peer_ = std::make_unique<sbire::net::CoopPeer>();
     update(0);
     scheduleUpdate();
     return true;
@@ -101,102 +98,57 @@ bool CoopScene::init() {
 
 void CoopScene::onExit() {
     unscheduleUpdate();
-    peer_.leave();
+    peer_.reset();
     Scene::onExit();
 }
 
 void CoopScene::update(float) {
     if (leaving_)
         return;
-    peer_.update();
-    const auto& v = peer_.view();
-    const Link current = peer_.link();
+    peer_->poll();
+    const auto& v = peer_->view();
+    const Link current = peer_->link();
     const bool changed = link_ != current || revision_ != v.revision ||
-                         pending_ != peer_.pending() || message_ != peer_.message();
-    const bool fighting =
-        current == Link::Active && (v.stage == Stage::Battle || v.stage == Stage::Loading);
-    if (current == Link::Active && v.stage != Stage::Lobby)
-        inRun_ = true;
-    if (confirmation_ && current != Link::Active) {
-        confirmation_->removeFromParent();
-        confirmation_ = nullptr;
+                         pending_ != peer_->pending() || message_ != peer_->message();
+    if (current == Link::Active && v.stage != Stage::Lobby) {
+        leaving_ = true;
+        Director::getInstance()->replaceScene(GameScene::create(std::move(peer_)));
+        return;
     }
-
-    // 所有换页放在帧更新中执行，避免在输入回调中移除当前控件。
     link_ = current;
     revision_ = v.revision;
-    if (v.step != step_)
-        reportPage_ = -1;
-    step_ = v.step;
-    turn_ = v.turn;
-    pending_ = peer_.pending();
-    message_ = peer_.message();
-    if (fighting && battle_) {
-        // 悬停单独同步，不会提升游戏版本号。
-        battle_->refresh(v, pending_, message_);
-        if (v.stage == Stage::Loading && !v.me().ready && !pending_) {
-            // 首帧已经构建完棋盘和本人手牌。两边分别确认，才能开放这一场。
-            peer_.submit({Op::Loaded});
-        }
-    } else if (changed) {
+    pending_ = peer_->pending();
+    message_ = peer_->message();
+    if (changed)
         rebuild();
-    }
 }
 
 void CoopScene::send(sbire::coop::Action action) {
-    if (leaving_ || confirmation_ || peer_.link() != Link::Active)
-        return;
-    const auto& v = peer_.view();
-    // 画面切换之前的第二次点击不能成为新阶段的一次操作。
-    if (v.step != step_ || v.turn != turn_)
-        return;
-    peer_.submit(action);
+    if (!leaving_ && peer_->link() == Link::Active && peer_->view().stage == Stage::Lobby)
+        peer_->submit(action);
 }
 
 void CoopScene::rebuild() {
     content_->removeAllChildren();
-    battle_ = nullptr;
-    const auto& v = peer_.view();
-    if (link_ == Link::Closed && inRun_) {
-        addTitle(content_, "本局中断", 460);
-        line(content_, 640, 385, message_, 21, kText, 1060);
-        line(content_, 640, 335, "本局不计胜负。请回到主菜单，重新创建房间。", 18, kMuted);
-        button(content_, 640, 240, 232, "返回主菜单", [this] { returnToMenu(); });
-    } else if (link_ == Link::Joining) {
+    if (link_ == Link::Joining) {
         addTitle(content_, "正在加入房间", 442);
         line(content_, 640, 370, address_ + "  ·  " + joinForm_.port, 24);
-        button(content_, 640, 264, 200, "取消连接", [this] { peer_.leave(); }, kMuted);
+        button(content_, 640, 264, 200, "取消连接", [this] { peer_->leave(); }, kMuted);
     } else if (link_ == Link::Idle || link_ == Link::Closed) {
         if (entry_ == Entry::Choose)
             showEntry();
         else
             showConnect();
-    } else if (v.stage == Stage::Lobby) {
-        showLobby(v);
-    } else if (v.stage == Stage::Loading || v.stage == Stage::Battle) {
-        battle_ = CoopBattleView::create();
-        battle_->submit = [this](sbire::coop::Action a) { send(a); };
-        battle_->leave = [this] { requestLeave(); };
-        content_->addChild(battle_);
-        battle_->refresh(v, pending_, message_);
-    } else if (reportPage_ >= 0 && (v.stage == Stage::Reward || sbire::coop::terminal(v.stage))) {
-        showReport(v);
-    } else if (sbire::coop::terminal(v.stage)) {
-        showResult(v);
     } else {
-        showHeader(v);
-        if (v.stage == Stage::Map)
-            showMap(v);
-        else
-            showChoices(v);
+        showLobby(peer_->view());
     }
 }
 
 void CoopScene::selectEntry(Entry entry) {
-    if (leaving_ || (peer_.link() != Link::Idle && peer_.link() != Link::Closed))
+    if (leaving_ || (peer_->link() != Link::Idle && peer_->link() != Link::Closed))
         return;
     if (entry == Entry::Choose)
-        peer_.leave();  // 清除上一次连接失败的提示，保留两份表单。
+        peer_->leave();  // 清除上一次连接失败的提示，保留两份表单。
     entry_ = entry;
     revision_ = -1;  // 下一帧再移除当前菜单，避免在点击回调中销毁控件。
 }
@@ -256,7 +208,7 @@ void CoopScene::showConnect() {
         kMuted, 38, 17);
     auto connect = [this, host, form, save, feedback] {
         if (leaving_ || entry_ == Entry::Choose ||
-            (peer_.link() != Link::Idle && peer_.link() != Link::Closed))
+            (peer_->link() != Link::Idle && peer_->link() != Link::Closed))
             return;
         save();
         feedback->setTextColor(kDanger);
@@ -270,20 +222,20 @@ void CoopScene::showConnect() {
             return;
         }
         if (host)
-            peer_.host(form->nickname, number, std::random_device{}());
+            peer_->host(form->nickname, number, std::random_device{}());
         else
-            peer_.join(form->nickname, address_, number);
-        feedback->setString(peer_.message());
+            peer_->join(form->nickname, address_, number);
+        feedback->setString(peer_->message());
     };
     button(content_, 640, portY - 116, 360, host ? "确认创建" : "确认加入", connect, color, 48, 20);
 }
 
 void CoopScene::showLobby(const View& v) {
     auto* root = content_;
-    button(root, 100, 673, 150, "离开房间", [this] { requestLeave(); }, kMuted, 38, 17);
+    button(root, 100, 673, 150, "离开房间", [this] { returnToMenu(); }, kMuted, 38, 17);
     addTitle(root, "等待集结", 660);
-    const auto address = v.self == 0 ? peer_.localAddresses() : address_;
-    line(root, 640, 604, "房主地址  " + address + "     端口  " + to_string(peer_.port()), 20,
+    const auto address = v.self == 0 ? peer_->localAddresses() : address_;
+    line(root, 640, 604, "房主地址  " + address + "     端口  " + to_string(peer_->port()), 20,
          kBlock, 1140);
     line(root, 640, 569, "双方可选择同一角色。换角色会取消本人的准备。", 17, kMuted);
 
@@ -311,10 +263,14 @@ void CoopScene::showLobby(const View& v) {
         line(root, x + 62, 400, "初始遗物  " + sbire::relicName(role.startingRelic), 17, kBlock);
         paragraph(root, x + 62, 345, 343, role.mechanicText, 16);
     }
-    for (int role = 0; role < 2; ++role) {
+    const auto& characters = sbire::allCharacters();
+    const float spacing = std::min(282.0f, 1160.0f / static_cast<float>(characters.size()));
+    for (std::size_t i = 0; i < characters.size(); ++i) {
+        const auto role = static_cast<int>(characters[i].id);
+        const float x = 640.0f + (static_cast<float>(i) - (characters.size() - 1) * 0.5f) * spacing;
         const bool selected = v.me().role == role;
         std::string name = roleName(role) + (selected ? " · 已选" : "");
-        button(root, role == 0 ? 499.0f : 781.0f, 235, 255, name,
+        button(root, x, 235, spacing - 27, name,
                selected || pending_ ? Click{} : Click([this, role] { send({Op::Select, role}); }),
                kText);
     }
@@ -328,32 +284,6 @@ void CoopScene::showLobby(const View& v) {
            canStart ? Click([this] { send({Op::Start}); }) : Click{});
     line(root, 640, 103, pending_ ? "等待房主确认" : message_, 17, kDanger, 1120);
     line(root, 640, 53, "需要持续在线，途中退出将结束双方的冒险。本局不能断线续玩。", 17, kMuted);
-}
-
-void CoopScene::requestLeave() {
-    if (leaving_ || confirmation_)
-        return;
-    if (!inRun_ || link_ != Link::Active) {
-        returnToMenu();
-        return;
-    }
-    if (battle_)
-        battle_->clearHover();
-    confirmation_ = Node::create();
-    addChild(confirmation_, 100);
-    panel(confirmation_, 640, 360, 1280, 720, Color4B(8, 6, 14, 207));
-    auto* swallow = EventListenerTouchOneByOne::create();
-    swallow->setSwallowTouches(true);
-    swallow->onTouchBegan = [](Touch*, Event*) { return true; };
-    getEventDispatcher()->addEventListenerWithSceneGraphPriority(swallow, confirmation_);
-    panel(confirmation_, 640, 360, 650, 238);
-    line(confirmation_, 640, 430, "确认退出本局？", 26, kAccent);
-    line(confirmation_, 640, 370, "离开后两人的冒险都会中断，无法继续本局。", 19);
-    button(confirmation_, 509, 295, 209, "继续游戏", [this] {
-        confirmation_->removeFromParent();
-        confirmation_ = nullptr;
-    });
-    button(confirmation_, 771, 295, 209, "退出本局", [this] { returnToMenu(); }, kDanger);
 }
 
 void CoopScene::returnToMenu() {

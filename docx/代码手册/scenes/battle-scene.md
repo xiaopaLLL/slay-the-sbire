@@ -1,5 +1,7 @@
 # BattleScene｜从点一张牌到下一次操作
 
+> **版本说明**　下面涉及 `BattleScene`、`CardPlayQueue` 和动画回调推进结算的段落记录了旧实现。当前单机与联机共用 `BattleEngine::playCard`，页面读取 `CardInfo`，按 `BattleStep` 播放结果。参阅[现行架构](../../../docs/联机/10-单机与联机共用架构.md)。
+
 [场景导读](README.md) · [界面与控件](../ui/README.md) · [规则队列](../core/card-play-queue.md) · [引擎判定](../core/battle-engine.md) · [源码](../../../Classes/scenes/BattleScene.cpp)
 
 **一次成功的点击会先扣能量、移走手牌。牌飞到中央时才执行效果。** 在飞入与飞出之间读取引擎，可能看到一张仍在屏幕上的牌已经进入弃牌堆。这是排查牌数、伤害和动画不同步时最有用的断点。

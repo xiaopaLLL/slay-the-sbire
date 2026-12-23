@@ -1,5 +1,7 @@
 # BattleEngine 模块
 
+> **版本说明**　下面涉及 `BattleScene`、`CardPlayQueue` 和动画回调推进结算的段落记录了旧实现。当前单机与联机共用 `BattleEngine::playCard`，页面读取 `CardInfo`，按 `BattleStep` 播放结果。参阅[现行架构](../../../docs/联机/10-单机与联机共用架构.md)。
+
 [core 入门](README.md) · [手册目录](../README.md#按模块找文档)
 
 从地图进入战斗、场景何时推进队列、战后如何写回，见 [GameSession 与战斗场景](../run/game-session.md)。

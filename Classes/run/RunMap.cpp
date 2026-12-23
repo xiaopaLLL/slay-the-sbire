@@ -589,7 +589,7 @@ std::vector<int> RunMap::available() const {
         return result;
     }
 
-    if (current_ < 0) {
+    if (currentNode() < 0) {
         const int start = startNodeId();
         if (start >= 0 && !nodes_[static_cast<std::size_t>(start)].visited) {
             result.push_back(start);
@@ -597,7 +597,7 @@ std::vector<int> RunMap::available() const {
         return result;
     }
 
-    for (int id : node(current_).next) {
+    for (int id : node(currentNode()).next) {
         if (id >= 0 && id < static_cast<int>(nodes_.size()) &&
             !nodes_[static_cast<std::size_t>(id)].visited) {
             result.push_back(id);
@@ -615,7 +615,7 @@ void RunMap::enter(int id) {
     if (!canEnter(id)) {
         return;
     }
-    current_ = id;
+    route_.push_back(id);
     nodes_[static_cast<std::size_t>(id)].visited = true;
 }
 

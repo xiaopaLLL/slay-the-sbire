@@ -19,6 +19,8 @@ $serverLog = Join-Path $logs "host.log"
 $clientLog = Join-Path $logs "guest.log"
 $server = Start-Process -WindowStyle Hidden -FilePath $exe -ArgumentList @("--host", 0, $HostRole, $Seed) -PassThru -RedirectStandardOutput $serverLog -RedirectStandardError "$serverLog.err"
 try {
+    # Windows PowerShell 5.1 needs a retained process handle to read ExitCode after exit.
+    $null = $server.Handle
     $port = 0
     for ($i = 0; $i -lt 150 -and !$server.HasExited; $i++) {
         Start-Sleep -Milliseconds 40
@@ -29,9 +31,10 @@ try {
     }
     if (!$port) { throw "No listening port. Check $serverLog.err" }
     & $exe --guest $port $GuestRole 127.0.0.1 > $clientLog 2> "$clientLog.err"
-    if ($LASTEXITCODE -ne 0 -or !$server.WaitForExit(10000) -or $server.ExitCode -ne 0) {
-        throw "A peer failed. Check $logs"
-    }
+    if ($LASTEXITCODE -ne 0) { throw "Guest exited with code $LASTEXITCODE. Check $logs" }
+    if (!$server.WaitForExit(10000)) { throw "Host timed out. Check $logs" }
+    $server.WaitForExit()  # Drain redirected output before comparing the chapter logs.
+    if ($server.ExitCode -ne 0) { throw "Host exited with code $($server.ExitCode). Check $logs" }
     $results = foreach ($path in @($serverLog, $clientLog)) {
         $lines = Get-Content -LiteralPath $path
         $played = $lines -match '^PLAYED [1-9]\d*$'

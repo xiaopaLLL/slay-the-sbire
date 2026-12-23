@@ -3,7 +3,7 @@
 #include <string>
 
 namespace sbire {
-class Card;
+struct CardInfo;
 }
 
 namespace sbireui {
@@ -25,10 +25,10 @@ public:
     void shutdown();
 
     // 按当前纹理包解析并播放卡牌结算音效；缺失或静音时安全忽略。
-    int playCardSfx(const sbire::Card& card);
+    int playCardSfx(const sbire::CardInfo& card);
 
     // 预加载卡牌或指定相对路径音效（后台预打开 MCI 通道，copies 可指定并发叠播通道数）。
-    void preloadCardSfx(const sbire::Card& card, int copies = 1);
+    void preloadCardSfx(const sbire::CardInfo& card, int copies = 1);
     void preloadSfx(const std::string& relativeSoundPath, int copies = 1);
 
     // 播放任意相对路径音效（如 "audio/ui/click.mp3"）。

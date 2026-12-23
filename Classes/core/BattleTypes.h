@@ -1,16 +1,15 @@
 #pragma once
 
-#include <memory>
+#include <utility>
 #include <string>
+#include <vector>
 
 namespace sbire {
-
-class Card;  // 单步结算结果会带回本次结算的卡牌。
 
 // BattleState 保存当前阶段，BattleEngine 决定何时写入新阶段。
 enum class BattlePhase {
     BattleStart,  // 战斗状态刚构造时的初始阶段。
-    PlayerTurn,   // 玩家操作和出牌结算所在的阶段，也包含等待队列清空的时间。
+    PlayerTurn,   // 玩家操作和出牌结算所在的阶段。
     EnemyTurn,    // 先做玩家回合的收尾，再处理敌人行动和中毒。
     Victory,      // 引擎判定敌人全部倒下。
     Defeat,       // 引擎判定玩家倒下。
@@ -108,8 +107,19 @@ struct Intent {
     }
 };
 
-struct CommandResult {  // playCard() 与 endTurn() 的请求回执。
-    bool ok = false;     // 出牌已入队或结束回合请求已受理时为 true。
+// 一次规则推进中实际发生的动作。只保存值，切换房间后仍可依序播放。
+enum class BattleEventKind { Card, Enemy, Fallen };
+struct BattleEvent {
+    BattleEventKind kind;
+    std::string sourceId;
+    std::vector<std::string> targets;
+    std::string cardId;
+    IntentKind intent = IntentKind::Unknown;
+    int handToken = 0;  // 仅出牌者的视图保留本次入手编号，其他人只看见公开牌种。
+};
+
+struct CommandResult {  // playCard() 与 setEnded() 的请求回执。
+    bool ok = false;     // 操作已完成时为 true。
     std::string reason;  // 拒绝原因，成功回执中为空。
     // 构造已受理的回执。
     static CommandResult success() {
@@ -124,22 +134,5 @@ struct CommandResult {  // playCard() 与 endTurn() 的请求回执。
 constexpr int kEnergyPerTurn = 3;  // 回合开始时将能量设置为这个值。
 constexpr int kCardsPerTurn = 5;   // 回合开始时尝试抽取的张数。
 constexpr int kMaxHandSize = 10;   // 抽牌时允许的手牌张数上限。
-
-// BattleEngine::queueState() 根据待结算牌和结束回合请求得出的状态。
-enum class CardPlayQueueState {
-    Idle,            // 尚未开战或没有待处理操作。
-    Resolving,       // 队列里有牌，且尚未登记结束回合请求。
-    PendingEndTurn,  // 已登记结束回合请求，优先于有牌时的 Resolving。
-};
-
-// resolveNextCard() 完成一步后交给调用方的结果，可以同时报告结算和战斗结束。
-struct CardPlayStepResult {
-    bool resolved = false;          // 本次调用实际结算了一张牌。
-    std::shared_ptr<Card> card;     // 本次结算的卡牌，便于界面继续展示。
-    std::string targetId;           // 本次传给牌效的目标 ID，可能经过改选。
-    bool endTurnExecuted = false;   // 本次执行了之前登记的结束回合请求。
-    bool battleEnded = false;       // 这一步返回时战斗处于胜利或失败阶段。
-    int cancelledCount = 0;         // 战斗结束时被取消的待结算记录数。
-};
 
 }  // namespace sbire

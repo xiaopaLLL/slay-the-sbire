@@ -81,10 +81,8 @@ public:
     std::vector<std::unique_ptr<Enemy>>& enemies() {
         return enemies_;
     }
-    // 读取完整的敌人列表，包含已倒下的敌人。
-    const std::vector<std::unique_ptr<Enemy>>& enemies() const {
-        return enemies_;
-    }
+    // 不暴露拥有所有权的指针。即使列表本身只读，unique_ptr 也仍可改写敌人。
+    std::vector<const Enemy*> enemies() const;
 
     // 按战斗实例 ID 查找敌人，包含已倒下的敌人，找不到时返回 nullptr。
     Enemy* enemy(const std::string& id);

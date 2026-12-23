@@ -1,5 +1,7 @@
 # 同一张牌怎样从手牌飞到队列
 
+> **版本说明**　下面涉及 `BattleScene`、`CardPlayQueue` 和动画回调推进结算的段落记录了旧实现。当前单机与联机共用 `BattleEngine::playCard`，页面读取 `CardInfo`，按 `BattleStep` 播放结果。参阅[现行架构](../../../docs/联机/10-单机与联机共用架构.md)。
+
 [UI 导读](README.md) · [场景时序](../scenes/battle-scene.md#出牌时序) · [规则队列](../core/card-play-queue.md) · [卡牌数据](../data/卡牌card模块.md)
 
 ## 一张牌有几种标识

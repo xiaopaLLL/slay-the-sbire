@@ -6,7 +6,7 @@
 #include "core/BattleTypes.h"
 
 namespace sbire {
-class Card;
+struct CardInfo;
 }
 
 namespace sbireui {
@@ -16,14 +16,14 @@ class CardWidget : public cocos2d::Node {
 public:
     using Callback = std::function<void()>;
 
-    static CardWidget* create(const sbire::Card& card, bool playable, Callback onClick);
+    static CardWidget* create(const sbire::CardInfo& card, bool playable, Callback onClick);
 
     void setSelected(bool selected);
     void setPlayable(bool playable);
     void setOnClick(Callback onClick);
 
 private:
-    bool initWith(const sbire::Card& card, bool playable, Callback onClick);
+    bool initWith(const sbire::CardInfo& card, bool playable, Callback onClick);
     void refreshVisual();
     void refreshPlayableVisual();
 

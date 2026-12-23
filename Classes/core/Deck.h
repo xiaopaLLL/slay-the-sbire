@@ -41,6 +41,16 @@ public:
     // 同一副本重洗后再入手也换编号，旧选择不能意外打出新手牌。
     int entryAt(int index) const { return entries_.at(index); }
 
+    // 同一场内席位占低位。即使两人刚抽到同名牌，编号也不能混用。
+    int tokenAt(int seat, int index) const { return entryAt(index) * 2 + seat; }
+    int handIndex(int seat, int token) const {
+        for (int i = 0; i < handSize(); ++i) {
+            if (tokenAt(seat, i) == token)
+                return i;
+        }
+        return -1;
+    }
+
     std::shared_ptr<Card> takeFromHand(int index);  // 移出手牌并交给调用方暂存。
 
     void moveToDiscard(std::shared_ptr<Card> card);  // 将引擎交回的卡牌放入弃牌堆。

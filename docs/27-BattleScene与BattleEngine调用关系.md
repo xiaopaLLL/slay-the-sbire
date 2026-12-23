@@ -1,4 +1,14 @@
-# BattleScene 与 BattleEngine 调用关系
+# 战斗页面与引擎的调用关系
+
+当前版本的图形入口是 `GameScene` 和 `BattlePage`。操作通过 `IGamePort` 交给本机或房主的 `GameSession`。`BattleEngine::playCard` 完成整张牌的结算，`setEnded` 处理结束或恢复行动。控件按入手编号选牌，按牌种读取 `CardInfo`。
+
+`poll()` 每次交付零至多个 `BattleStep`。手牌使用最新状态，棋盘和日志由 `BattlePlayback` 顺序更新。飞牌完成只更新表现。详见[当前架构和验证入口](联机/10-单机与联机共用架构.md)。
+
+---
+
+## 历史记录 · 原 BattleScene 与 BattleEngine 调用关系
+
+以下保留重构前的时序用于对照。`BattleScene`、`CardPlayQueue` 和由动画推进的旧接口已移除。
 
 [整局模块图](19-当前目录与运行关系.md) · [逐步断点](13-运行时调用链.md) · [出牌时序图](../docx/代码手册/scenes/battle-scene.md#出牌时序) · [控制台怎样推进](../docx/代码手册/run/act-runner.md)
 

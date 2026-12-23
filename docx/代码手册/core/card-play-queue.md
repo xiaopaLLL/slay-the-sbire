@@ -1,5 +1,7 @@
 # CardPlayQueue 模块
 
+> **版本说明**　下面涉及 `BattleScene`、`CardPlayQueue` 和动画回调推进结算的段落记录了旧实现。当前单机与联机共用 `BattleEngine::playCard`，页面读取 `CardInfo`，按 `BattleStep` 播放结果。参阅[现行架构](../../../docs/联机/10-单机与联机共用架构.md)。
+
 [core 入门](README.md) · [手册目录](../README.md#按模块找文档)
 
 `CardPlayQueue` 是 `BattleEngine` 持有的**待结算出牌队列**。出牌通过校验后，引擎从 `Deck` 取走手牌并扣费，再把这次出牌排进队列。轮到它时，引擎取出记录，执行牌效和出牌遗物，最后把牌送入弃牌堆。[出牌入队](../../../Classes/core/BattleEngine.cpp#L108) · [出队与结算](../../../Classes/core/BattleEngine.cpp#L132) · [三堆牌](deck.md)

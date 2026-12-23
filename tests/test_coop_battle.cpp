@@ -62,7 +62,7 @@ void testThreeTurns() {
             std::find_if(hand.begin(), hand.end(), [&](const auto& c) { return c->id() == id; });
         check(found != hand.end(), "missing " + id);
         const auto target = (*found)->target() == TargetType::Enemy ? "wolf" : "";
-        check(game.playTeamCard(seat, static_cast<int>(found - hand.begin()), target).ok &&
+        check(game.playCard(seat, static_cast<int>(found - hand.begin()), target).ok &&
                   wolf.hp() == hp,
               "wolf HP after " + id);
     };
@@ -123,10 +123,10 @@ void testBattle() {
     auto& wolf = *state.enemies()[0];
     check(wolf.hp() == 79 && wolf.intent().damage == 7, "2.2x HP, not sum of shields");
     check(a.actor.block() == 5 && b.actor.block() == 5, "both lamps");
-    check(!engine.playCard(0, {}).ok && !engine.endTurn().ok, "no implicit owner");
-    check(engine.playTeamCard(0, 0, {}).ok && engine.playTeamCard(0, 0, {}).ok, "two blocks");
-    check(wolf.intent().damage == 9 && engine.playTeamCard(1, 0, "enemy_0").ok, "live intent");
-    check(engine.setEnded(0, true).ok && !engine.hasPendingWork(), "waiting not queued work");
+    check(!engine.playCard(2, 0, {}).ok && !engine.setEnded(-1, true).ok, "invalid seat");
+    check(engine.playCard(0, 0, {}).ok && engine.playCard(0, 0, {}).ok, "two blocks");
+    check(wolf.intent().damage == 9 && engine.playCard(1, 0, "enemy_0").ok, "live intent");
+    check(engine.setEnded(0, true).ok && a.ended && state.turn() == 1, "wait for teammate");
     check(engine.setEnded(1, true).ok && state.turn() == 2 && wolf.hp() == 73, "joint turn");
     check(a.actor.hp() == 70 && b.actor.hp() == 66 && a.actor.block() == 3 && b.actor.block() == 0,
           "split blocking and next turn");
@@ -134,7 +134,7 @@ void testBattle() {
     engine.setEnded(0, true);
     engine.setEnded(1, true);
     check(wolf.intent().block == 12, "double enemy shield");
-    engine.playTeamCard(1, 0, "enemy_0");
+    engine.playCard(1, 0, "enemy_0");
     check(wolf.intent().block == 12, "no rescaling");
     engine.setEnded(0, true);
     engine.setEnded(1, true);
@@ -142,14 +142,14 @@ void testBattle() {
 
     auto poison = testSetup("ash_wolf", -8, "poison", "detonate");
     engine.start(std::move(poison));
-    check(engine.playTeamCard(0, 1, "enemy_0").ok && engine.playTeamCard(1, 0, "enemy_0").ok,
+    check(engine.playCard(0, 1, "enemy_0").ok && engine.playCard(1, 0, "enemy_0").ok,
           "combine poison");
     engine.setEnded(1, true);
     engine.setEnded(0, true);
     check(engine.state().enemy("enemy_0")->hp() == 65, "12 + 2 shared damage");
     engine.start(testSetup("ash_wolf", -8, "poison", "detonate"));
-    engine.playTeamCard(1, 0, "enemy_0");
-    engine.playTeamCard(0, 1, "enemy_0");
+    engine.playCard(1, 0, "enemy_0");
+    engine.playCard(0, 1, "enemy_0");
     engine.setEnded(1, true);
     engine.setEnded(0, true);
     check(engine.state().enemy("enemy_0")->hp() == 74, "reverse order deals only 5");
@@ -157,11 +157,11 @@ void testBattle() {
     auto two = testSetup("ash_moth", -33, "strike", "strike");
     two.enemies.push_back(createEnemy("ash_wolf", "enemy_1"));
     engine.start(std::move(two));
-    check(engine.playTeamCard(1, 0, "enemy_0").ok && !engine.playTeamCard(0, 0, "enemy_0").ok &&
+    check(engine.playCard(1, 0, "enemy_0").ok && !engine.playCard(0, 0, "enemy_0").ok &&
               engine.state().participant(0).energy == 3 &&
               engine.state().participant(0).deck.handSize() == 5,
           "dead target does not spend energy or retarget");
-    check(engine.playTeamCard(0, 0, "enemy_1").ok, "can choose another target");
+    check(engine.playCard(0, 0, "enemy_1").ok, "can choose another target");
 }
 
 void testDown() {
@@ -172,7 +172,7 @@ void testDown() {
     game.setEnded(0, true);
     game.setEnded(1, true);
     check(!game.state().participant(0).actor.alive() && !game.finished(), "one survivor");
-    check(!game.playTeamCard(0, 0, "enemy_0").ok && !game.setEnded(0, true).ok, "spectator");
+    check(!game.playCard(0, 0, "enemy_0").ok && !game.setEnded(0, true).ok, "spectator");
     check(game.setEnded(1, true).ok && game.state().turn() == 3, "survivor can close turn");
     for (int turn = 0; turn < 40 && !game.finished(); ++turn) game.setEnded(1, true);
     check(game.state().phase() == BattlePhase::Defeat, "both down");
@@ -211,10 +211,10 @@ void testOwners(int seat) {
     }
     seatSetup(setup, seat).relics.push_back(createRelic("cinder_bell"));
     battle.start(std::move(setup));
-    check(battle.playTeamCard(seat, 0, "enemy_0").ok && battle.state().enemy("enemy_0")->hp() == 64,
+    check(battle.playCard(seat, 0, "enemy_0").ok && battle.state().enemy("enemy_0")->hp() == 64,
           "extra strength belongs to the attacker");
     check(
-        battle.playTeamCard(other, 0, "enemy_0").ok && battle.state().enemy("enemy_0")->hp() == 52,
+        battle.playCard(other, 0, "enemy_0").ok && battle.state().enemy("enemy_0")->hp() == 52,
         "other strength unchanged");
     auto relics = testSetup("ash_wolf", -8, "feint", "feint");
     for (int i = 0; i < 2; ++i) {
@@ -224,9 +224,9 @@ void testOwners(int seat) {
     }
     battle.start(std::move(relics));
     const auto& enemy = *battle.state().enemy("enemy_0");
-    battle.playTeamCard(seat, 0, "");
+    battle.playCard(seat, 0, "");
     check(enemy.status(StatusType::Poison) == 0, "other player's vial does not trigger");
-    battle.playTeamCard(other, 0, "");
+    battle.playCard(other, 0, "");
     check(enemy.status(StatusType::Poison) == 1, "owner's vial triggers");
     battle.setEnded(seat, true);
     battle.setEnded(other, true);
@@ -241,7 +241,7 @@ void testOwners(int seat) {
     seatSetup(poison, seat).playerHp = 2;
     seatSetup(poison, seat).relics.push_back(std::make_unique<StartWithPoison>());
     battle.start(std::move(poison));
-    battle.playTeamCard(seat, 0, "");
+    battle.playCard(seat, 0, "");
     battle.setEnded(seat, true);
     battle.setEnded(other, true);
     const auto& state = battle.state();

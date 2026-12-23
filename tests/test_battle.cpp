@@ -13,9 +13,8 @@
 #include "core/Actor.h"
 #include "core/BattleEngine.h"
 #include "core/Card.h"
-#include "core/CardFactory.h"
-#include "core/CardPlayQueue.h"
 #include "core/Enemy.h"
+#include "data/CardLibrary.h"
 #include "data/EnemyLibrary.h"
 #include "data/RelicLibrary.h"
 
@@ -41,7 +40,7 @@ sbire::BattleSetup makeSetup(sbire::CharacterId character, const std::string& en
     setup.enemies.push_back(sbire::createEnemy(enemyId, "enemy_0"));
     setup.seed = static_cast<std::uint32_t>(seed);
     for (const auto& id : deck) {
-        setup.deck.push_back(sbire::createCard(id));
+        setup.deck.push_back(sbire::CardLibrary::create(id));
     }
     for (const auto& id : relics) {
         setup.relics.push_back(sbire::createRelic(id));
@@ -59,7 +58,7 @@ int findCard(const sbire::BattleEngine& engine, const std::string& id) {
     return -1;
 }
 
-sbire::Enemy& firstEnemy(sbire::BattleEngine& engine) {
+const sbire::Enemy& firstEnemy(const sbire::BattleEngine& engine) {
     return *engine.state().enemies().front();
 }
 
@@ -94,16 +93,11 @@ void testPlayCardSpendsEnergyAndDamagesEnemy() {
     }
 
     const int hpBefore = firstEnemy(engine).hp();
-    const auto result = engine.playCard(strike, "enemy_0");
+    const auto result = engine.playCard(0, strike, "enemy_0");
     expect(result.ok, "playing strike should succeed");
-    expect(engine.state().energy() == 2, "strike spends 1 energy immediately on enqueue");
-    expect(engine.hasPendingPlays(), "strike should wait in play queue before resolution");
-    expect(firstEnemy(engine).hp() == hpBefore, "enemy hp should not drop before resolution");
-
-    const auto step = engine.resolveNextCard();
-    expect(step.resolved, "resolveNextCard should resolve queued strike");
-    expect(firstEnemy(engine).hp() == hpBefore - 6, "strike deals 6 after resolution");
-    expect(!engine.hasPendingPlays(), "play queue should be empty after resolution");
+    expect(engine.state().energy() == 2 && firstEnemy(engine).hp() == hpBefore - 6 &&
+               engine.state().deck().discardPileSize() == 1,
+           "a single call pays, hits and moves the card to discard");
 }
 
 void testInvalidTargetDoesNotSpendEnergy() {
@@ -118,7 +112,7 @@ void testInvalidTargetDoesNotSpendEnergy() {
     }
 
     const int handBefore = engine.state().deck().handSize();
-    const auto result = engine.playCard(strike, "missing-target");
+    const auto result = engine.playCard(0, strike, "missing-target");
     expect(!result.ok, "invalid target should be rejected");
     expect(engine.state().energy() == 3, "rejected card should not spend energy");
     expect(firstEnemy(engine).hp() == 44, "rejected card should not damage");
@@ -131,13 +125,13 @@ void testNotEnoughEnergyKeepsCard() {
                            {"strike", "strike", "strike", "strike", "strike"}, {}));
 
     for (int i = 0; i < 3; ++i) {
-        const auto played = engine.playCard(0, "enemy_0");
+        const auto played = engine.playCard(0, 0, "enemy_0");
         expect(played.ok, "first three 1-cost cards should be playable");
     }
     expect(engine.state().energy() == 0, "energy should be exhausted");
 
     const int handBefore = engine.state().deck().handSize();
-    const auto result = engine.playCard(0, "enemy_0");
+    const auto result = engine.playCard(0, 0, "enemy_0");
     expect(!result.ok, "card should be rejected without energy");
     expect(engine.state().deck().handSize() == handBefore, "rejected card should stay in hand");
     expect(engine.state().energy() == 0, "energy should stay zero");
@@ -149,7 +143,7 @@ void testEndTurnLetsEnemyAct() {
                            {"strike", "strike", "strike", "strike", "strike"}, {}, 7));
 
     const int hpBefore = engine.state().player().hp();
-    const auto result = engine.endTurn();
+    const auto result = engine.setEnded(0, true);
     expect(result.ok, "end turn should succeed");
     expect(engine.state().player().hp() == hpBefore - 7, "ash wolf hits for 7");
     expect(engine.state().turn() == 2, "turn should advance");
@@ -162,12 +156,10 @@ void testEnemyIntentChangesWithPlayerBlock() {
                            {"defend", "defend", "defend", "defend", "defend"}, {}));
 
     expect(firstEnemy(engine).intent().label == "撕咬", "wolf starts with 撕咬");
-    expect(engine.playCard(0, "enemy_0").ok, "first defend should play");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, 0, "enemy_0").ok, "first defend should play");
     expect(firstEnemy(engine).intent().damage == 7, "5 block does not trigger 破甲");
 
-    expect(engine.playCard(0, "enemy_0").ok, "second defend should play");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, 0, "enemy_0").ok, "second defend should play");
     expect(engine.state().player().block() == 10, "two defends give 10 block");
     expect(firstEnemy(engine).intent().label == "破甲",
            "intent should switch to 破甲 when block >= 6");
@@ -195,7 +187,7 @@ void testTurnEndRelicDrawsCard() {
                            {"strike", "strike", "strike", "strike", "strike", "defend", "defend",
                             "defend", "defend", "defend"},
                            {"clockwork_heart"}));
-    engine.endTurn();
+    engine.setEnded(0, true);
     expect(engine.state().deck().handSize() == 6, "发条心脏 draws 1, then next turn draws 5");
 }
 
@@ -203,8 +195,7 @@ void testCardPlayedRelicAppliesPoison() {
     sbire::BattleEngine engine;
     engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"defend", "defend", "defend", "defend", "defend"}, {"poison_vial"}));
-    expect(engine.playCard(0, "enemy_0").ok, "defend should play");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, 0, "enemy_0").ok, "defend should play");
     expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 1,
            "毒瓶 applies 1 poison after a skill card");
 }
@@ -213,14 +204,13 @@ void testLanternKeeperKeepsHalfBlock() {
     sbire::BattleEngine engine;
     engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"defend", "defend", "defend", "defend", "defend"}, {}));
-    engine.playCard(0, "enemy_0");
-    engine.playCard(0, "enemy_0");
-    engine.playCard(0, "enemy_0");
-    engine.flushPlayQueue();
+    engine.playCard(0, 0, "enemy_0");
+    engine.playCard(0, 0, "enemy_0");
+    engine.playCard(0, 0, "enemy_0");
     expect(engine.state().player().block() == 15, "three defends give 15 block");
     expect(firstEnemy(engine).intent().label == "破甲", "high block makes the wolf use 破甲");
 
-    engine.endTurn();
+    engine.setEnded(0, true);
     expect(engine.state().player().hp() == 70, "15 block absorbs the 9 damage");
     expect(engine.state().turn() == 2, "next player turn");
     expect(engine.state().player().block() == 3, "守灯 keeps half of remaining 6 block");
@@ -236,8 +226,7 @@ void testDetonateConsumesPoison() {
     if (poisonIndex < 0) {
         return;
     }
-    expect(engine.playCard(poisonIndex, "enemy_0").ok, "poison should play");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, poisonIndex, "enemy_0").ok, "poison should play");
     expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 5, "5 poison applied");
 
     const int detonateIndex = findCard(engine, "detonate");
@@ -246,11 +235,9 @@ void testDetonateConsumesPoison() {
         return;
     }
     const int hpBefore = firstEnemy(engine).hp();
-    expect(engine.playCard(detonateIndex, "enemy_0").ok, "detonate should play");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, detonateIndex, "enemy_0").ok, "detonate should play");
     expect(firstEnemy(engine).hp() == hpBefore - 12, "3 poison -> 12 damage");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 2,
-           "3 poison stacks consumed");
+    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 2, "3 poison stacks consumed");
 }
 
 void testPoisonTicksAtEndOfTurn() {
@@ -262,198 +249,66 @@ void testPoisonTicksAtEndOfTurn() {
     if (poisonIndex < 0) {
         return;
     }
-    engine.playCard(poisonIndex, "enemy_0");
-    engine.flushPlayQueue();
+    engine.playCard(0, poisonIndex, "enemy_0");
     const int enemyHp = firstEnemy(engine).hp();
-    engine.endTurn();
+    engine.setEnded(0, true);
     expect(firstEnemy(engine).hp() == enemyHp - 5, "enemy poison deals 5");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 4,
-           "enemy poison decays to 4");
+    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 4, "enemy poison decays to 4");
 }
 
-void testCardPlayQueueDequeOperations() {
-    sbire::CardPlayQueue queue;
-    const auto strike = sbire::createCard("strike");
-    const auto defend = sbire::createCard("defend");
-    const auto poison = sbire::createCard("poison");
-
-    const auto id1 = queue.enqueueBack(strike, "player", "enemy_0");
-    const auto id2 = queue.enqueueBack(defend, "player", "enemy_0");
-    const auto id3 = queue.enqueueFront(poison, "player", "enemy_0");
-    expect(id1 < id2 && id2 < id3, "sequence ids should increase monotonically");
-    expect(queue.size() == 3, "queue should hold 3 entries");
-    expect(queue.peekFront() != nullptr && queue.peekFront()->card->id() == "poison",
-           "enqueueFront should place card at front");
-
-    sbire::CardPlayEntry first;
-    expect(queue.popFront(first) && first.card->id() == "poison", "first popped should be poison");
-    sbire::CardPlayEntry second;
-    expect(queue.popFront(second) && second.card->id() == "strike",
-           "second popped should be strike");
-
-    const auto cleared = queue.clear();
-    expect(cleared.size() == 1 && cleared[0].card->id() == "defend",
-           "clear should return remaining entries");
-    expect(queue.empty(), "queue should be empty after clear");
-}
-
-void testQueuedCardsResolveInFifoOrder() {
+// 连续提交必须读取前一张牌已经造成的状态变化。
+void testImmediateActions() {
     sbire::BattleEngine engine;
     engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
                            {"poison", "detonate", "strike", "strike", "strike"}, {}));
-
-    const int poisonIndex = findCard(engine, "poison");
-    expect(poisonIndex >= 0, "poison should be in hand");
-    if (poisonIndex < 0) {
-        return;
-    }
-    expect(engine.playCard(poisonIndex, "enemy_0").ok, "poison should enqueue");
-
-    const int detonateIndex = findCard(engine, "detonate");
-    expect(detonateIndex >= 0, "detonate should be in hand");
-    if (detonateIndex < 0) {
-        return;
-    }
-    expect(engine.playCard(detonateIndex, "enemy_0").ok, "detonate should enqueue behind poison");
-    expect(engine.playQueue().size() == 2, "queue should contain two cards");
-    expect(engine.queueState() == sbire::CardPlayQueueState::Resolving,
-           "queueState should report Resolving");
-    expect(engine.state().deck().handSize() == 3, "both cards should leave hand immediately");
-    expect(engine.state().deck().discardPileSize() == 0,
-           "queued cards should not enter discard before resolution");
-    expect(engine.state().energy() == 1, "both 1-cost cards should spend energy immediately");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 0,
-           "poison should not apply before first step");
-
-    const int hpBefore = firstEnemy(engine).hp();
-    const auto step1 = engine.resolveNextCard();
-    expect(step1.resolved && step1.card && step1.card->id() == "poison",
-           "first step should resolve poison");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 5,
-           "first step should apply 5 poison");
-    expect(engine.state().deck().discardPileSize() == 1, "resolved card should move to discard");
-    expect(engine.playQueue().size() == 1, "one card should remain in queue");
-
-    const auto step2 = engine.resolveNextCard();
-    expect(step2.resolved && step2.card && step2.card->id() == "detonate",
-           "second step should resolve detonate");
-    expect(firstEnemy(engine).hp() == hpBefore - 12,
-           "detonate should see poison applied by earlier queued card");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 2,
-           "3 poison stacks should be consumed");
-    expect(engine.state().deck().discardPileSize() == 2, "both cards should be in discard");
-    expect(engine.queueState() == sbire::CardPlayQueueState::Idle,
-           "queueState should return to Idle");
+    const auto& state = engine.state();
+    const int before = firstEnemy(engine).hp();
+    expect(engine.playCard(0, findCard(engine, "poison"), "enemy_0").ok &&
+               firstEnemy(engine).status(sbire::StatusType::Poison) == 5,
+           "poison applied on submission");
+    expect(engine.playCard(0, findCard(engine, "detonate"), "enemy_0").ok &&
+               firstEnemy(engine).status(sbire::StatusType::Poison) == 2 &&
+               firstEnemy(engine).hp() == before - 12 && state.deck().discardPileSize() == 2 &&
+               state.deck().handSize() == 3 && state.energy() == 1,
+           "detonate consumes poison from the previous action");
+    expect(!engine.setEnded(0, false).ok && engine.setEnded(0, true).ok && state.turn() == 2 &&
+               state.energy() == 3 && !state.participant(0).ended,
+           "single player end advances exactly one round");
 }
 
-void testDrawCardDoesNotBreakQueuedCards() {
+void testDrawDuringContinuousPlay() {
     sbire::BattleEngine engine;
-    // 7 张牌（3 疾行 + 3 斩击 + 1 防御）：起手抽 5 张必同时包含疾行与斩击，且抽牌堆剩 2 张可供疾行抽满。
-    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
-                           {"quick_step", "quick_step", "quick_step", "strike", "strike", "strike",
-                            "defend"},
-                           {}));
-
-    const int quickStepIndex = findCard(engine, "quick_step");
-    const int strikeIndexBefore = findCard(engine, "strike");
-    expect(quickStepIndex >= 0 && strikeIndexBefore >= 0,
-           "opening hand should contain quick_step and strike");
-    if (quickStepIndex < 0 || strikeIndexBefore < 0) {
-        return;
-    }
-
-    expect(engine.playCard(quickStepIndex, "enemy_0").ok, "quick_step should enqueue");
-    const int strikeIndex = findCard(engine, "strike");
-    expect(strikeIndex >= 0, "strike should still be in hand after quick_step leaves");
-    if (strikeIndex < 0) {
-        return;
-    }
-    expect(engine.playCard(strikeIndex, "enemy_0").ok, "strike should enqueue behind quick_step");
-    expect(engine.state().deck().handSize() == 3, "3 cards should remain in hand");
-
-    const int hpBefore = firstEnemy(engine).hp();
-    const auto step1 = engine.resolveNextCard();
-    expect(step1.resolved && step1.card && step1.card->id() == "quick_step",
-           "quick_step should resolve first");
-    expect(engine.state().deck().handSize() == 5, "quick_step should draw 2 cards into hand");
-
-    const auto step2 = engine.resolveNextCard();
-    expect(step2.resolved && step2.card && step2.card->id() == "strike",
-           "strike should still resolve cleanly despite hand changes");
-    expect(firstEnemy(engine).hp() == hpBefore - 6, "queued strike should deal 6 damage");
+    engine.start(makeSetup(
+        sbire::CharacterId::LanternKeeper, "ash_wolf",
+        {"quick_step", "quick_step", "quick_step", "strike", "strike", "strike", "defend"}, {}));
+    const auto& deck = engine.state().deck();
+    const int token = deck.tokenAt(0, findCard(engine, "strike"));
+    expect(engine.playCard(0, findCard(engine, "quick_step"), "").ok && deck.handSize() == 6 &&
+               deck.discardPileSize() == 1,
+           "quick step draws two before it enters discard");
+    const int hp = firstEnemy(engine).hp();
+    expect(engine.playCard(0, deck.handIndex(0, token), "enemy_0").ok && deck.handSize() == 5 &&
+               firstEnemy(engine).hp() == hp - 6 && engine.events().front().handToken == token &&
+               deck.handIndex(0, token) == -1,
+           "draw does not change identities of held cards");
 }
 
-void testBattleEndClearsRemainingQueuedCards() {
-    sbire::BattleSetup setup = makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
-                                         {"strike", "defend", "defend", "strike", "strike"},
-                                         {"poison_vial"});
+// 最后一击已结束战斗时，下一次点击不会扣能量、移动牌或触发遗物。
+void testLethalActionRejectsFurtherInput() {
+    sbire::BattleEngine engine;
+    auto setup = makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
+                           {"strike", "defend", "defend", "defend", "defend"}, {"poison_vial"});
     setup.enemies.clear();
-    setup.enemies.push_back(sbire::createEnemy("ash_wolf", "enemy_0", -38, 0));  // 44 - 38 = 6 HP
-
-    sbire::BattleEngine engine;
+    setup.enemies.push_back(sbire::createEnemy("ash_wolf", "enemy_0", -38, 0));
     engine.start(std::move(setup));
-
-    const int strikeIndex = findCard(engine, "strike");
-    expect(strikeIndex >= 0, "strike should be in hand");
-    if (strikeIndex < 0) {
-        return;
-    }
-    expect(engine.playCard(strikeIndex, "enemy_0").ok, "lethal strike should enqueue");
-
-    const int defendIndex = findCard(engine, "defend");
-    expect(defendIndex >= 0, "defend should be in hand");
-    if (defendIndex < 0) {
-        return;
-    }
-    expect(engine.playCard(defendIndex, "enemy_0").ok, "trailing defend should enqueue");
-    expect(engine.playQueue().size() == 2, "two cards should be queued");
-
-    const auto step = engine.resolveNextCard();
-    expect(step.resolved && step.battleEnded, "first card should end the battle");
-    expect(step.cancelledCount == 1, "remaining queued card should be cancelled on victory");
-    expect(engine.state().phase() == sbire::BattlePhase::Victory, "battle should be Victory");
-    expect(engine.playQueue().empty(), "queue should be empty after battle ends");
-    expect(engine.state().player().block() == 0,
-           "cancelled defend should not grant block after victory");
-    expect(firstEnemy(engine).status(sbire::StatusType::Poison) == 0,
-           "cancelled defend should not trigger poison_vial");
-    expect(engine.state().deck().discardPileSize() == 2,
-           "both resolved and cancelled cards should be accounted for in discard");
-}
-
-void testPendingEndTurnWaitsForQueueToFinish() {
-    sbire::BattleEngine engine;
-    engine.start(makeSetup(sbire::CharacterId::LanternKeeper, "ash_wolf",
-                           {"defend", "defend", "defend", "defend", "defend"}, {}, 7));
-
-    expect(engine.playCard(0, "enemy_0").ok, "first defend should enqueue");
-    expect(engine.playCard(0, "enemy_0").ok, "second defend should enqueue");
-    expect(engine.endTurn().ok, "endTurn while queue non-empty should pend cleanly");
-    expect(engine.hasPendingEndTurn(), "endTurn should be marked pending");
-    expect(engine.queueState() == sbire::CardPlayQueueState::PendingEndTurn,
-           "queueState should report PendingEndTurn");
-    expect(engine.state().turn() == 1, "turn should not advance before queued cards resolve");
-    expect(!engine.playCard(0, "enemy_0").ok, "cannot enqueue more cards after endTurn is pending");
-    expect(!engine.endTurn().ok, "duplicate endTurn while pending should be rejected");
-
-    const auto step1 = engine.resolveNextCard();
-    expect(step1.resolved && !step1.endTurnExecuted, "step 1 should only resolve first defend");
-    expect(engine.state().player().block() == 5, "first defend gives 5 block");
-    expect(engine.state().turn() == 1, "still turn 1 after step 1");
-
-    const auto step2 = engine.resolveNextCard();
-    expect(step2.resolved && !step2.endTurnExecuted, "step 2 should resolve second defend");
-    expect(engine.state().player().block() == 10, "second defend brings block to 10");
-    expect(engine.state().turn() == 1, "still turn 1 before end turn step");
-
-    const auto step3 = engine.resolveNextCard();
-    expect(!step3.resolved && step3.endTurnExecuted,
-           "step 3 should execute pending endTurn once queue is empty");
-    expect(!engine.hasPendingEndTurn(), "pending endTurn flag should clear");
-    expect(engine.state().turn() == 2, "turn should advance to 2");
-    expect(engine.state().player().hp() == 70, "10 block should absorb ash wolf 9 damage 破甲");
-    expect(engine.queueState() == sbire::CardPlayQueueState::Idle,
-           "queueState should be Idle on new player turn");
+    expect(engine.playCard(0, findCard(engine, "strike"), "enemy_0").ok && engine.finished(),
+           "lethal strike finishes before returning");
+    const auto& state = engine.state();
+    expect(!engine.playCard(0, findCard(engine, "defend"), "").ok && !engine.setEnded(0, true).ok &&
+               state.deck().discardPileSize() == 1 && state.deck().handSize() == 4 &&
+               state.energy() == 2 && state.player().block() == 0 &&
+               firstEnemy(engine).status(sbire::StatusType::Poison) == 0,
+           "no side effects from a late action");
 }
 
 void testMultipleEnemiesTargetAndVictory() {
@@ -465,7 +320,7 @@ void testMultipleEnemiesTargetAndVictory() {
     setup.enemies.push_back(sbire::createEnemy("ash_wolf", "enemy_0", -40, 0));
     setup.enemies.push_back(sbire::createEnemy("corrupt_vine", "enemy_1", -48, 0));
     for (int i = 0; i < 5; ++i) {
-        setup.deck.push_back(sbire::createCard("strike"));
+        setup.deck.push_back(sbire::CardLibrary::create("strike"));
     }
 
     sbire::BattleEngine engine;
@@ -479,8 +334,7 @@ void testMultipleEnemiesTargetAndVictory() {
     if (firstStrike < 0) {
         return;
     }
-    expect(engine.playCard(firstStrike, "enemy_1").ok, "strike should hit enemy_1");
-    engine.flushPlayQueue();
+    expect(engine.playCard(0, firstStrike, "enemy_1").ok, "strike should hit enemy_1");
     expect(engine.state().enemy("enemy_1") != nullptr, "enemy_1 still exists");
     expect(engine.state().enemy("enemy_1")->alive() == false, "enemy_1 should be dead");
     expect(engine.state().phase() == sbire::BattlePhase::PlayerTurn,
@@ -491,61 +345,64 @@ void testMultipleEnemiesTargetAndVictory() {
     if (secondStrike < 0) {
         return;
     }
-    expect(!engine.playCard(secondStrike, "enemy_1").ok,
-           "dead enemy should not be a valid target");
-
-    expect(engine.playCard(secondStrike, "enemy_0").ok, "strike should hit enemy_0");
-    engine.flushPlayQueue();
+    expect(!engine.playCard(0, secondStrike, "missing").ok, "unknown target cannot redirect");
+    expect(engine.playCard(0, secondStrike, "enemy_0").ok, "strike should hit enemy_0");
     expect(engine.state().allEnemiesDead(), "all enemies should be dead");
     expect(engine.state().phase() == sbire::BattlePhase::Victory,
            "victory only after all enemies die");
 }
 
-void testQueuedCardRedirectsWhenTargetDiesMidQueue() {
+void testRedirectAfterDefeat() {
     sbire::BattleSetup setup;
     setup.character = sbire::CharacterId::LanternKeeper;
     setup.playerName = "测试角色";
     setup.playerMaxHp = 70;
     setup.playerHp = 70;
-    setup.enemies.push_back(sbire::createEnemy("ash_wolf", "enemy_0", -40, 0));     // 4 HP
-    setup.enemies.push_back(sbire::createEnemy("corrupt_vine", "enemy_1", -30, 0)); // 22 HP
+    setup.enemies.push_back(sbire::createEnemy("ash_wolf", "enemy_0", -40, 0));      // 4 HP
+    setup.enemies.push_back(sbire::createEnemy("corrupt_vine", "enemy_1", -30, 0));  // 22 HP
     for (int i = 0; i < 5; ++i) {
-        setup.deck.push_back(sbire::createCard("strike"));
+        setup.deck.push_back(sbire::CardLibrary::create("strike"));
     }
 
     sbire::BattleEngine engine;
     engine.start(std::move(setup));
 
-    // 两张斩击连续锁定 enemy_0：第一张斩杀 enemy_0，第二张结算时应自动转火存活的 enemy_1。
-    expect(engine.playCard(0, "enemy_0").ok, "first strike should enqueue on enemy_0");
-    expect(engine.playCard(0, "enemy_0").ok, "second strike should enqueue on enemy_0");
-
-    const int enemy1HpBefore = engine.state().enemy("enemy_1")->hp();
-    const auto step1 = engine.resolveNextCard();
-    expect(step1.resolved && !step1.battleEnded, "first strike kills enemy_0 only");
-    expect(!engine.state().enemy("enemy_0")->alive(), "enemy_0 should be dead");
-
-    const auto step2 = engine.resolveNextCard();
-    expect(step2.resolved && step2.targetId == "enemy_1",
-           "second strike should redirect to surviving enemy_1");
-    expect(engine.state().enemy("enemy_1")->hp() == enemy1HpBefore - 6,
-           "redirected strike should damage enemy_1");
+    // 两张斩击在同一段演出中锁定同一只敌人，第二步应报告实际转火目标。
+    const int before = engine.state().enemy("enemy_1")->hp();
+    expect(engine.playCard(0, 0, "enemy_0").ok && !engine.state().enemy("enemy_0")->alive(),
+           "first strike kills original target");
+    expect(engine.playCard(0, 0, "enemy_0").ok &&
+               engine.events().front().targets == std::vector<std::string>{"enemy_1"} &&
+               engine.state().enemy("enemy_1")->hp() == before - 6,
+           "second strike reports and hits the surviving enemy");
 }
 
 void testCardsExposeDefaultAssetPaths() {
-    const auto ids = sbire::allCardIds();
-    expect(!ids.empty(), "card factory should expose card ids");
+    const auto ids = sbire::CardLibrary::allCardIds();
+    expect(!ids.empty() && !sbire::CardLibrary::contains("missing") &&
+               !sbire::CardLibrary::create("missing") && !sbire::CardLibrary::info("missing"),
+           "unknown card rejected by both lookups");
     for (const auto& id : ids) {
-        const auto card = sbire::createCard(id);
-        expect(card != nullptr, "allCardIds entry should be creatable: " + id);
+        const auto card = sbire::CardLibrary::create(id);
+        expect(card != nullptr && card->id() == id && sbire::CardLibrary::contains(id) &&
+                   card != sbire::CardLibrary::create(id),
+               "one recipe, independent instances: " + id);
         if (!card) {
             continue;
         }
+        const auto* info = sbire::CardLibrary::info(id);
+        expect(info && info == sbire::CardLibrary::info(id) && info->id == id &&
+                   info->name == card->name() && info->cost == card->cost() &&
+                   info->target == card->target() && info->type == card->type() &&
+                   info->description == card->description() && !info->description.empty() &&
+                   info->imagePath == card->imagePath() && info->soundPath == card->soundPath() &&
+                   card->effects().front() != sbire::CardLibrary::create(id)->effects().front(),
+               "shared metadata, independent effects: " + id);
         expect(card->hasImage(), "card should have image path: " + id);
         expect(card->hasSound(), "card should have sound path: " + id);
-        expect(card->imagePath() == sbire::defaultCardImagePath(id),
+        expect(card->imagePath() == "images/cards/" + id + ".png",
                "card imagePath should match convention: " + id);
-        expect(card->soundPath() == sbire::defaultCardSoundPath(id),
+        expect(card->soundPath() == "audio/cards/" + id + ".mp3",
                "card soundPath should match convention: " + id);
     }
 
@@ -567,9 +424,8 @@ void testAshDancerCombo() {
                            {"spark", "spark", "spark", "spark", "spark"}, {}));
 
     for (int i = 0; i < 3; ++i) {
-        const auto result = engine.playCard(0, "enemy_0");
+        const auto result = engine.playCard(0, 0, "enemy_0");
         expect(result.ok, "spark should be playable");
-        engine.resolveNextCard();
     }
 
     // 3 张星火 = 9 伤害，第 3 张触发连击 +3，总计 12。
@@ -578,7 +434,7 @@ void testAshDancerCombo() {
 
 void testEnemyTemplateIds() {
     const std::vector<std::string> ids = {
-        "ash_wolf",      "corrupt_vine", "ember_knight", "cinder_hound", "ash_moth",
+        "ash_wolf",      "corrupt_vine", "ember_knight",   "cinder_hound",  "ash_moth",
         "slag_sentinel", "ember_stoker", "chain_penitent", "mirror_wraith", "lamp_eater",
     };
     for (const auto& id : ids) {
@@ -607,13 +463,11 @@ int main() {
     testLanternKeeperKeepsHalfBlock();
     testDetonateConsumesPoison();
     testPoisonTicksAtEndOfTurn();
-    testCardPlayQueueDequeOperations();
-    testQueuedCardsResolveInFifoOrder();
-    testDrawCardDoesNotBreakQueuedCards();
-    testBattleEndClearsRemainingQueuedCards();
-    testPendingEndTurnWaitsForQueueToFinish();
+    testImmediateActions();
+    testDrawDuringContinuousPlay();
+    testLethalActionRejectsFurtherInput();
     testMultipleEnemiesTargetAndVictory();
-    testQueuedCardRedirectsWhenTargetDiesMidQueue();
+    testRedirectAfterDefeat();
     testCardsExposeDefaultAssetPaths();
     testEnemyTemplateIds();
 

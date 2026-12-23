@@ -5,8 +5,7 @@
 #include <string>
 #include <utility>
 
-#include "core/Card.h"
-#include "core/CardFactory.h"
+#include "data/CardLibrary.h"
 #include "services/AudioService.h"
 #include "services/GameSettings.h"
 #include "services/ResourcePackManager.h"
@@ -352,7 +351,7 @@ void SettingsDialog::refreshPackPreview() {
     previewAnchor_->removeAllChildren();
 
     const std::string& cardId = previewCardIds_[previewCardIndex_ % previewCardIds_.size()];
-    auto card = sbire::createCard(cardId);
+    auto card = sbire::CardLibrary::info(cardId);
     if (!card) {
         return;
     }
@@ -366,7 +365,7 @@ void SettingsDialog::refreshPackPreview() {
     }
 
     if (previewHintLabel_ != nullptr) {
-        previewHintLabel_->setString("当前预览：" + card->name() + "（" + info.id + "）");
+        previewHintLabel_->setString("当前预览：" + card->name + "（" + info.id + "）");
     }
 }
 
@@ -407,7 +406,7 @@ void SettingsDialog::playPreviewSfx() {
         return;
     }
     const std::string& cardId = previewCardIds_[previewCardIndex_ % previewCardIds_.size()];
-    if (auto card = sbire::createCard(cardId)) {
+    if (auto card = sbire::CardLibrary::info(cardId)) {
         AudioService::instance().playCardSfx(*card);
     }
 }

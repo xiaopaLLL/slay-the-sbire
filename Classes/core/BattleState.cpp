@@ -101,6 +101,14 @@ const Enemy* BattleState::enemy(const std::string& id) const {
 }
 
 // 返回所有存活敌人；多敌人目标选择和群体效果的前置数据。
+std::vector<const Enemy*> BattleState::enemies() const {
+    std::vector<const Enemy*> result;
+    result.reserve(enemies_.size());
+    for (const auto& enemy : enemies_)
+        result.push_back(enemy.get());
+    return result;
+}
+
 std::vector<Enemy*> BattleState::aliveEnemies() {
     std::vector<Enemy*> result;
     for (auto& enemy : enemies_) {

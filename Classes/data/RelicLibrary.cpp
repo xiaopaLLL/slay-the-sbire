@@ -178,6 +178,13 @@ std::string relicName(const std::string& id) {
     return "未知遗物";
 }
 
+// 展示层只查询文案，不需要包含遗物行为接口。
+std::string relicDescription(const std::string& id) {
+    if (auto relic = createRelic(id))
+        return relic->description();
+    return {};
+}
+
 // 获得时永久加成；当前只有灰烬护符 +8 最大生命。
 int relicMaxHpBonus(const std::string& id) {
     return id == "ash_charm" ? 8 : 0;

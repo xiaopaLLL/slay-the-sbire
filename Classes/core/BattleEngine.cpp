@@ -1,12 +1,13 @@
 // =============================================================================
 // 文件：Classes/core/BattleEngine.cpp
 // 职责：单场战斗规则引擎实现。
-// 说明：负责出牌校验、待结算队列、回合推进、遗物触发、敌人意图和胜负判定。
+// 说明：负责出牌校验、即时结算、回合推进、遗物触发、敌人意图和胜负判定。
 // 调用关系：单机控制台、图形场景和双人房主会话使用同一套规则修改 BattleState。
 // =============================================================================
 
 #include "core/BattleEngine.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -31,8 +32,8 @@ void BattleEngine::start(BattleSetup setup) {
 
     state_ = std::make_unique<BattleState>(std::move(static_cast<PlayerSetup&>(setup)),
                                            std::move(setup.teammate), std::move(setup.enemies));
-    playQueue_.reset();
-    pendingEndTurn_ = false;
+    events_.clear();
+    fallen_.clear();
     started_ = true;
 
     state_->setPhase(BattlePhase::PlayerTurn);
@@ -50,209 +51,144 @@ void BattleEngine::beginPlayerTurn() {
     state_->addLog("第 " + std::to_string(state_->turn()) + " 回合开始");
     for (int seat = 0; seat < state_->playerCount(); ++seat) {
         auto& p = state_->participant(seat);
-        if (!p.actor.alive()) continue;
+        if (!p.actor.alive())
+            continue;
         p.ended = false;
         p.cardsPlayed = 0;
         // 首轮不清开战遗物给的盾。
         if (state_->turn() > 1) {
             const int kept = p.character == CharacterId::LanternKeeper ? p.actor.block() / 2 : 0;
             p.actor.setBlock(kept);
-            if (kept > 0) state_->logFor(p, "守灯：保留 " + std::to_string(kept) + " 点护盾");
+            if (kept > 0)
+                state_->logFor(p, "守灯：保留 " + std::to_string(kept) + " 点护盾");
         }
         p.energy = kEnergyPerTurn;
         const int drawn = p.deck.draw(kCardsPerTurn, p.rng);
         state_->logFor(p, "抽 " + std::to_string(drawn) + " 张牌，能量恢复为 " +
-                           std::to_string(kEnergyPerTurn));
+                              std::to_string(kEnergyPerTurn));
     }
 }
 
-CommandResult BattleEngine::playCard(int handIndex, const std::string& targetId) {
-    if (started() && state_->cooperative()) return CommandResult::fail("请指定出牌玩家");
-    return enqueue(0, handIndex, targetId);
-}
-
-CommandResult BattleEngine::playTeamCard(int seat, int handIndex, const std::string& targetId) {
-    if (!started() || !state_->cooperative() || hasPendingWork()) {
-        return CommandResult::fail("当前不可出牌");
-    }
-    const auto accepted = enqueue(seat, handIndex, targetId);
-    if (accepted.ok) resolveNextCard();
-    return accepted;
-}
-
-CommandResult BattleEngine::enqueue(int seat, int handIndex, const std::string& targetId) {
+CommandResult BattleEngine::playCard(int seat, int handIndex, std::string targetId) {
     if (!started() || state_->phase() != BattlePhase::PlayerTurn) {
         return CommandResult::fail("当前不是玩家回合");
     }
-    if (pendingEndTurn_) return CommandResult::fail("已请求结束回合，等待队列结算");
-    if (seat < 0 || seat >= state_->playerCount()) return CommandResult::fail("座位无效");
+    if (seat < 0 || seat >= state_->playerCount())
+        return CommandResult::fail("座位无效");
     auto& player = state_->participant(seat);
-    if (!player.actor.alive() || player.ended) return CommandResult::fail("当前不能行动");
+    if (!player.actor.alive() || player.ended)
+        return CommandResult::fail("当前不能行动");
     if (handIndex < 0 || handIndex >= player.deck.handSize()) {
         return CommandResult::fail("手牌序号无效");
     }
     const auto& card = player.deck.hand()[handIndex];
-    if (!card) return CommandResult::fail("手牌为空");
+    if (!card)
+        return CommandResult::fail("手牌为空");
     if (!card->affordable(player.energy)) {
         return CommandResult::fail("能量不足（需要 " + std::to_string(card->cost()) + " 点）");
     }
+    const Enemy* replacement = nullptr;
     if (card->target() == TargetType::Enemy) {
         const auto* target = state_->enemy(targetId);
-        if (!target || !target->alive()) {
-            return CommandResult::fail(state_->cooperative() ? "目标已倒下，请重新选择" : "目标无效");
+        if (!target)
+            return CommandResult::fail("目标无效");
+        if (!target->alive()) {
+            if (state_->cooperative())
+                return CommandResult::fail("目标已倒下，请重新选择");
+            // 画面可能仍在播放上一张牌。只允许对本场确实存在的敌人转火。
+            const auto alive = state_->aliveEnemies();
+            if (alive.empty())
+                return CommandResult::fail("目标无效");
+            replacement = alive.front();
+            targetId = replacement->id();
         }
     } else if (state_->cooperative() && !targetId.empty()) {
         return CommandResult::fail("自身牌不能指定其他目标");
     }
 
+    events_.clear();
+    if (replacement)
+        state_->addLog("原目标已倒下，改为以 " + replacement->name() + " 为目标");
+    const int token = player.deck.tokenAt(seat, handIndex);
     auto taken = player.deck.takeFromHand(handIndex);
     player.energy -= taken->cost();
-    playQueue_.enqueueBack(taken, player.actor.id(), targetId);
-    if (!state_->cooperative()) {
-        state_->addLog("入队：「" + taken->name() + "」（待结算 " +
-                       std::to_string(playQueue_.size()) + " 张）");
-    }
+    resolveCard(player, taken, targetId, token);
     return CommandResult::success();
 }
 
-// 一次只结算队首的一张牌，或在队列已空时处理一次结束回合请求。
-CardPlayStepResult BattleEngine::resolveNextCard() {
-    CardPlayStepResult step;// step本身保存了本次结算的结果，包括是否结算了一张牌、结算的卡牌、传给牌效的目标 ID、是否执行了结束回合请求、战斗是否结束以及被取消的待结算记录数。
-    if (!started_ || !state_) {
-        return step;
-    }
-
-    if (finished()) {
-        step.cancelledCount = cancelPendingPlays("战斗已结束");
-        pendingEndTurn_ = false;
-        step.battleEnded = true;
-        return step;
-    }
-
-    if (!playQueue_.empty()) {
-        CardPlayEntry entry;
-        playQueue_.popFront(entry);// playQueue_维护了CardPlayEntry的队列，popFront将队首的CardPlayEntry取出并写入entry，如果队列为空则返回false，保留entry原值。
-        if (!entry.card) {
-            return step;
-        }
-        
-        // 单机允许预先排入多张牌。合作请求在受理时已校验目标，立即结算，不能自动改选。
-        std::string targetId = entry.targetId;
-        if (!state_->cooperative() && entry.card->target() == TargetType::Enemy) {
-            const Enemy* target = state_->enemy(targetId);
-            if (target == nullptr || !target->alive()) {
-                const auto alive = state_->aliveEnemies();
-                if (!alive.empty()) {
-                    targetId = alive.front()->id();
-                    state_->addLog("原目标已倒下，改为以 " + alive.front()->name() + " 为目标");
-                }
-            }
-        }
-
-        step.resolved = true;
-        step.card = entry.card;
-        step.targetId = targetId;
-        // 队列条目仅由 enqueue 创建。来源 ID 在一场战斗内不变。
-        auto& player = *state_->owner(entry.sourceId);
-        state_->logFor(player, "打出「" + entry.card->name() + "」");
-        entry.card->play(*state_, entry.sourceId, targetId);
-        triggerRelics(player, RelicTrigger::CardPlayed, entry.card.get(), targetId);
-        player.deck.moveToDiscard(entry.card);
-        ++player.cardsPlayed;
-        if (player.character == CharacterId::AshDancer) {
-            if (player.cardsPlayed % 3 == 0) {
-                int hitCount = 0;
-                for (Enemy* enemy : state_->aliveEnemies()) {
-                    if (enemy == nullptr || !enemy->alive()) {
-                        continue;
-                    }
-                    enemy->takeDamage(3);
-                    ++hitCount;
-                }
-                if (hitCount > 0) {
-                    state_->logFor(player, "连击：第 " + std::to_string(player.cardsPlayed) +
-                                   " 张牌，对所有敌人造成 3 点伤害");
-                }
-            }
-        }
-
-        // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。
-        refreshEnemyIntents(&player);
-        checkBattleEnd();//这一步对state的phase_进行修改，可能会把phase_改为Victory或者Defeat
-        step.battleEnded = finished();//finished()会检查state的phase_是否为Victory或者Defeat，如果是则返回true，否则返回false，传回step用来告诉调用方战斗是否结束
-
-        if (step.battleEnded) {
-            step.cancelledCount = cancelPendingPlays("战斗已结束");
-            pendingEndTurn_ = false;
-        }
-        return step;
-    }
-
-    // 队列已经清空，可以执行玩家先前提交的结束回合请求。
-    if (pendingEndTurn_ && state_->phase() == BattlePhase::PlayerTurn) {
-        pendingEndTurn_ = false;
-        executeEndTurnNow();
-        step.endTurnExecuted = true;
-        step.battleEnded = finished();
-        return step;
-    }
-
-    return step;
-}
-
-// 连续调用单步结算，累计实际结算的牌数，遇到无法继续推进的步骤就退出。
-int BattleEngine::flushPlayQueue() {
-    int resolvedCount = 0;
-    while (started_ && hasPendingWork()) {
-        const auto step = resolveNextCard();
-        if (step.resolved) {
-            ++resolvedCount;
-        }
-        if (!step.resolved && !step.endTurnExecuted && step.cancelledCount == 0) {
+// 抽牌时，本次打出的牌尚未进入弃牌堆。依次执行牌效、遗物和角色机制。
+void BattleEngine::resolveCard(BattlePlayer& player, const std::shared_ptr<Card>& card,
+                               const std::string& targetId, int token) {
+    const auto& sourceId = player.actor.id();
+    state_->logFor(player, "打出「" + card->name() + "」");
+    BattleEvent event{BattleEventKind::Card, sourceId, {}, card->id()};
+    event.handToken = token;
+    switch (card->target()) {
+        case TargetType::Enemy:
+            event.targets.push_back(targetId);
             break;
+        case TargetType::Self:
+            event.targets.push_back(sourceId);
+            break;
+        case TargetType::AllAllies:
+            for (int i = 0; i < state_->playerCount(); ++i) {
+                const auto& actor = state_->participant(i).actor;
+                if (actor.alive())
+                    event.targets.push_back(actor.id());
+            }
+            break;
+        case TargetType::AllEnemies:
+            for (const auto* enemy : state_->aliveEnemies()) event.targets.push_back(enemy->id());
+            break;
+        case TargetType::None:
+            break;
+    }
+    events_.push_back(std::move(event));
+    card->play(*state_, sourceId, targetId);
+    triggerRelics(player, RelicTrigger::CardPlayed, card.get(), targetId);
+    player.deck.moveToDiscard(card);
+    ++player.cardsPlayed;
+    if (player.character == CharacterId::AshDancer) {
+        if (player.cardsPlayed % 3 == 0) {
+            int hitCount = 0;
+            for (Enemy* enemy : state_->aliveEnemies()) {
+                if (enemy == nullptr || !enemy->alive()) {
+                    continue;
+                }
+                enemy->takeDamage(3);
+                ++hitCount;
+            }
+            if (hitCount > 0) {
+                state_->logFor(player, "连击：第 " + std::to_string(player.cardsPlayed) +
+                                           " 张牌，对所有敌人造成 3 点伤害");
+            }
         }
     }
-    return resolvedCount;
+
+    // 玩家操作可能改变敌人的判断条件，每张牌结算完立即刷新意图，保证“看到的就是要执行的”。
+    refreshEnemyIntents(&player);
+    checkBattleEnd();
 }
 
-// 个人等待不会驱动队列。最后一个存活者点结束后，在本次调用中锁定预告并收尾。
 CommandResult BattleEngine::setEnded(int seat, bool ended) {
-    if (!started() || !state_->cooperative() || state_->phase() != BattlePhase::PlayerTurn ||
-        seat < 0 || seat >= state_->playerCount() || hasPendingWork()) {
+    if (!started() || state_->phase() != BattlePhase::PlayerTurn || seat < 0 ||
+        seat >= state_->playerCount() || (!ended && !state_->cooperative()))
         return CommandResult::fail("当前不可更改结束状态");
-    }
     auto& p = state_->participant(seat);
-    if (!p.actor.alive()) return CommandResult::fail("已倒下，等待队友");
-    if (p.ended == ended) return CommandResult::fail("结束状态未变化");
+    if (!p.actor.alive())
+        return CommandResult::fail("已倒下，等待队友");
+    if (p.ended == ended)
+        return CommandResult::fail("结束状态未变化");
+    events_.clear();
     p.ended = ended;
-    state_->logFor(p, ended ? "结束行动" : "继续行动");
+    if (state_->cooperative())
+        state_->logFor(p, ended ? "结束行动" : "继续行动");
     for (int i = 0; i < state_->playerCount(); ++i) {
         const auto& other = state_->participant(i);
-        if (other.actor.alive() && !other.ended) return CommandResult::success();
+        if (other.actor.alive() && !other.ended)
+            return CommandResult::success();
     }
     executeEndTurnNow();
-    return CommandResult::success();
-}
-
-// 受理结束回合请求，队列中的牌优先结算。
-CommandResult BattleEngine::endTurn() {
-    if (started() && state_->cooperative()) return CommandResult::fail("请指定结束行动的玩家");
-    if (!started_ || state_->phase() != BattlePhase::PlayerTurn) {
-        return CommandResult::fail("当前不是玩家回合");
-    }
-
-    if (pendingEndTurn_) {
-        return CommandResult::fail("已请求结束回合，等待队列结算");
-    }
-
-    if (!playQueue_.empty()) {
-        pendingEndTurn_ = true;  // 先登记请求，留给队列清空后的下一步执行。
-        state_->addLog("已排队：待 " + std::to_string(playQueue_.size()) +
-                       " 张牌结算后结束回合");
-        return CommandResult::success();
-    }
-
-    executeEndTurnNow();//这一步会进一步结算回合以及开始敌方回合
     return CommandResult::success();
 }
 
@@ -261,7 +197,8 @@ void BattleEngine::executeEndTurnNow() {
     state_->setPhase(BattlePhase::EnemyTurn);
     for (int i = 0; i < state_->playerCount(); ++i) {
         auto& p = state_->participant(i);
-        if (!p.actor.alive()) continue;
+        if (!p.actor.alive())
+            continue;
         const int discarded = p.deck.discardHand();
         state_->logFor(p, "结束回合，弃置 " + std::to_string(discarded) + " 张手牌");
         triggerRelics(p, RelicTrigger::TurnEnd);
@@ -269,8 +206,8 @@ void BattleEngine::executeEndTurnNow() {
             const int before = p.actor.hp();
             p.actor.tickPoison();
             state_->logFor(p, "中毒发作：失去 " + std::to_string(before - p.actor.hp()) +
-                " 点生命（无视护盾），剩余 " + std::to_string(p.actor.status(StatusType::Poison)) +
-                " 层");
+                                  " 点生命（无视护盾），剩余 " +
+                                  std::to_string(p.actor.status(StatusType::Poison)) + " 层");
         }
     }
     checkBattleEnd();
@@ -301,6 +238,7 @@ void BattleEngine::beginEnemyTurn() {
                        std::to_string(enemy->status(StatusType::Poison)) + " 层");
     }
 
+    recordFalls();
     // 再按数组顺序行动；已经倒下的敌人跳过。
     for (auto& enemy : state_->enemies()) {
         if (!enemy || !enemy->alive()) {
@@ -330,6 +268,17 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
     const Intent intent = enemy.intent();
     const int strength = enemy.status(StatusType::Strength);
 
+    BattleEvent event{BattleEventKind::Enemy, enemy.id(), {}, {}, intent.kind};
+    if (intent.kind == IntentKind::Attack || intent.kind == IntentKind::AttackDefend ||
+        intent.kind == IntentKind::Debuff) {
+        for (int i = 0; i < state_->playerCount(); ++i) {
+            const auto& actor = state_->participant(i).actor;
+            if (actor.alive())
+                event.targets.push_back(actor.id());
+        }
+    }
+    events_.push_back(std::move(event));
+
     switch (intent.kind) {
         case IntentKind::Attack:
         case IntentKind::AttackDefend: {
@@ -338,7 +287,8 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
             for (int hit = 0; hit < intent.hits; ++hit) {
                 for (int seat = 0; seat < state_->playerCount(); ++seat) {
                     auto& p = state_->participant(seat);
-                    if (!p.actor.alive() && state_->cooperative()) continue;
+                    if (!p.actor.alive() && state_->cooperative())
+                        continue;
                     const int dealt = p.actor.takeDamage(damage);
                     std::string line = enemy.name() + " 使用「" + intent.label + "」，造成 " +
                                        std::to_string(dealt) + " 点伤害";
@@ -351,7 +301,8 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
             if (alsoBlock) {
                 enemy.gainBlock(intent.block);
                 if (state_->cooperative()) {
-                    state_->addLog(enemy.name() + " 获得 " + std::to_string(intent.block) + " 点护盾");
+                    state_->addLog(enemy.name() + " 获得 " + std::to_string(intent.block) +
+                                   " 点护盾");
                 }
             }
             break;
@@ -369,9 +320,11 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
         case IntentKind::Debuff: {
             for (int seat = 0; seat < state_->playerCount(); ++seat) {
                 auto& p = state_->participant(seat);
-                if (!p.actor.alive()) continue;
+                if (!p.actor.alive())
+                    continue;
                 p.actor.addStatus(StatusType::Poison, intent.poison);
-                state_->logFor(p, enemy.name() + " 施加了 " + std::to_string(intent.poison) + " 层中毒");
+                state_->logFor(
+                    p, enemy.name() + " 施加了 " + std::to_string(intent.poison) + " 层中毒");
             }
             break;
         }
@@ -380,9 +333,9 @@ void BattleEngine::executeEnemyIntent(Enemy& enemy) {
             if (intent.block > 0) {
                 enemy.gainBlock(intent.block);
             }
-            state_->addLog(enemy.name() + " 恢复 " + std::to_string(healed) + " 点生命" +
-                           (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾"
-                                             : ""));
+            state_->addLog(
+                enemy.name() + " 恢复 " + std::to_string(healed) + " 点生命" +
+                (intent.block > 0 ? "并获得 " + std::to_string(intent.block) + " 点护盾" : ""));
             break;
         }
         case IntentKind::Unknown:
@@ -403,9 +356,10 @@ void BattleEngine::refreshEnemyIntents(const BattlePlayer* source) {
             enemy->planIntent(*state_);
             const auto& now = enemy->intent();
             if (source && state_->cooperative() &&
-                (before.label != now.label || before.damage != now.damage || before.poison != now.poison)) {
+                (before.label != now.label || before.damage != now.damage ||
+                 before.poison != now.poison)) {
                 state_->logFor(*source, enemy->name() + " 改用「" + now.label + "」" +
-                                         now.describe(enemy->status(StatusType::Strength)));
+                                            now.describe(enemy->status(StatusType::Strength)));
             }
         }
     }
@@ -437,23 +391,22 @@ void BattleEngine::triggerRelics(BattlePlayer& owner, RelicTrigger trigger, cons
     }
 }
 
-// 清空待结算队列，把取出的卡牌送入弃牌堆并记录取消原因。
-int BattleEngine::cancelPendingPlays(const std::string& reasonLog) {
-    auto removed = playQueue_.clear();
-    for (auto& entry : removed) {
-        if (entry.card) {
-            state_->owner(entry.sourceId)->deck.moveToDiscard(entry.card);
-        }
-    }
-    if (!removed.empty()) {
-        state_->addLog(reasonLog + "，取消剩余 " + std::to_string(removed.size()) +
-                       " 张待结算卡牌");
-    }
-    return static_cast<int>(removed.size());
+// 每个倒下的单位只产生一次事件。战果切页后仍可在旧棋盘定位它。
+void BattleEngine::recordFalls() {
+    auto record = [this](const Actor& actor) {
+        if (actor.alive() || std::find(fallen_.begin(), fallen_.end(), actor.id()) != fallen_.end())
+            return;
+        fallen_.push_back(actor.id());
+        events_.push_back({BattleEventKind::Fallen, actor.id(), {}, {}});
+    };
+    for (int i = 0; i < state_->playerCount(); ++i) record(state_->participant(i).actor);
+    for (const auto& enemy : state_->enemies())
+        if (enemy)
+            record(*enemy);
 }
 
-// 先检查敌人是否全部倒下，再检查玩家是否倒下，必要时写入结束阶段。
 void BattleEngine::checkBattleEnd() {
+    recordFalls();
     if (state_->phase() == BattlePhase::Victory || state_->phase() == BattlePhase::Defeat) {
         return;
     }
@@ -465,20 +418,6 @@ void BattleEngine::checkBattleEnd() {
         state_->setPhase(BattlePhase::Defeat);
         state_->addLog("战斗失败");
     }
-}
-
-// 报告队列当前状态，等待结束回合的请求优先于待结算牌。
-CardPlayQueueState BattleEngine::queueState() const {
-    if (!started_ || !state_) {
-        return CardPlayQueueState::Idle;
-    }
-    if (pendingEndTurn_) {
-        return CardPlayQueueState::PendingEndTurn;
-    }
-    if (!playQueue_.empty()) {
-        return CardPlayQueueState::Resolving;
-    }
-    return CardPlayQueueState::Idle;
 }
 
 // 判断已经开战的战斗是否进入胜利或失败阶段。
