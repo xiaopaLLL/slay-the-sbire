@@ -151,7 +151,6 @@ set(GAME_SOURCE
     Classes/ui/CardWidget.cpp
     Classes/ui/DeckDialog.cpp
     Classes/ui/CheckBoxWidget.cpp
-    Classes/ui/EnemyWidget.cpp
     Classes/ui/SettingsDialog.cpp
     Classes/ui/SliderWidget.cpp
     Classes/ui/UnitWidget.cpp
@@ -184,7 +183,6 @@ set(GAME_HEADER
     Classes/ui/CardWidget.h
     Classes/ui/DeckDialog.h
     Classes/ui/CheckBoxWidget.h
-    Classes/ui/EnemyWidget.h
     Classes/ui/SettingsDialog.h
     Classes/ui/SliderWidget.h
     Classes/ui/Theme.h

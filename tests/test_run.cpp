@@ -160,7 +160,7 @@ void testRunMap() {
 
     std::string reason;
     expect(map.validate(&reason), "generated map should validate: " + reason);
-    expect(map.rows() == 15, "StS-style map should have 15 floors");
+    expect(map.bossRow() == 16, "StS-style map should have 15 floors plus boss");
     expect(map.columns() == 7, "StS-style map should have 7 columns");
     expect(map.nodes().size() >= 20, "generated map should have enough nodes");
 
@@ -189,7 +189,11 @@ void testRunMap() {
     expect(branches.size() <= 3, "start should have at most three branches");
 
     int guard = 0;
-    while (!map.bossVisited() && guard++ < 100) {
+    const auto bossVisited = [&]() {
+        const int bossId = map.bossNodeId();
+        return bossId >= 0 && map.node(bossId).visited;
+    };
+    while (!bossVisited() && guard++ < 100) {
         const auto options = map.available();
         expect(!options.empty(), "every visited node should have a path to the boss");
         if (options.empty()) {
@@ -197,7 +201,7 @@ void testRunMap() {
         }
         map.enter(options.front());
     }
-    expect(map.bossVisited(), "walking available nodes should reach the boss");
+    expect(bossVisited(), "walking available nodes should reach the boss");
     expect(map.available().empty(), "no nodes after boss");
 
     sbire::RunMap again = sbire::RunMap::generate(42);
@@ -338,22 +342,24 @@ void testRestHealing() {
 
 void testSettlementLifecycle() {
     sbire::RunState run;
-    sbire::BattleState result(run.character(), "守灯人", 70, 48, {}, {}, {}, 42);
+    sbire::BattleState result(sbire::PlayerSetup{run.character(), "守灯人", 70, 48, {}, {}, 42},
+                              std::nullopt, {});
     result.setPhase(sbire::BattlePhase::PlayerTurn);
-    expect(!run.settleBattle(3, result) && run.hp() == 70, "ignore an unfinished fight");
+    expect(!run.settleBattle(3, result, 0) && run.hp() == 70, "ignore an unfinished fight");
     result.setPhase(sbire::BattlePhase::Victory);
-    expect(!run.settleBattle(-1, result), "a missing node cannot be settled");
-    expect(run.settleBattle(3, result), "the first win counts");
+    expect(!run.settleBattle(-1, result, 0), "a missing node cannot be settled");
+    expect(run.settleBattle(3, result, 0), "the first win counts");
     result.player().takeDamage(11);
-    expect(run.settleBattle(6, result) && run.battlesWon() == 2, "another node counts");
-    expect(!run.settleBattle(3, result) && run.battlesWon() == 2, "an earlier node stays settled");
+    expect(run.settleBattle(6, result, 0) && run.battlesWon() == 2, "another node counts");
+    expect(!run.settleBattle(3, result, 0) && run.battlesWon() == 2,
+           "an earlier node stays settled");
 
     run.startNewRun(sbire::CharacterId::LanternKeeper);
     result.setPhase(sbire::BattlePhase::Defeat);
     result.player().takeDamage(result.player().hp());
-    expect(run.settleBattle(3, result), "new runs can reuse node ids");
+    expect(run.settleBattle(3, result, 0), "new runs can reuse node ids");
     expect(run.hp() == 0 && run.battlesWon() == 0, "defeat writes hp without a win");
-    expect(!run.settleBattle(3, result), "defeat is only settled once");
+    expect(!run.settleBattle(3, result, 0), "defeat is only settled once");
 }
 
 // 用一只 6 点生命的灰烬狼固定胜负。空过一回合再打斩击，确保战斗和整局生命不同。
@@ -370,15 +376,15 @@ void testRunStateAcrossBattles() {
     sbire::BattleEngine battle;
     battle.start(std::move(setup));
     expect(battle.setEnded(0, true).ok, "let the wolf attack");
-    expect(!run.settleBattle(3, battle.state()) && run.hp() == 50,
+    expect(!run.settleBattle(3, battle.state(), 0) && run.hp() == 50,
            "no writeback during player turn");
     expect(battle.playCard(0, 0, "enemy_0").ok, "play the finishing strike");
-    expect(run.settleBattle(3, battle.state()) && run.hp() == 48,
+    expect(run.settleBattle(3, battle.state(), 0) && run.hp() == 48,
            "write back remaining hp on victory");
     expect(run.addCard("heavy_strike"), "claim the card reward");
     expect(run.addRelic("ash_charm"), "claim the relic reward");
     expect(!run.addRelic("ash_charm"), "a duplicate charm should have no effect");
-    expect(!run.settleBattle(3, battle.state()), "reject a second settlement after rewards");
+    expect(!run.settleBattle(3, battle.state(), 0), "reject a second settlement after rewards");
     expect(run.hp() == 56 && run.maxHp() == 78, "a stale battle cannot overwrite the charm");
     expect(run.cardsAdded() == 1 && run.battlesWon() == 1, "count this battle only once");
     expect(run.relics() == std::vector<std::string>{"ember_lamp", "ash_charm"},
@@ -395,7 +401,9 @@ void testRunStateAcrossBattles() {
     const auto& state = engine.state();
     expect(state.player().hp() == 56 && state.player().maxHp() == 78,
            "the new battle inherits hp without applying the charm again");
-    expect(state.deck().totalSize() == static_cast<int>(initialDeck.size()) + 1,
+    const int deckCount =
+        state.deck().drawPileSize() + state.deck().handSize() + state.deck().discardPileSize();
+    expect(deckCount == static_cast<int>(initialDeck.size()) + 1,
            "the next battle includes the reward card");
     // 空过一轮，灰烬狼攻击 7，余烬灯给的 5 点护盾先抵扣。
     expect(engine.setEnded(0, true).ok, "the wolf should get a turn");
@@ -500,7 +508,7 @@ void testSessionGuards() {
         return;
     }
     const auto choices = s.cardRewards();
-    expect(s.phase() == RunPhase::Reward && !s.bossDefeated() && choices.size() == 3 &&
+    expect(s.phase() == RunPhase::Reward && choices.size() == 3 &&
                s.run().hp() == s.battle().state().player().hp() && s.run().battlesWon() == 1,
            "win writes back hp once before rewards");
     // strike 是已知的初始牌，当前不在奖励池内，单凭工厂能造出它不能通过校验。
@@ -513,14 +521,18 @@ void testSessionGuards() {
                "consume exactly one card choice");
     }
     // 第二场使用真实组装结果，核对刚领取的牌和生命都能跨场继承。
-    expect(s.enterNode(next) && s.hasBattle() && s.battle().state().deck().totalSize() == 11 &&
+    expect(s.enterNode(next) && s.hasBattle() &&
+               s.battle().state().deck().drawPileSize() + s.battle().state().deck().handSize() +
+                       s.battle().state().deck().discardPileSize() ==
+                   11 &&
                s.battle().state().player().hp() == s.run().hp(),
            "real next battle uses rewards");
     expect(winBattle(s), "second battle can settle");
-    s.startNewRun(CharacterId::LanternKeeper, 42);
-    expect(s.phase() == RunPhase::Map && !s.hasBattle() && s.cardRewards().empty() &&
-               !s.skipCardReward() && s.run().battlesWon() == 0 && s.run().cardsAdded() == 0,
-           "restart drops unclaimed rewards and clears old progress");
+    GameSession fresh(CharacterId::LanternKeeper, 42);
+    expect(fresh.phase() == RunPhase::Map && !fresh.hasBattle() && fresh.cardRewards().empty() &&
+               !fresh.skipCardReward() && fresh.run().battlesWon() == 0 &&
+               fresh.run().cardsAdded() == 0,
+           "fresh session starts clean without old rewards or progress");
 }
 
 // 两种入口的候选数不同，但都必须先处理卡牌，再领取至多一件遗物。
@@ -555,21 +567,25 @@ void testSessionRooms() {
                    s.relicRewards().empty() && !GameSessionTestAccess::settle(s),
                "consume one elite relic");
 
-        s.startNewRun(CharacterId::LanternKeeper, 42);
-        if (!reach(s, NodeType::Treasure) || s.relicRewards().empty()) {
+        GameSession treasure(CharacterId::LanternKeeper, 42, offer);
+        if (!reach(treasure, NodeType::Treasure) || treasure.relicRewards().empty()) {
             expect(false, "reach treasure");
             continue;
         }
-        const auto item = s.relicRewards().front();
-        expect(!s.rest() && !s.claimCard("strike"), "treasure rejects other room commands");
+        const auto item = treasure.relicRewards().front();
+        expect(!treasure.rest() && !treasure.claimCard("strike"),
+               "treasure rejects other room commands");
         if (offer == RelicOffer::Single) {
-            expect(s.leaveRoom() && !s.claimRelic(item) && !s.run().hasRelic(item),
+            expect(treasure.leaveRoom() && !treasure.claimRelic(item) &&
+                       !treasure.run().hasRelic(item),
                    "leave without picking up");
         } else {
-            expect(s.claimRelic(item) && !s.claimRelic(item) && !s.leaveRoom(),
+            expect(treasure.claimRelic(item) && !treasure.claimRelic(item) &&
+                       !treasure.leaveRoom(),
                    "treasure cannot be picked twice");
         }
-        expect(s.phase() == RunPhase::Map && s.relicRewards().empty(), "treasure closed");
+        expect(treasure.phase() == RunPhase::Map && treasure.relicRewards().empty(),
+               "treasure closed");
     }
 
     GameSession camp(CharacterId::LanternKeeper, 42);
@@ -582,8 +598,9 @@ void testSessionRooms() {
     expect(preview > 0 && camp.rest() && camp.run().hp() == hp + preview && !camp.rest() &&
                !camp.leaveRoom() && camp.restHealAmount() == 0,
            "camp preview and one-time heal agree");
-    camp.startNewRun(CharacterId::LanternKeeper, 42);
-    expect(reach(camp, NodeType::Rest) && camp.leaveRoom() && !camp.rest() && camp.run().hp() == hp,
+    GameSession leaveCamp(CharacterId::LanternKeeper, 42);
+    expect(reach(leaveCamp, NodeType::Rest) && leaveCamp.leaveRoom() && !leaveCamp.rest() &&
+               leaveCamp.run().hp() == hp,
            "leave camp without healing");
 }
 
@@ -601,11 +618,13 @@ void testSessionEndings() {
                !s.claimRelic("ash_charm") && s.run().hp() == 0 &&
                !s.enterNode(s.map().available().front()),
            "death cannot be undone by room commands");
-    s.startNewRun(CharacterId::LanternKeeper, 42);
-    expect(reach(s, NodeType::Boss) && s.map().bossVisited() && !s.bossDefeated() && winBattle(s) &&
-               s.phase() == RunPhase::Victory && s.bossDefeated() &&
-               !GameSessionTestAccess::settle(s) && !s.skipCardReward() &&
-               s.cardRewards().empty() && s.relicRewards().empty(),
+    GameSession bossRun(CharacterId::LanternKeeper, 42);
+    expect(reach(bossRun, NodeType::Boss) &&
+               bossRun.map().node(bossRun.map().bossNodeId()).visited &&
+               bossRun.phase() == RunPhase::Battle && winBattle(bossRun) &&
+               bossRun.phase() == RunPhase::Victory && !GameSessionTestAccess::settle(bossRun) &&
+               !bossRun.skipCardReward() && bossRun.cardRewards().empty() &&
+               bossRun.relicRewards().empty(),
            "boss win ends run without rewards");
 }
 
@@ -632,7 +651,7 @@ void testLocalPort() {
     const auto& v = port.view();
     expect(!v.team() && v.node == -1 && v.available.size() == 1, "one local seat");
     const auto mapDeck = v.ownDeck;
-    expect(mapDeck == CardLibrary::startingDeck(CharacterId::LanternKeeper), "solo map deck");
+    expect(mapDeck == characterDef(CharacterId::LanternKeeper).startingDeck, "solo map deck");
     expect(!submit(Rest{0}) && !submit(ChooseNode{-1}) && v.revision == 1,
            "rejected commands do not move the map");
     expect(submit(ChooseNode{v.available.at(0)}) && submit(ChooseNode{v.available.at(0)}) &&

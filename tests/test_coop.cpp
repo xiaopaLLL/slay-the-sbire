@@ -9,6 +9,7 @@
 #include "coop_bot.h"
 #include "coop_checks.h"
 #include "data/CardLibrary.h"
+#include "data/CharacterLibrary.h"
 #include "data/RelicLibrary.h"
 #include "net/CoopPeer.h"
 #include "net/CoopProtocol.h"
@@ -105,7 +106,7 @@ void testProtocol() {
     check(battleFrame.find("\"ownDeck\"") == std::string::npos, "no repeated deck in battle");
     stream += battleFrame;
     check(readPacket(stream, received) == ReadStatus::Complete && received.view.map.size() > 0 &&
-              received.view.ownDeck == CardLibrary::startingDeck(CharacterId::AshDancer) &&
+              received.view.ownDeck == characterDef(CharacterId::AshDancer).startingDeck &&
               received.view.map[0].next.size() > 0 && !stream.empty(),
           "map frame");
     check(readPacket(stream, received) == ReadStatus::Complete && stream.empty() &&

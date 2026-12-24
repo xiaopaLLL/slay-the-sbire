@@ -14,9 +14,6 @@ public:
 
     static CheckBoxWidget* create(const std::string& label, bool checked, Callback onToggled);
 
-    bool checked() const {
-        return checked_;
-    }
     void setChecked(bool checked, bool notify = false);
 
 private:

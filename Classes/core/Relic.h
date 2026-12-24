@@ -2,8 +2,6 @@
 
 #include <string>
 
-#include "core/BattleTypes.h"
-
 namespace sbire {
 
 class BattleState;
@@ -16,10 +14,8 @@ class Relic {
 public:
     virtual ~Relic() = default;
 
-    virtual std::string id() const = 0;             // 遗物 ID，用于遗物查询和整局记录
     virtual std::string name() const = 0;           // 显示名
     virtual std::string description() const = 0;    // 效果说明
-    virtual RelicTrigger trigger() const = 0;       // 遗物标记的触发类型
 
     // 基类回调默认是空实现，参数名写在注释里供阅读，具体遗物按需重写。
 

@@ -463,7 +463,7 @@ MapConfig normalizeConfig(MapConfig config) {
 RunMap::RunMap() = default;
 
 // 生成失败时的兜底：两条相邻车道 + 两个合并点，保证至少能玩、结构合法。
-RunMap RunMap::makeFallback(const MapConfig& config, std::uint32_t seed) {
+RunMap RunMap::makeFallback(const MapConfig& config) {
     Builder builder;
     const int startId = builder.addNode(0, config.columns / 2, NodeType::Start);
     const int bossId = builder.addNode(config.rows + 1, config.columns / 2, NodeType::Boss);
@@ -528,7 +528,6 @@ RunMap RunMap::makeFallback(const MapConfig& config, std::uint32_t seed) {
     map.maxInDegree_ = config.maxInDegree;
     map.treasureRow_ = config.treasureRow;
     map.preBossRestRow_ = config.preBossRestRow;
-    map.seed_ = seed;
     return map;
 }
 
@@ -562,7 +561,6 @@ RunMap RunMap::generate(std::uint32_t seed, const MapConfig& config) {
         map.maxInDegree_ = cfg.maxInDegree;
         map.treasureRow_ = cfg.treasureRow;
         map.preBossRestRow_ = cfg.preBossRestRow;
-        map.seed_ = seed;
 
         std::string reason;
         if (map.validate(&reason)) {
@@ -570,7 +568,7 @@ RunMap RunMap::generate(std::uint32_t seed, const MapConfig& config) {
         }
     }
 
-    return RunMap::makeFallback(cfg, seed);
+    return RunMap::makeFallback(cfg);
 }
 
 const MapNode& RunMap::node(int id) const {
@@ -617,11 +615,6 @@ void RunMap::enter(int id) {
     }
     route_.push_back(id);
     nodes_[static_cast<std::size_t>(id)].visited = true;
-}
-
-bool RunMap::bossVisited() const {
-    const int boss = bossNodeId();
-    return boss >= 0 && nodes_[static_cast<std::size_t>(boss)].visited;
 }
 
 int RunMap::bossNodeId() const {

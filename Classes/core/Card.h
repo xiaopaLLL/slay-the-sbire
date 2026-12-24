@@ -36,29 +36,10 @@ public:
     TargetType target() const {
         return def_.target;
     }
-    const std::vector<std::shared_ptr<Effect>>& effects() const {
-        return def_.effects;
-    }
-    // 返回相对纹理包根目录的插画路径；实际文件位置由客户端资源包解析器决定。
-    const std::string& imagePath() const {
-        return def_.imagePath;
-    }
-    // 返回相对纹理包根目录的音效路径；实际文件位置由客户端资源包解析器决定。
-    const std::string& soundPath() const {
-        return def_.soundPath;
-    }
-    bool hasImage() const {
-        return !def_.imagePath.empty();
-    }
-    bool hasSound() const {
-        return !def_.soundPath.empty();
-    }
 
     // 自动出牌用它判断一张牌是否包含护盾、抽牌等效果。
     bool hasEffect(EffectKind kind) const;
 
-    // 检查当前能量是否付得起费用。
-    bool canPlay(const BattleState& state) const;
     bool affordable(int energy) const { return def_.affordable(energy); }
 
     // 将出牌者和目标的战斗实例 ID 传给效果，由效果修改当前战斗状态。

@@ -19,9 +19,6 @@ public:
     int discardHand();  // 把剩余手牌全部移入弃牌堆，返回弃掉的张数。
     void shuffle(Rng& rng);  // 打乱当前抽牌堆。
 
-    bool empty() const {  // 查询抽牌堆是否为空。
-        return drawPile_.empty();
-    }
     int handSize() const {
         return static_cast<int>(hand_.size());
     }
@@ -30,9 +27,6 @@ public:
     }
     int discardPileSize() const {
         return static_cast<int>(discardPile_.size());
-    }
-    int totalSize() const {
-        return drawPileSize() + handSize() + discardPileSize();
     }
 
     const std::vector<std::shared_ptr<Card>>& hand() const {

@@ -48,10 +48,6 @@ class BattleState {
 public:
     BattleState(PlayerSetup first, std::optional<PlayerSetup> second,
                 std::vector<std::unique_ptr<Enemy>> enemies);
-    BattleState(CharacterId character, std::string playerName, int playerMaxHp, int playerHp,
-                std::vector<std::unique_ptr<Enemy>> enemies,
-                std::vector<std::shared_ptr<Card>> deck,
-                std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed);
     BattleState(const BattleState&) = delete;
     BattleState& operator=(const BattleState&) = delete;
 
@@ -67,16 +63,9 @@ public:
     // 单机兼容入口。合作战斗中缺少座位属于程序错误，不能悄悄选房主。
     Actor& player() { return solo().actor; }
     const Actor& player() const { return solo().actor; }
-    Deck& deck() { return solo().deck; }
     const Deck& deck() const { return solo().deck; }
-    std::vector<std::unique_ptr<Relic>>& relics() { return solo().relics; }
-    const std::vector<std::unique_ptr<Relic>>& relics() const { return solo().relics; }
-    CharacterId character() const { return solo().character; }
     const std::string& playerName() const { return solo().name; }
-    Rng& rng() { return solo().rng; }
     int energy() const { return solo().energy; }
-    void setEnergy(int amount) { solo().energy = amount; }
-    bool spendEnergy(int amount);
 
     std::vector<std::unique_ptr<Enemy>>& enemies() {
         return enemies_;
@@ -100,8 +89,6 @@ public:
 
     // 先匹配玩家 ID，再查敌人，找不到时返回 nullptr。
     Actor* findActor(const std::string& id);
-    // 按相同顺序查找单位，返回 const Actor*。
-    const Actor* findActor(const std::string& id) const;
     // 按实例 ID 取单位的显示名，找不到时使用「敌人」。
     std::string actorName(const Actor& actor) const;
 

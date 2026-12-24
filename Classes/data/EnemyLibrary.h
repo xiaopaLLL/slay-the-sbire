@@ -12,7 +12,6 @@ class Enemy;
 // actorId 形如 enemy_0 / enemy_1，命令和 UI 都用它定位目标。
 std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::string& actorId,
                                    int hpBonus = 0, int strengthBonus = 0);
-std::vector<std::string> normalEnemyIds();
 std::string enemyName(const std::string& id);
 bool isKnownEnemy(const std::string& id);
 

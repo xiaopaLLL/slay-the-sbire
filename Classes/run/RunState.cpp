@@ -64,10 +64,6 @@ int RunState::restHealAmount() const {
     return std::min(base, maxHp_ - hp_);
 }
 
-bool RunState::settleBattle(int nodeId, const BattleState& battle) {
-    return !battle.cooperative() && settleBattle(nodeId, battle, 0);
-}
-
 bool RunState::settleBattle(int nodeId, const BattleState& battle, int seat) {
     if (seat < 0 || seat >= battle.playerCount()) return false;
     const auto phase = battle.phase();

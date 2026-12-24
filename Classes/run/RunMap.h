@@ -61,21 +61,14 @@ public:
     bool canEnter(int id) const;
     void enter(int id);
 
-    bool bossVisited() const;
     int bossNodeId() const;
     int startNodeId() const;
 
-    int rows() const {
-        return rows_;
-    }
     int columns() const {
         return columns_;
     }
     int bossRow() const {
         return rows_ + 1;
-    }
-    std::uint32_t seed() const {
-        return seed_;
     }
 
     // 生成后自检：连通性、度数、交叉、固定行、配额。
@@ -84,7 +77,7 @@ public:
     static std::string nodeTypeName(NodeType type);
 
 private:
-    static RunMap makeFallback(const MapConfig& config, std::uint32_t seed);
+    static RunMap makeFallback(const MapConfig& config);
 
     std::vector<MapNode> nodes_;
     std::vector<int> route_;
@@ -94,7 +87,6 @@ private:
     int maxInDegree_ = 3;
     int treasureRow_ = 9;
     int preBossRestRow_ = 15;
-    std::uint32_t seed_ = 0;
 };
 
 }  // namespace sbire

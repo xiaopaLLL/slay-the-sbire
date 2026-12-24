@@ -14,9 +14,6 @@ public:
     static SliderWidget* create(float width, float initialValue, Callback onChanged,
                                 Callback onReleased = nullptr);
 
-    float value() const {
-        return value_;
-    }
     void setValue(float value, bool notify = false);
     void setEnabled(bool enabled);
 

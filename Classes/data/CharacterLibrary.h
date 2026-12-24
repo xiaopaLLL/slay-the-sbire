@@ -12,7 +12,6 @@ struct CharacterDef {
     CharacterId id = CharacterId::LanternKeeper; // 角色标识，默认是守灯人
     std::string resourceKey; // 稳定资源键（如 "lantern_keeper"），供贴图等表现层查找
     std::string name;   // 显示名
-    std::string subtitle; // 角色副标题
     int maxHp = 70;  // 开局生命上限
     std::string mechanicName;  // 专属机制名称
     std::string mechanicText; // 专属机制的展示说明

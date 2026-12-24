@@ -110,10 +110,6 @@ float GameSettings::effectiveSfxVolume() const {
     return muted_ ? 0.0f : clampUnit(masterVolume_ * sfxVolume_);
 }
 
-float GameSettings::effectiveBgmVolume() const {
-    return muted_ ? 0.0f : clampUnit(masterVolume_ * bgmVolume_);
-}
-
 float GameSettings::battleAnimationScale() const {
     return fastAnimation_ ? 0.55f : 1.0f;
 }

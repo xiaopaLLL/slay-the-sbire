@@ -183,14 +183,8 @@ struct StartWithPoison final : Relic {
     std::string name() const override {
         return "初始中毒";
     }
-    std::string id() const override {
-        return "test";
-    }
     std::string description() const override {
         return {};
-    }
-    RelicTrigger trigger() const override {
-        return RelicTrigger::BattleStart;
     }
     void onBattleStart(BattleState&, BattlePlayer& owner) override {
         owner.actor.addStatus(StatusType::Poison, 2);

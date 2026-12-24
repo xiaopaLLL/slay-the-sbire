@@ -9,7 +9,6 @@
 
 #include <utility>
 
-#include "core/BattleState.h"
 #include "core/Effect.h"
 
 namespace sbire {
@@ -28,11 +27,6 @@ bool Card::hasEffect(EffectKind kind) const {
         }
     }
     return false;
-}
-
-// 仅检查能量；目标合法性由 BattleEngine 统一校验。
-bool Card::canPlay(const BattleState& state) const {
-    return affordable(state.energy());
 }
 
 // 组合牌的所有效果依序作用于同一战场。

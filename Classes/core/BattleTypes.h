@@ -59,12 +59,11 @@ enum class EffectKind {
     Draw,
 };
 
-// 遗物的时机标记，也是引擎选择遗物回调时使用的枚举。
+// 引擎选择遗物回调时使用的触发时机枚举。
 enum class RelicTrigger {
     BattleStart,  // 开战，首次抽牌前。
     CardPlayed,   // 卡牌效果执行后，这张牌进入弃牌堆前。
     TurnEnd,      // 弃掉剩余手牌后，玩家中毒结算前。
-    Passive,      // 标记被动遗物，由对应规则处理。
 };
 
 // Enemy 规划并保存这份动作数据，界面读取预览，引擎在敌方阶段按它结算。

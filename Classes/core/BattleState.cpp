@@ -35,14 +35,6 @@ BattleState::BattleState(PlayerSetup first, std::optional<PlayerSetup> second,
     }
 }
 
-BattleState::BattleState(CharacterId character, std::string playerName, int playerMaxHp, int playerHp,
-                         std::vector<std::unique_ptr<Enemy>> enemies,
-                         std::vector<std::shared_ptr<Card>> deck,
-                         std::vector<std::unique_ptr<Relic>> relics, std::uint32_t seed)
-    : BattleState(PlayerSetup{character, std::move(playerName), playerMaxHp, playerHp,
-                              std::move(deck), std::move(relics), seed},
-                  std::nullopt, std::move(enemies)) {}
-
 const BattlePlayer& BattleState::solo() const {
     if (cooperative()) throw std::logic_error("co-op action requires a seat");
     return players_.front();
@@ -150,28 +142,12 @@ Actor* BattleState::findActor(const std::string& id) {
     return enemy(id);
 }
 
-const Actor* BattleState::findActor(const std::string& id) const {
-    for (const auto& p : players_) {
-        if (p.actor.id() == id) return &p.actor;
-    }
-    return enemy(id);
-}
-
 std::string BattleState::actorName(const Actor& actor) const {
     for (const auto& p : players_) {
         if (actor.id() == p.actor.id()) return p.name;
     }
     if (const Enemy* target = enemy(actor.id())) return target->name();
     return "敌人";
-}
-
-// 扣能量；不足时返回 false，由 BattleEngine 在出牌前先校验。
-bool BattleState::spendEnergy(int amount) {
-    if (amount < 0 || solo().energy < amount) {
-        return false;
-    }
-    solo().energy -= amount;
-    return true;
 }
 
 void BattleState::logFor(const BattlePlayer& player, std::string line) {

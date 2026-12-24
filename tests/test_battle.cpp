@@ -7,6 +7,7 @@
 
 #include <iostream>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,7 @@
 #include "core/Card.h"
 #include "core/Enemy.h"
 #include "data/CardLibrary.h"
+#include "data/CharacterLibrary.h"
 #include "data/EnemyLibrary.h"
 #include "data/RelicLibrary.h"
 
@@ -378,7 +380,11 @@ void testRedirectAfterDefeat() {
 }
 
 void testCardsExposeDefaultAssetPaths() {
-    const auto ids = sbire::CardLibrary::allCardIds();
+    std::set<std::string> ids;
+    for (const auto& role : sbire::allCharacters()) {
+        ids.insert(role.startingDeck.begin(), role.startingDeck.end());
+        ids.insert(role.rewardPool.begin(), role.rewardPool.end());
+    }
     expect(!ids.empty() && !sbire::CardLibrary::contains("missing") &&
                !sbire::CardLibrary::create("missing") && !sbire::CardLibrary::info("missing"),
            "unknown card rejected by both lookups");
@@ -394,28 +400,16 @@ void testCardsExposeDefaultAssetPaths() {
         expect(info && info == sbire::CardLibrary::info(id) && info->id == id &&
                    info->name == card->name() && info->cost == card->cost() &&
                    info->target == card->target() && info->type == card->type() &&
-                   info->description == card->description() && !info->description.empty() &&
-                   info->imagePath == card->imagePath() && info->soundPath == card->soundPath() &&
-                   card->effects().front() != sbire::CardLibrary::create(id)->effects().front(),
-               "shared metadata, independent effects: " + id);
-        expect(card->hasImage(), "card should have image path: " + id);
-        expect(card->hasSound(), "card should have sound path: " + id);
-        expect(card->imagePath() == "images/cards/" + id + ".png",
+                   info->description == card->description() && !info->description.empty(),
+               "shared metadata matches created card: " + id);
+        if (!info) {
+            continue;
+        }
+        expect(info->imagePath == "images/cards/" + id + ".png",
                "card imagePath should match convention: " + id);
-        expect(card->soundPath() == "audio/cards/" + id + ".mp3",
+        expect(info->soundPath == "audio/cards/" + id + ".mp3",
                "card soundPath should match convention: " + id);
     }
-
-    sbire::CardDef customDef;
-    customDef.id = "custom_card";
-    customDef.name = "自定义牌";
-    customDef.imagePath = "images/cards/custom.png";
-    customDef.soundPath = "audio/cards/custom.ogg";
-    sbire::Card customCard(std::move(customDef));
-    expect(customCard.imagePath() == "images/cards/custom.png",
-           "custom CardDef imagePath should be preserved");
-    expect(customCard.soundPath() == "audio/cards/custom.ogg",
-           "custom CardDef soundPath should be preserved");
 }
 
 void testAshDancerCombo() {

@@ -149,7 +149,6 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
 
     muteCheck_ = CheckBoxWidget::create("全部静音", false, [this](bool checked) {
         GameSettings::instance().setMuted(checked);
-        AudioService::instance().applySettings();
         syncControlsFromSettings();
     });
     muteCheck_->setPosition(cocos2d::Vec2(leftX, 392.0f));
@@ -179,7 +178,6 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
         "主音量", 344.0f, masterSlider_, masterValueLabel_,
         [this](float value) {
             GameSettings::instance().setMasterVolume(value);
-            AudioService::instance().applySettings();
             if (masterValueLabel_ != nullptr) {
                 masterValueLabel_->setString(formatPercent(value));
             }
@@ -198,7 +196,6 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
 
     addSliderRow("背景音乐", 248.0f, bgmSlider_, bgmValueLabel_, [this](float value) {
         GameSettings::instance().setBgmVolume(value);
-        AudioService::instance().applySettings();
         if (bgmValueLabel_ != nullptr) {
             bgmValueLabel_->setString(formatPercent(value));
         }
@@ -417,7 +414,6 @@ void SettingsDialog::resetDefaults() {
     GameSettings::instance().resetToDefaults();
     ResourcePackManager::instance().setActivePack(GameSettings::instance().texturePack());
     AudioService::instance().uncacheAll();
-    AudioService::instance().applySettings();
     cocos2d::Director::getInstance()->setDisplayStats(GameSettings::instance().showDisplayStats());
     syncControlsFromSettings();
     refreshPackPreview();

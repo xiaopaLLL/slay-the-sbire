@@ -366,7 +366,6 @@ void BattleEngine::refreshEnemyIntents(const BattlePlayer* source) {
 }
 
 // switch 看的是引擎传入的事件。每件遗物都收到对应回调，未重写时执行基类空实现。
-// Relic::trigger() 只提供标记，在这里不参与筛选。
 void BattleEngine::triggerRelics(BattlePlayer& owner, RelicTrigger trigger, const Card* card,
                                  const std::string& targetId) {
     for (auto& relic : owner.relics) {
@@ -384,8 +383,6 @@ void BattleEngine::triggerRelics(BattlePlayer& owner, RelicTrigger trigger, cons
                 break;
             case RelicTrigger::TurnEnd:
                 relic->onTurnEnd(*state_, owner);
-                break;
-            case RelicTrigger::Passive:
                 break;
         }
     }

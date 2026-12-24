@@ -21,8 +21,6 @@ public:
     GameSession& operator=(const GameSession&) = delete;
     ~GameSession();
 
-    void startNewRun(CharacterId character, std::uint32_t seed = 0);
-
     RunPhase phase() const;
     int playerCount() const {
         return static_cast<int>(party_.size());
@@ -37,9 +35,6 @@ public:
         return encounter_;
     }
     NodeType currentNodeType() const;
-    bool bossDefeated() const {
-        return phase() == RunPhase::Victory;
-    }
     const std::string& notice() const {
         return notice_;
     }

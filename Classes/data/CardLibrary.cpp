@@ -155,17 +155,6 @@ bool CardLibrary::contains(const std::string& id) {
     return findCard(id) != nullptr;
 }
 
-std::vector<std::string> CardLibrary::allCardIds() {
-    std::vector<std::string> ids;
-    for (const auto& recipe : kCards) ids.emplace_back(recipe.info.id);
-    return ids;
-}
-
-// 从角色定义读取初始牌组 ID 列表。
-std::vector<std::string> CardLibrary::startingDeck(CharacterId character) {
-    return characterDef(character).startingDeck;
-}
-
 std::vector<std::string> CardLibrary::rewardPool(CharacterId character) {
     return characterDef(character).rewardPool;
 }

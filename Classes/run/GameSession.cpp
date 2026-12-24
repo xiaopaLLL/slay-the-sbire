@@ -1,7 +1,6 @@
 #include "run/GameSession.h"
 
 #include <algorithm>
-#include <random>
 
 #include "core/BattleEngine.h"
 #include "data/CardLibrary.h"
@@ -39,19 +38,6 @@ GameSession::GameSession(CharacterId first, CharacterId second, std::uint32_t se
 }
 
 GameSession::~GameSession() = default;
-
-void GameSession::startNewRun(CharacterId character, std::uint32_t seed) {
-    const auto actual = seed ? seed : static_cast<std::uint32_t>(std::random_device{}());
-    party_.resize(1);
-    party_[0].startNewRun(character);
-    encounters_ = Rng(actual);
-    map_ = RunMap::generate(actual);
-    lastBattle_.reset();
-    encounter_ = {};
-    room_ = MapRoom{};
-    notice_.clear();
-    events_.clear();
-}
 
 RunPhase GameSession::phase() const {
     return std::visit([](const auto& room) { return room.phase; }, room_);

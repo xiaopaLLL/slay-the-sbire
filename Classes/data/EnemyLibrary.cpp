@@ -512,11 +512,6 @@ std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::str
     return nullptr;
 }
 
-// 普通敌人模板列表；Encounter 用它登记单敌人候选并校验固定组合。
-std::vector<std::string> normalEnemyIds() {
-    return {"ash_wolf", "corrupt_vine", "cinder_hound", "ash_moth", "slag_sentinel"};
-}
-
 // 模板 ID → 显示名；日志/地图/遭遇名使用。
 std::string enemyName(const std::string& id) {
     if (id == "ash_wolf") {
