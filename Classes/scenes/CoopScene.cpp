@@ -1,10 +1,7 @@
 #include "scenes/CoopScene.h"
 
-#include <algorithm>
 #include <random>
 
-#include "data/CharacterLibrary.h"
-#include "data/RelicLibrary.h"
 #include "scenes/GameScene.h"
 #include "scenes/MainMenuScene.h"
 #include "ui/GameWidgets.h"
@@ -244,39 +241,17 @@ void CoopScene::showLobby(const View& v) {
 
     for (int i = 0; i < sbire::coop::kSeats; ++i) {
         const auto& p = v.players[i];
-        float x = i == 0 ? 351.0f : 929.0f;
-        const bool self = i == v.self;
-        panel(root, x, 408, 552, 248);
-        panel(root, x, 531, 552, 3, self ? kAccent : kCardBorder);
-        const std::string who = seatName(i, v.self) + (i == 0 ? " · 房主" : " · 成员");
-        line(root, x - 46, 500, who + "    " + p.name, 20, self ? kAccent : kText, 412);
-        line(root, x + 207, 500,
-             p.name.empty() ? "空位"
-             : p.ready      ? "已准备"
-                            : "未准备",
-             16, p.ready ? kHeal : kMuted);
-        panel(root, x, 474, 496, 1, kCardBorder);
-        if (p.role < 0) {
-            line(root, x, 382, p.name.empty() ? "等待队友加入" : "选择下方角色", 23, kMuted);
-            continue;
-        }
-        const auto& role = sbire::characterDef(static_cast<sbire::CharacterId>(p.role));
-        portrait(root, x - 184, 378, p.role, 148);
-        line(root, x + 62, 438, role.name + "  ·  " + to_string(role.maxHp) + " 生命", 22, kText);
-        line(root, x + 62, 400, "初始遗物  " + sbire::relicName(role.startingRelic), 17, kBlock);
-        paragraph(root, x + 62, 345, 343, role.mechanicText, 16);
+        const float x = i == 0 ? 351.0f : 929.0f;
+        RoleCardSpec spec;
+        spec.header = seatName(i, v.self) + (i == 0 ? " · 房主" : " · 成员") + "    " + p.name;
+        spec.status = p.name.empty() ? "空位" : (p.ready ? "已准备" : "未准备");
+        spec.emptyText = p.name.empty() ? "等待队友加入" : "选择下方角色";
+        spec.role = p.role;
+        spec.highlight = i == v.self;
+        spec.ready = p.ready;
+        roleCard(root, x, 408.0f, spec);
     }
-    const auto& characters = sbire::allCharacters();
-    const float spacing = std::min(282.0f, 1160.0f / static_cast<float>(characters.size()));
-    for (std::size_t i = 0; i < characters.size(); ++i) {
-        const auto role = static_cast<int>(characters[i].id);
-        const float x = 640.0f + (static_cast<float>(i) - (characters.size() - 1) * 0.5f) * spacing;
-        const bool selected = v.me().role == role;
-        std::string name = roleName(role) + (selected ? " · 已选" : "");
-        button(root, x, 235, spacing - 27, name,
-               selected || pending_ ? Click{} : Click([this, role] { send({Op::Select, role}); }),
-               kText);
-    }
+    rolePicker(root, 235.0f, v.me().role, pending_, [this](int role) { send({Op::Select, role}); });
     const bool ready = v.me().ready;
     button(root, 499, 166, 255, ready ? "取消准备" : "准备",
            v.me().role < 0 || pending_ ? Click{}

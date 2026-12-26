@@ -138,6 +138,7 @@ set(GAME_SOURCE
     Classes/ui/GameWidgets.cpp
     Classes/scenes/MainMenuScene.cpp
     Classes/scenes/MapPage.cpp
+    Classes/scenes/SoloSelectScene.cpp
     Classes/services/AudioService.cpp
     Classes/services/GameSettings.cpp
     Classes/services/ResourcePackManager.cpp
@@ -169,6 +170,7 @@ set(GAME_HEADER
     Classes/ui/GameWidgets.h
     Classes/scenes/MainMenuScene.h
     Classes/scenes/MapPage.h
+    Classes/scenes/SoloSelectScene.h
     Classes/scenes/RoomPages.h
     Classes/services/AudioService.h
     Classes/services/GameSettings.h

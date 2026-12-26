@@ -64,6 +64,43 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
     parent->addChild(menu);
 }
 
+void roleCard(Node* parent, float x, float y, const RoleCardSpec& spec) {
+    panel(parent, x, y, 552, 248);
+    panel(parent, x, y + 123, 552, 3, spec.highlight ? kAccent : kCardBorder);
+    line(parent, x - 46, y + 92, spec.header, 20, spec.highlight ? kAccent : kText, 412);
+    line(parent, x + 207, y + 92, spec.status, 16, spec.ready ? kHeal : kMuted);
+    panel(parent, x, y + 66, 496, 1, kCardBorder);
+    if (spec.role < 0) {
+        line(parent, x, y - 26, spec.emptyText, 23, kMuted);
+        return;
+    }
+    const auto& role = sbire::characterDef(static_cast<sbire::CharacterId>(spec.role));
+    portrait(parent, x - 184, y - 30, spec.role, 148);
+    line(parent, x + 62, y + 30, role.name + "  ·  " + std::to_string(role.maxHp) + " 生命", 22,
+         kText);
+    line(parent, x + 62, y - 8, "初始遗物  " + sbire::relicName(role.startingRelic), 17, kBlock);
+    paragraph(parent, x + 62, y - 63, 343, role.mechanicText, 16);
+}
+
+void rolePicker(Node* parent, float y, int selectedRole, bool disabled,
+                std::function<void(int)> onSelect) {
+    const auto& characters = sbire::allCharacters();
+    if (characters.empty())
+        return;
+    const float spacing = std::min(282.0f, 1160.0f / static_cast<float>(characters.size()));
+    for (std::size_t i = 0; i < characters.size(); ++i) {
+        const auto role = static_cast<int>(characters[i].id);
+        const float x =
+            640.0f + (static_cast<float>(i) - (characters.size() - 1) * 0.5f) * spacing;
+        const bool selected = selectedRole == role;
+        const std::string name = roleName(role) + (selected ? " · 已选" : "");
+        button(parent, x, y, spacing - 27, name,
+               selected || disabled || !onSelect ? Click{}
+                                                 : Click([onSelect, role] { onSelect(role); }),
+               kText);
+    }
+}
+
 void portrait(Node* parent, float x, float y, int role, float height) {
     if (role < 0)
         return;

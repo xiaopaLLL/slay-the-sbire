@@ -1,16 +1,14 @@
 // =============================================================================
 // 文件：Classes/scenes/MainMenuScene.cpp
 // 职责：主菜单场景实现。
-// 说明：显示标题与开始/退出按钮，开始冒险时创建新 Run 并切到 GameScene。
-// 调用关系：使用 GameScene::solo；通过 Director::replaceScene 切场景。
+// 说明：显示标题与单人冒险/双人合作/设置/退出按钮，单人冒险进入选角色场景。
+// 调用关系：切到 SoloSelectScene 或 CoopScene；通过 Director::replaceScene 切场景。
 // =============================================================================
 
 #include "scenes/MainMenuScene.h"
 
-#include "core/BattleTypes.h"
-#include "data/CharacterLibrary.h"
 #include "scenes/CoopScene.h"
-#include "scenes/GameScene.h"
+#include "scenes/SoloSelectScene.h"
 #include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
 
@@ -46,17 +44,13 @@ bool MainMenuScene::init() {
     addChild(description);
 
     auto* menu = Menu::create();
-    for (const auto& character : sbire::allCharacters()) {
-        const auto id = character.id;
-        auto* start = sbireui::makeButton(
-            "开始冒险 · " + character.name, 24,
-            [this, id](Ref*) {
-                if (!settingsOpen_)
-                    Director::getInstance()->replaceScene(GameScene::solo(id));
-            },
-            id == sbire::CharacterId::LanternKeeper ? sbireui::kAccent : sbireui::kBlock);
-        menu->addChild(start);
-    }
+    auto* soloItem = sbireui::makeButton(
+        "单人冒险", 26,
+        [this](Ref*) {
+            if (!settingsOpen_)
+                Director::getInstance()->replaceScene(SoloSelectScene::create());
+        },
+        sbireui::kAccent);
     auto* coopItem = sbireui::makeButton(
         "双人合作 · 局域网", 26,
         [this](Ref*) {
@@ -69,11 +63,12 @@ bool MainMenuScene::init() {
     auto* quitItem = sbireui::makeButton("退出游戏", 22, CC_CALLBACK_1(MainMenuScene::onQuit, this),
                                          sbireui::kMuted);
 
+    menu->addChild(soloItem);
     menu->addChild(coopItem);
     menu->addChild(settingsItem);
     menu->addChild(quitItem);
-    menu->alignItemsVerticallyWithPadding(16.0f);
-    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 250.0f));
+    menu->alignItemsVerticallyWithPadding(18.0f);
+    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 255.0f));
     addChild(menu);
 
     auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 双角色分支地图版", 14, sbireui::kMuted);
