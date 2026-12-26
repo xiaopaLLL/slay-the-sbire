@@ -43,7 +43,7 @@ void rest(Party& party, const Picks& targets, std::string& notice) {
         player.heal(amount);
         restored[*target] += amount;
     }
-    notice = std::string(party.size() == 1 ? "营火治疗 +" : "营火治疗    甲 +") +
+    notice = std::string(party.size() == 1 ? "休息恢复 +" : "休息恢复    甲 +") +
              std::to_string(restored[0]);
     if (party.size() > 1)
         notice += "    乙 +" + std::to_string(restored[1]);
@@ -53,7 +53,7 @@ void rescue(Party& party, std::string& notice) {
     for (int i = 0; i < static_cast<int>(party.size()); ++i) {
         if (party[i].hp() == 0) {
             party[i].setHp(1);
-            notice += std::string(" · ") + label(i) + " 获救，生命 0 → 1";
+            notice += std::string(" · ") + label(i) + " 获救，生命 0 -> 1";
         }
     }
 }

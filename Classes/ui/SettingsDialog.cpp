@@ -45,10 +45,10 @@ bool SettingsDialog::initWith(CloseCallback onClose) {
     }
 
     onClose_ = std::move(onClose);
-    previewCardIds_ = {"strike", "defend", "ember_strike", "poison",
-                       "detonate", "heavy_strike", "ember_veil", "quick_step",
-                       "spark", "flurry", "shield_bash", "lantern_flare",
-                       "dance_step", "finisher"};
+    previewCardIds_ = {"ember_strike", "heavy_strike", "spark", "flurry",
+                       "strike", "defend", "iron_wall", "poison_cloud",
+                       "shield_bash", "forge_guard", "venom_blade", "bandage",
+                       "detonate", "lantern_flare", "last_light", "finisher"};
     previewCardIndex_ = 0;
 
     setContentSize(cocos2d::Size(kWidth, kHeight));
@@ -95,7 +95,7 @@ bool SettingsDialog::initWith(CloseCallback onClose) {
     headerBar->setPosition(cocos2d::Vec2(0.0f, kDialogHeight - kHeaderHeight));
     panel->addChild(headerBar, 2);
 
-    auto* title = makeLabel("游戏设置", 26, kAccent);
+    auto* title = makeLabel("设 置", 28, kAccent);
     title->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
     title->setPosition(cocos2d::Vec2(28.0f, kDialogHeight - kHeaderHeight * 0.5f));
     panel->addChild(title, 3);
@@ -175,7 +175,7 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
     };
 
     addSliderRow(
-        "主音量", 344.0f, masterSlider_, masterValueLabel_,
+        "主音量", 336.0f, masterSlider_, masterValueLabel_,
         [this](float value) {
             GameSettings::instance().setMasterVolume(value);
             if (masterValueLabel_ != nullptr) {
@@ -185,7 +185,7 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
         [this](float) { playPreviewSfx(); });
 
     addSliderRow(
-        "音效音量", 296.0f, sfxSlider_, sfxValueLabel_,
+        "音效音量", 282.0f, sfxSlider_, sfxValueLabel_,
         [this](float value) {
             GameSettings::instance().setSfxVolume(value);
             if (sfxValueLabel_ != nullptr) {
@@ -194,37 +194,30 @@ void SettingsDialog::buildLeftColumn(cocos2d::Node* panel) {
         },
         [this](float) { playPreviewSfx(); });
 
-    addSliderRow("背景音乐", 248.0f, bgmSlider_, bgmValueLabel_, [this](float value) {
-        GameSettings::instance().setBgmVolume(value);
-        if (bgmValueLabel_ != nullptr) {
-            bgmValueLabel_->setString(formatPercent(value));
-        }
-    });
-
     auto* generalTitle = makeLabel("常规选项", 19, kAccent);
     generalTitle->setAnchorPoint(cocos2d::Vec2(0.0f, 0.5f));
-    generalTitle->setPosition(cocos2d::Vec2(leftX, 192.0f));
+    generalTitle->setPosition(cocos2d::Vec2(leftX, 214.0f));
     panel->addChild(generalTitle, 3);
 
-    fastAnimCheck_ = CheckBoxWidget::create("快速战斗动画（加快出牌与结算节奏）", false,
+    fastAnimCheck_ = CheckBoxWidget::create("快速战斗动画", false,
                                             [](bool checked) {
                                                 GameSettings::instance().setFastAnimation(checked);
                                             });
-    fastAnimCheck_->setPosition(cocos2d::Vec2(leftX, 148.0f));
+    fastAnimCheck_->setPosition(cocos2d::Vec2(leftX, 168.0f));
     panel->addChild(fastAnimCheck_, 3);
 
-    statsCheck_ = CheckBoxWidget::create("显示性能统计（FPS / 渲染信息）", false, [](bool checked) {
+    statsCheck_ = CheckBoxWidget::create("显示性能统计", false, [](bool checked) {
         GameSettings::instance().setShowDisplayStats(checked);
         cocos2d::Director::getInstance()->setDisplayStats(checked);
     });
-    statsCheck_->setPosition(cocos2d::Vec2(leftX, 104.0f));
+    statsCheck_->setPosition(cocos2d::Vec2(leftX, 122.0f));
     panel->addChild(statsCheck_, 3);
 }
 
 void SettingsDialog::buildRightColumn(cocos2d::Node* panel) {
     const float centerX = 684.0f;
 
-    auto* packTitle = makeLabel("纹理包与资源预览", 19, kAccent);
+    auto* packTitle = makeLabel("资源包", 19, kAccent);
     packTitle->setPosition(cocos2d::Vec2(centerX, 434.0f));
     panel->addChild(packTitle, 3);
 
@@ -244,11 +237,11 @@ void SettingsDialog::buildRightColumn(cocos2d::Node* panel) {
     rightMenu->setPosition(cocos2d::Vec2::ZERO);
     panel->addChild(rightMenu, 4);
 
-    auto* prevPackItem = makeButton("◀", 20, [this](cocos2d::Ref*) { shiftPack(-1); }, kAccent);
+    auto* prevPackItem = makeButton("<", 24, [this](cocos2d::Ref*) { shiftPack(-1); }, kAccent);
     prevPackItem->setPosition(cocos2d::Vec2(centerX - 126.0f, 388.0f));
     rightMenu->addChild(prevPackItem);
 
-    auto* nextPackItem = makeButton("▶", 20, [this](cocos2d::Ref*) { shiftPack(1); }, kAccent);
+    auto* nextPackItem = makeButton(">", 24, [this](cocos2d::Ref*) { shiftPack(1); }, kAccent);
     nextPackItem->setPosition(cocos2d::Vec2(centerX + 126.0f, 388.0f));
     rightMenu->addChild(nextPackItem);
 
@@ -271,7 +264,7 @@ void SettingsDialog::buildRightColumn(cocos2d::Node* panel) {
     rightMenu->addChild(nextCardItem);
 
     auto* testSfxItem =
-        makeButton("试听卡牌音效", 15, [this](cocos2d::Ref*) { playPreviewSfx(); }, kAccent);
+        makeButton("试听音效", 15, [this](cocos2d::Ref*) { playPreviewSfx(); }, kAccent);
     testSfxItem->setPosition(cocos2d::Vec2(centerX + 66.0f, 86.0f));
     rightMenu->addChild(testSfxItem);
 }

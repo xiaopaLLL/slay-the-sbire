@@ -60,7 +60,7 @@ void BattleEngine::beginPlayerTurn() {
             const int kept = p.character == CharacterId::LanternKeeper ? p.actor.block() / 2 : 0;
             p.actor.setBlock(kept);
             if (kept > 0)
-                state_->logFor(p, "守灯：保留 " + std::to_string(kept) + " 点护盾");
+                state_->logFor(p, "厚肚皮：保留 " + std::to_string(kept) + " 点护盾");
         }
         p.energy = kEnergyPerTurn;
         const int drawn = p.deck.draw(kCardsPerTurn, p.rng);
@@ -159,7 +159,7 @@ void BattleEngine::resolveCard(BattlePlayer& player, const std::shared_ptr<Card>
                 ++hitCount;
             }
             if (hitCount > 0) {
-                state_->logFor(player, "连击：第 " + std::to_string(player.cardsPlayed) +
+                state_->logFor(player, "嘎嘎提拉赛：第 " + std::to_string(player.cardsPlayed) +
                                            " 张牌，对所有敌人造成 3 点伤害");
             }
         }

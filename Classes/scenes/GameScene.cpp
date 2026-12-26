@@ -5,6 +5,7 @@
 #include "play/LocalGamePort.h"
 #include "scenes/MainMenuScene.h"
 #include "scenes/RoomPages.h"
+#include "services/AudioService.h"
 #include "ui/BattlePage.h"
 #include "ui/DeckDialog.h"
 #include "ui/GameWidgets.h"
@@ -22,7 +23,9 @@ GameScene* GameScene::create(std::unique_ptr<IGamePort> port) {
     }
     scene->autorelease();
     scene->port_ = std::move(port);
-    addBackground(scene);
+    scene->bgNode_ = Node::create();
+    scene->addChild(scene->bgNode_, -100);
+    scene->updateBackground("map");
     scene->content_ = Node::create();
     scene->addChild(scene->content_);
     scene->scheduleUpdate();
@@ -88,22 +91,42 @@ void GameScene::update(float dt) {
     }
 }
 
+void GameScene::updateBackground(const std::string& bgKey) {
+    if (!bgNode_ || bgKey_ == bgKey)
+        return;
+    bgKey_ = bgKey;
+    bgNode_->removeAllChildren();
+    const GLubyte scrim = bgKey == "battle" ? 36 : (bgKey == "map" ? 56 : 48);
+    addBackground(bgNode_, bgKey, scrim);
+}
+
 void GameScene::rebuild() {
     content_->removeAllChildren();
     battle_ = nullptr;
     const auto& v = port_->view();
+
     if (interrupted_) {
-        line(content_, 640, 460, "本局中断", 36, kAccent);
+        updateBackground("defeat");
+        line(content_, 640, 460, "本局中断", 38, kAccent);
         line(content_, 640, 385, message_, 21, kText, 1060);
-        line(content_, 640, 335, "本局不计胜负。请回到主菜单，重新创建房间。", 18, kMuted);
-        button(content_, 640, 240, 232, "返回主菜单", [this] { returnToMenu(); });
+        button(content_, 640, 260, 232, "返回主页", [this] { returnToMenu(); });
     } else if (v.stage == Stage::Loading || v.stage == Stage::Battle) {
+        updateBackground("battle");
         battle_ = BattlePage::create();
         battle_->submit = [this](const Input& input) { send(input); };
         battle_->leave = [this] { requestLeave(); };
         content_->addChild(battle_);
         battle_->start(v, pending_, message_);
     } else {
+        if (v.stage == Stage::Victory) {
+            updateBackground("victory");
+            AudioService::instance().playSound("audio/sfx/laugh.mp3");
+        } else if (v.stage == Stage::Defeat) {
+            updateBackground("defeat");
+            AudioService::instance().playSound("audio/sfx/lose.wav");
+        } else {
+            updateBackground("map");
+        }
         auto* pages = RoomPages::create();
         pages->submit = [this](const sbire::GameAction& action) { send(action); };
         pages->requestLeave = [this] { requestLeave(); };
@@ -130,8 +153,8 @@ void GameScene::rebuild() {
     // 同一按钮服务两种模式。弹窗随页面销毁，网络与已确认的战斗表现照常推进。
     if (!interrupted_ && !summary_ && (battle_ || v.stage == Stage::Map)) {
         button(
-            content_, battle_ ? 182.0f : 1179.0f, battle_ ? 690.0f : 581.0f,
-            battle_ ? 78.0f : 146.0f, "牌组", [this] { showDeck(); }, kBlock, 34, 16);
+            content_, battle_ ? 168.0f : 1179.0f, battle_ ? 690.0f : 581.0f,
+            battle_ ? 76.0f : 146.0f, "牌组", [this] { showDeck(); }, kBlock, 34, 16);
     }
 }
 

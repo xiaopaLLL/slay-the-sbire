@@ -844,7 +844,7 @@ std::string RunMap::nodeTypeName(NodeType type) {
         case NodeType::Elite:
             return "精英";
         case NodeType::Rest:
-            return "营火";
+            return "休息";
         case NodeType::Treasure:
             return "宝箱";
         case NodeType::Boss:

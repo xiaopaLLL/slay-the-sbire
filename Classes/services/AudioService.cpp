@@ -43,7 +43,11 @@ struct MciSlot {
 enum class MciCommandType {
     PreloadSfx,
     PlaySfx,
+    PlayBgm,
+    StopBgm,
+    SetBgmVolume,
     PauseAll,
+    ResumeAll,
     UncacheAll,
     Shutdown,
 };
@@ -112,6 +116,7 @@ public:
         for (std::size_t i = 0; i < kMaxSfxSlots; ++i) {
             sfxSlots_[i].alias = L"sbire_sfx_" + std::to_wstring(i);
         }
+        bgmSlot_.alias = L"sbire_bgm";
     }
 
     ~WinMciWorker() {
@@ -208,11 +213,33 @@ private:
             case MciCommandType::PlaySfx:
                 handlePlaySfx(cmd.path, cmd.volume);
                 break;
+            case MciCommandType::PlayBgm:
+                handlePlayBgm(cmd.path, cmd.volume);
+                break;
+            case MciCommandType::StopBgm:
+                closeSlot(bgmSlot_);
+                bgmPaused_ = false;
+                break;
+            case MciCommandType::SetBgmVolume:
+                handleSetBgmVolume(cmd.volume);
+                break;
             case MciCommandType::PauseAll:
                 for (auto& slot : sfxSlots_) {
                     if (slot.open && isAliasPlaying(slot.alias)) {
                         sendMci(L"pause " + slot.alias);
                     }
+                }
+                if (bgmSlot_.open && isAliasPlaying(bgmSlot_.alias)) {
+                    sendMci(L"pause " + bgmSlot_.alias);
+                    bgmPaused_ = true;
+                }
+                break;
+            case MciCommandType::ResumeAll:
+                if (bgmSlot_.open && bgmPaused_ && bgmVolume_ > 0) {
+                    sendMci(L"setaudio " + bgmSlot_.alias + L" volume to " +
+                            std::to_wstring(bgmVolume_));
+                    sendMci(L"resume " + bgmSlot_.alias);
+                    bgmPaused_ = false;
                 }
                 break;
             case MciCommandType::UncacheAll:
@@ -328,10 +355,63 @@ private:
         }
     }
 
+    void handlePlayBgm(const std::wstring& widePath, int mciVol) {
+        bgmVolume_ = std::max(0, std::min(1000, mciVol));
+        if (widePath.empty()) {
+            return;
+        }
+        if (bgmSlot_.open && bgmSlot_.loadedPath == widePath) {
+            handleSetBgmVolume(bgmVolume_);
+            return;
+        }
+        closeSlot(bgmSlot_);
+        bgmPaused_ = false;
+        const std::wstring openCmd =
+            L"open \"" + widePath + L"\" type mpegvideo alias " + bgmSlot_.alias;
+        if (!sendMci(openCmd)) {
+            return;
+        }
+        bgmSlot_.open = true;
+        bgmSlot_.loadedPath = widePath;
+        sendMci(L"setaudio " + bgmSlot_.alias + L" volume to " + std::to_wstring(bgmVolume_));
+        if (bgmVolume_ > 0) {
+            if (!sendMci(L"play " + bgmSlot_.alias + L" repeat")) {
+                sendMci(L"play " + bgmSlot_.alias + L" from 0");
+            }
+        } else {
+            bgmPaused_ = true;
+        }
+    }
+
+    void handleSetBgmVolume(int mciVol) {
+        bgmVolume_ = std::max(0, std::min(1000, mciVol));
+        if (!bgmSlot_.open) {
+            return;
+        }
+        sendMci(L"setaudio " + bgmSlot_.alias + L" volume to " + std::to_wstring(bgmVolume_));
+        if (bgmVolume_ <= 0) {
+            if (isAliasPlaying(bgmSlot_.alias)) {
+                sendMci(L"pause " + bgmSlot_.alias);
+            }
+            bgmPaused_ = true;
+        } else {
+            if (!isAliasPlaying(bgmSlot_.alias)) {
+                if (!sendMci(L"resume " + bgmSlot_.alias)) {
+                    if (!sendMci(L"play " + bgmSlot_.alias + L" repeat")) {
+                        sendMci(L"play " + bgmSlot_.alias + L" from 0");
+                    }
+                }
+            }
+            bgmPaused_ = false;
+        }
+    }
+
     void closeAll() {
         for (auto& slot : sfxSlots_) {
             closeSlot(slot);
         }
+        closeSlot(bgmSlot_);
+        bgmPaused_ = false;
     }
 
     std::mutex mutex_;
@@ -342,6 +422,9 @@ private:
 
     std::array<MciSlot, kMaxSfxSlots> sfxSlots_;
     std::size_t nextSlot_ = 0;
+    MciSlot bgmSlot_;
+    int bgmVolume_ = 500;
+    bool bgmPaused_ = false;
 };
 
 WinMciWorker& mciWorker() {
@@ -420,6 +503,88 @@ int AudioService::playCardSfx(const sbire::CardInfo& card) {
 #endif
 }
 
+int AudioService::playSound(const std::string& relativePath) {
+    if (!initialized_) {
+        init();
+    }
+    const float volume = GameSettings::instance().effectiveSfxVolume();
+    if (volume <= kMinAudibleVolume || relativePath.empty()) {
+        return kInvalidAudioId;
+    }
+    const std::string resolved = ResourcePackManager::instance().resolveSound(relativePath);
+    if (resolved.empty()) {
+        return kInvalidAudioId;
+    }
+#if defined(_WIN32)
+    return postWinMciSfx(resolved, volume);
+#else
+    return CocosAudioEngine::play2d(resolved, false, volume);
+#endif
+}
+
+void AudioService::playBgm(const std::string& relativePath) {
+    if (!initialized_) {
+        init();
+    }
+    currentBgmRelative_ = relativePath;
+    if (relativePath.empty()) {
+        stopBgm();
+        return;
+    }
+    const std::string resolved = ResourcePackManager::instance().resolveSound(relativePath);
+    if (resolved.empty()) {
+        return;
+    }
+    // BGM 音量适当柔和（乘 0.65），避免盖过魔性奶蛙笑声与语音。
+    const float volume = GameSettings::instance().effectiveBgmVolume() * 0.65f;
+#if defined(_WIN32)
+    const std::string fullUtf8 = cocos2d::FileUtils::getInstance()->fullPathForFilename(resolved);
+    const std::wstring widePath = utf8ToWideNativePath(fullUtf8);
+    if (!widePath.empty()) {
+        mciWorker().post(MciCommand{MciCommandType::PlayBgm, widePath, toMciVolume(volume)});
+    }
+#else
+    if (bgmAudioId_ != kInvalidAudioId) {
+        CocosAudioEngine::stop(bgmAudioId_);
+        bgmAudioId_ = kInvalidAudioId;
+    }
+    if (volume > kMinAudibleVolume) {
+        bgmAudioId_ = CocosAudioEngine::play2d(resolved, true, volume);
+    }
+#endif
+}
+
+void AudioService::stopBgm() {
+    currentBgmRelative_.clear();
+    if (!initialized_) {
+        return;
+    }
+#if defined(_WIN32)
+    mciWorker().post(MciCommand{MciCommandType::StopBgm, {}, 0});
+#else
+    if (bgmAudioId_ != kInvalidAudioId) {
+        CocosAudioEngine::stop(bgmAudioId_);
+        bgmAudioId_ = kInvalidAudioId;
+    }
+#endif
+}
+
+void AudioService::refreshBgmVolume() {
+    if (!initialized_) {
+        return;
+    }
+    const float volume = GameSettings::instance().effectiveBgmVolume() * 0.65f;
+#if defined(_WIN32)
+    mciWorker().post(MciCommand{MciCommandType::SetBgmVolume, {}, toMciVolume(volume)});
+#else
+    if (bgmAudioId_ != kInvalidAudioId) {
+        CocosAudioEngine::setVolume(bgmAudioId_, volume);
+    } else if (volume > kMinAudibleVolume && !currentBgmRelative_.empty()) {
+        playBgm(currentBgmRelative_);
+    }
+#endif
+}
+
 void AudioService::preloadCardSfx(const sbire::CardInfo& card, int copies) {
     if (!initialized_) {
         init();
@@ -451,7 +616,9 @@ void AudioService::resumeAll() {
     if (!initialized_) {
         return;
     }
-#if !defined(_WIN32)
+#if defined(_WIN32)
+    mciWorker().post(MciCommand{MciCommandType::ResumeAll, {}, 0});
+#else
     CocosAudioEngine::resumeAll();
 #endif
 }

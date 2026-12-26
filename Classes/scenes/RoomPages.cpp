@@ -49,9 +49,11 @@ void RoomPages::render(const View& v, bool pending, const std::string& message, 
         return showResult(v);
     showHeader(v, message);
     if (summary) {
-        line(this, 640, 428, "战后奖励", 32, kAccent);
-        line(this, 640, 342, v.notice, 24, kText, 1090);
-        button(this, 640, 215, 254, "继续前进", proceed);
+        panel(this, 640, 340, 760, 290, Color4B(24, 18, 40, 224));
+        panel(this, 640, 485, 760, 3, kAccent);
+        line(this, 640, 428, "战后奖励", 34, kAccent);
+        line(this, 640, 342, v.notice, 24, kText, 700);
+        button(this, 640, 235, 254, "继续前进", proceed);
         return;
     }
     switch (v.stage) {
@@ -113,12 +115,11 @@ void RoomPages::showMap(const View& v) {
     auto* page = MapPage::create();
     page->render(v, enabled, [this](int id) { submit(sbire::ChooseNode{id}); });
     addChild(page, -1);
-    line(root, 640, 584, v.team() ? "灰烬回廊  ·  投票选路" : "灰烬回廊  ·  选择路线", 26, kAccent);
+    line(root, 640, 584, v.team() ? "杀避尖塔  ·  投票选路" : "杀避尖塔", 28, kAccent);
     line(root, 640, 546, v.notice, 17, kText, 1160);
-    line(root, 640, 125,
-         v.team() ? "滚轮浏览地图，点击高亮节点投票。分票时随机采用一票。"
-                  : "滚轮浏览地图，点击高亮节点或下方按钮前进。",
-         16, kMuted);
+    line(root, 640, 124,
+         v.team() ? "滚轮浏览地图，点击高亮节点投票" : "滚轮浏览地图，点击高亮节点前进", 15,
+         kMuted);
     for (int i = 0; i < static_cast<int>(next.size()); ++i) {
         const int id = next[i];
         float x = 640 + (i - (static_cast<int>(next.size()) - 1) * 0.5f) * 300;
@@ -133,13 +134,9 @@ void RoomPages::showMap(const View& v) {
 }
 
 void RoomPages::showReward(const View& v) {
-    line(this, 640, 582, "个人奖励  ·  选择一张加入牌组", 26, kAccent);
+    line(this, 640, 582, "选择一张卡牌加入牌组", 27, kAccent);
     line(this, 640, 541, v.notice, 17, kText, 1150);
-    button(this, 1127, 580, 182, "查看战斗记录", [this] { reportPage(0); }, kBlock, 36, 17);
-    line(this, 640, 506,
-         v.team() ? "点击卡牌确认。队友会从自己的奖励中选择。"
-                  : "点击卡牌确认，也可以跳过本次选牌。",
-         16, kMuted);
+    button(this, 1127, 580, 168, "查看日志", [this] { reportPage(0); }, kBlock, 36, 17);
     for (int i = 0; i < static_cast<int>(v.choices.size()); ++i) {
         const float x = 640 + (i - (static_cast<int>(v.choices.size()) - 1) * 0.5f) * 286;
         auto pick = choose(sbire::ChooseCard{i});
@@ -151,24 +148,20 @@ void RoomPages::showReward(const View& v) {
 }
 
 void RoomPages::showRest(const View& v) {
-    line(this, 640, 582, "营火  ·  休息", 26, kAccent);
+    line(this, 640, 582, "休息处", 28, kAccent);
     line(this, 640, 541, v.notice, 17, kText, 1150);
-    line(this, 640, 500,
-         v.team() ? "每人可照料一名玩家。两人可照料同一人，最多回满。"
-                  : "可以休息一次，也可以直接离开。",
-         17, kMuted);
     for (int i = 0; i < v.playerCount; ++i) {
         const float x = v.team() ? 389 + 502.0f * i : 640.0f;
         const auto& p = v.players[i];
         panel(this, x, 329, 472, 280);
-        portrait(this, x - 132, 358, p.role, 142);
+        portrait(this, x - 132, 358, p.role, 152);
         line(this, x + 62, 411, (v.team() ? seatName(i, v.self) + "  " : "") + roleName(p.role),
-             21);
+             21, kAccent);
         line(this, x + 62, 357, "生命  " + health(p), 20);
-        line(this, x + 62, 311, "本次可恢复 " + to_string(p.healAmount) + " 点", 18, kHeal);
+        line(this, x + 62, 311, "可恢复 " + to_string(p.healAmount) + " 点生命", 18, kHeal);
         button(this, x, 238, 295,
                v.selection == i ? "已选择"
-               : v.self == i    ? "自己休息"
+               : v.self == i    ? "休息"
                                 : "照料队友",
                choose(sbire::Rest{i}), kHeal);
     }
@@ -177,12 +170,10 @@ void RoomPages::showRest(const View& v) {
 }
 
 void RoomPages::showTreasure(const View& v) {
-    line(this, 640, 582, v.team() ? "公共宝箱  ·  每人选一件" : "领取遗物", 26, kAccent);
+    line(this, 640, 582, v.team() ? "宝箱  ·  每人选一件" : "宝箱", 28, kAccent);
     line(this, 640, 541, v.notice, 17, kText, 1150);
-    if (v.team())
-        line(this, 640, 498, "撞选时猜拳，落选者获得剩余遗物。只有一件时由胜者获得。", 17, kMuted);
     if (v.choices.empty())
-        line(this, 640, 350, "宝箱里没有新的遗物。", 22, kText);
+        line(this, 640, 350, "宝箱已空。", 22, kText);
     for (int i = 0; i < static_cast<int>(v.choices.size()); ++i) {
         const float x = v.choices.size() == 1 ? 640.0f : 389 + 502.0f * i;
         const auto& id = v.choices[i];
@@ -192,7 +183,7 @@ void RoomPages::showTreasure(const View& v) {
         panel(this, x, 453, 460, 3, kAccent);
         line(this, x, 399, sbire::relicName(id), 28, kAccent);
         paragraph(this, x, 328, 380, sbire::relicDescription(id), 19, kText);
-        button(this, x, 241, 252, v.selection == i ? "已选中" : "选择这件遗物",
+        button(this, x, 241, 252, v.selection == i ? "已选择" : "领取遗物",
                choose(sbire::ChooseRelic{i}));
     }
     if (!v.team() && v.stage == Stage::Treasure)
@@ -203,8 +194,8 @@ void RoomPages::showResult(const View& v) {
     auto* root = this;
     const bool victory = v.stage == Stage::Victory;
     const auto color = victory ? kAccent : kDanger;
-    line(root, 640, 620,
-         v.team() ? (victory ? "团队通关" : "全队倒下") : (victory ? "冒险通关" : "冒险失败"), 43,
+    line(root, 640, 622,
+         v.team() ? (victory ? "双人通关" : "全队阵亡") : (victory ? "通 关" : "败 北"), 48,
          color);
     const auto room =
         "第 " + to_string(v.route.empty() ? 0 : v.route.size() - 1) + " 层  ·  " + v.encounter;
@@ -229,14 +220,14 @@ void RoomPages::showResult(const View& v) {
     std::string route;
     for (int id : v.route) {
         if (!route.empty())
-            route += "   →   ";
+            route += "  ->  ";
         route += to_string(id);
     }
-    line(root, 640, 187, (v.team() ? "共同路线    " : "冒险路线    ") + route, 17, kMuted, 1120);
-    button(root, 1127, 636, 188, "查看战斗记录", [this] { reportPage(0); }, kBlock, 40, 17);
-    button(root, v.team() ? 640.0f : 790.0f, 101, 244, "返回主菜单", returnToMenu);
+    line(root, 640, 187, (v.team() ? "共同路线    " : "路线    ") + route, 17, kMuted, 1120);
+    button(root, 1127, 636, 168, "查看日志", [this] { reportPage(0); }, kBlock, 40, 17);
+    button(root, v.team() ? 640.0f : 790.0f, 101, 244, "返回主页", returnToMenu);
     if (!v.team())
-        button(root, 490, 101, 244, "重新开始", restart);
+        button(root, 490, 101, 244, "再来一局", restart);
 }
 
 void RoomPages::showReport(const View& v) {

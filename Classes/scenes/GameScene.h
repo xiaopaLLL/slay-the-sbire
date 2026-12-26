@@ -20,14 +20,17 @@ public:
 private:
     void send(const sbire::play::Input& input);
     void rebuild();
+    void updateBackground(const std::string& bgKey);
     void showDeck();
     void requestLeave();
     void returnToMenu();
 
     std::unique_ptr<sbire::play::IGamePort> port_;
+    cocos2d::Node* bgNode_ = nullptr;
     cocos2d::Node* content_ = nullptr;
     cocos2d::Node* confirmation_ = nullptr;
     sbireui::BattlePage* battle_ = nullptr;
+    std::string bgKey_;
     int revision_ = -1;
     int report_ = -1;
     bool summary_ = false;

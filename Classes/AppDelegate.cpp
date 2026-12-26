@@ -37,7 +37,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
     auto glview = director->getOpenGLView();
     if (!glview) {
         glview = GLViewImpl::createWithRect(
-            "slay-the-sbire", Rect(0, 0, kDesignWidth, kDesignHeight));
+            "杀避尖塔 · Slay-the-sBire", Rect(0, 0, kDesignWidth, kDesignHeight));
         director->setOpenGLView(glview);
     }
 

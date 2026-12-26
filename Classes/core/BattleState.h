@@ -18,7 +18,7 @@ namespace sbire {
 // 包含一名玩家自己的构筑。每人有独立的随机数流，抽牌不会改变队友的牌序。
 struct PlayerSetup {
     CharacterId character = CharacterId::LanternKeeper;
-    std::string playerName = "守灯人";
+    std::string playerName = "捧腹奶蛙";
     int playerMaxHp = 70;
     int playerHp = 70;
     std::vector<std::shared_ptr<Card>> deck;

@@ -58,28 +58,28 @@ void testCharacters() {
     expect(characters.size() == 2, "there should be 2 playable characters");
 
     const auto& keeper = sbire::characterDef(sbire::CharacterId::LanternKeeper);
-    expect(keeper.name == "守灯人", "keeper name");
+    expect(keeper.name == "捧腹奶蛙", "keeper name");
     expect(keeper.resourceKey == "lantern_keeper", "keeper resourceKey");
     expect(sbire::characterResourceKey(sbire::CharacterId::LanternKeeper) == "lantern_keeper",
            "characterResourceKey helper");
     expect(keeper.maxHp == 70, "keeper keeps 70 max hp");
     expect(keeper.startingDeck.size() == 10, "keeper starts with 10 cards");
-    expect(keeper.startingRelic == "ember_lamp", "keeper starts with 余烬灯");
+    expect(keeper.startingRelic == "ember_lamp", "keeper starts with 笑死护肚贴");
 
     const auto& dancer = sbire::characterDef(sbire::CharacterId::AshDancer);
-    expect(dancer.name == "灰烬舞者", "dancer name");
+    expect(dancer.name == "不知火蛙", "dancer name");
     expect(dancer.resourceKey == "ash_dancer", "dancer resourceKey");
     expect(dancer.maxHp == 62, "dancer starts with 62 max hp");
     expect(dancer.startingDeck.size() == 10, "dancer starts with 10 cards");
-    expect(dancer.startingRelic == "cinder_bell", "dancer starts with 余烬铃");
-    expect(dancer.mechanicName == "连击", "dancer combo mechanic");
+    expect(dancer.startingRelic == "cinder_bell", "dancer starts with 安迪写真集");
+    expect(dancer.mechanicName == "嘎嘎提拉赛", "dancer combo mechanic");
 }
 
 void testCardLibrary() {
     auto strike = sbire::CardLibrary::create("strike");
     expect(strike != nullptr, "strike should exist");
     if (strike) {
-        expect(strike->name() == "斩击", "strike name should be 斩击");
+        expect(strike->name() == "打击", "strike name should be 打击");
         expect(strike->cost() == 1, "strike should cost 1");
     }
 
@@ -309,7 +309,7 @@ void testBattleSetup() {
     run.setHp(40);
 
     sbire::Encounter encounter;
-    encounter.name = "灰烬狼 + 腐化藤蔓";
+    encounter.name = "奶狗 + 豆奶";
     encounter.enemies.push_back({"ash_wolf", 0, 0});
     encounter.enemies.push_back({"corrupt_vine", 0, 0});
 
@@ -319,8 +319,8 @@ void testBattleSetup() {
     expect(setup.playerHp == 40, "setup keeps current hp");
     expect(setup.deck.size() == run.deck().size(), "setup copies the deck");
     expect(setup.enemies.size() == 2, "setup creates both enemies");
-    expect(setup.enemies[0] && setup.enemies[0]->name() == "灰烬狼", "setup first enemy name");
-    expect(setup.enemies[1] && setup.enemies[1]->name() == "腐化藤蔓", "setup second enemy name");
+    expect(setup.enemies[0] && setup.enemies[0]->name() == "奶狗", "setup first enemy name");
+    expect(setup.enemies[1] && setup.enemies[1]->name() == "豆奶", "setup second enemy name");
     expect(setup.enemies[0]->id() != setup.enemies[1]->id(), "enemy ids must be unique");
     expect(setup.relics.size() == run.relics().size(), "setup copies relics");
 }
@@ -342,7 +342,7 @@ void testRestHealing() {
 
 void testSettlementLifecycle() {
     sbire::RunState run;
-    sbire::BattleState result(sbire::PlayerSetup{run.character(), "守灯人", 70, 48, {}, {}, 42},
+    sbire::BattleState result(sbire::PlayerSetup{run.character(), "捧腹奶蛙", 70, 48, {}, {}, 42},
                               std::nullopt, {});
     result.setPhase(sbire::BattlePhase::PlayerTurn);
     expect(!run.settleBattle(3, result, 0) && run.hp() == 70, "ignore an unfinished fight");

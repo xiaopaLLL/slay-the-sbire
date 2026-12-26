@@ -108,6 +108,11 @@ void BattlePage::showFront() {
     for (const auto& event : step.events) {
         if (event.kind == sbire::BattleEventKind::Enemy) {
             board_->playEnemyAction(event);
+            const bool aggressive = event.intent == sbire::IntentKind::Attack ||
+                                    event.intent == sbire::IntentKind::AttackDefend ||
+                                    event.intent == sbire::IntentKind::Debuff;
+            AudioService::instance().playSound(aggressive ? "audio/sfx/enemy_attack.mp3"
+                                                          : "audio/sfx/laugh_short.wav");
         } else if (event.kind == sbire::BattleEventKind::Card) {
             if (const auto* info = sbire::CardLibrary::info(event.cardId)) {
                 const auto target = event.targets.empty() ? "" : event.targets.front();
@@ -243,28 +248,30 @@ void BattlePage::refreshControls() {
         return;
     }
     std::string hint = latest_.team()
-                           ? "悬停可向队友展示一张牌  ·  点击选牌，再点敌人或「打出选中」"
-                           : "点击选牌，再点敌人或「打出选中」  ·  可连续出牌";
+                           ? "悬停给队友看牌  ·  选牌后点敌人或「打出选中」"
+                           : "点击选牌，再点敌人或「打出选中」";
     if (selected) {
         hint = "已选「" + selected->name + "」  ·  " +
-               (targeting ? "点击高亮的敌人出牌" : "点击「打出选中」确认") + "  ·  再点手牌取消";
+               (targeting ? "点击高亮的敌人出牌" : "点击「打出选中」确认") + "  ·  再点取消";
     }
     if (p.ended)
-        hint = "等待队友行动  ·  队友结束前可继续行动";
+        hint = "等待队友结束回合";
     if (p.hp <= 0)
-        hint = "你已倒下，本场旁观  ·  若队友赢下非首领战，你将以 1 生命获救";
+        hint = "已倒下，本场旁观";
     if (!message_.empty())
         hint = message_;
     if (pending_)
         hint = "等待房主确认";
     if (!loading && latest_.turn != playback_.displayed().turn)
-        hint = "正在播放上一回合的行动";
+        hint = "正在播放上一回合行动";
     if (loading)
-        hint = "等待两边载入战场";
-    line(controls_, 528, 209, hint, 16, message_.empty() ? kText : kDanger, 1018);
-    line(controls_, 1161, 193,
+        hint = "载入中";
+    panel(controls_, 528, 209, 1020, 28, Color4B(18, 14, 30, 190));
+    line(controls_, 528, 209, hint, 15, message_.empty() ? kAccent : kDanger, 1000);
+    panel(controls_, 1161, 114, 214, 212, Color4B(22, 18, 36, 205));
+    line(controls_, 1161, 195,
          "能量 " + to_string(p.energy) + " / " + to_string(sbire::kEnergyPerTurn), 22, kAccent);
-    line(controls_, 1161, 161, "抽牌堆 " + to_string(p.draw) + "    弃牌堆 " + to_string(p.discard),
+    line(controls_, 1161, 163, "抽牌 " + to_string(p.draw) + "    弃牌 " + to_string(p.discard),
          15, kMuted);
     button(controls_, 1161, 111, 182, targeting ? "点选敌人" : "打出选中",
            active && selected && !targeting ? Click([this] { play({}); }) : Click{}, kBlock, 43,
@@ -275,7 +282,7 @@ void BattlePage::refreshControls() {
     button(controls_, 1161, 49, 182,
            p.hp <= 0 ? "旁观中"
            : p.ended ? "继续行动"
-                     : "结束我的回合",
+                     : "结束回合",
            enabled ? Click([this, action] { submit(action); }) : Click{}, kAccent, 44, 18);
 }
 

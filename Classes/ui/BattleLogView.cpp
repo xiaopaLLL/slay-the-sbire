@@ -41,8 +41,8 @@ void BattleLogView::refresh(const sbire::play::GameView& v) {
     }
     incoming_ = 0;
     for (const auto& enemy : v.enemies) incoming_ += enemy.incoming;
-    detail_ = v.team() ? "双方结束后，敌人才会行动" : "结束回合后，敌人按意图行动";
-    summary_ = v.team() ? v.notice : "连续出牌时，棋盘和战斗日志按出牌顺序更新。";
+    detail_ = v.team() ? "双方结束后敌人行动" : "结束回合后敌人行动";
+    summary_ = v.team() ? v.notice : "";
     refreshPanel();
 }
 
@@ -59,12 +59,13 @@ void BattleLogView::refreshPanel() {
         },
         kBlock, 35, 16);
     if (!logOpen_) {
-        line(this, kSideX, 534, "每名存活玩家承受", 19, kAccent);
-        line(this, kSideX, 485, to_string(incoming_) + " 点攻击", 26, kDanger);
-        paragraph(this, kSideX, 424, 282, "以上为当前意图的总伤害，护盾各自抵扣，中毒单独结算。",
-                  16, kText);
-        paragraph(this, kSideX, 338, 282, summary_, 16, kMuted);
-        line(this, kSideX, 266, detail_, 16, kAccent);
+        line(this, kSideX, 534, "本回合预计受伤", 19, kAccent);
+        line(this, kSideX, 482, to_string(incoming_) + " 点伤害", 28, kDanger);
+        paragraph(this, kSideX, 418, 282, "护盾优先抵扣，中毒无视护盾。", 16, kText);
+        if (!summary_.empty()) {
+            paragraph(this, kSideX, 344, 282, summary_, 16, kMuted);
+        }
+        line(this, kSideX, 266, detail_, 15, kAccent);
         return;
     }
 

@@ -44,82 +44,82 @@ CardRecipe recipe(std::string id, std::string name, int cost, CardType type, Tar
 }
 
 const CardRecipe kCards[] = {
-    recipe("strike", "斩击", 1, CardType::Attack, TargetType::Enemy,
+    recipe("strike", "打击", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<DamageEffect>(6)}; }),
-    recipe("defend", "防御", 1, CardType::Skill, TargetType::Self,
+    recipe("defend", "格挡", 1, CardType::Skill, TargetType::Self,
            []() -> Effects { return {std::make_shared<BlockEffect>(5)}; }),
-    recipe("ember_strike", "余烬打击", 1, CardType::Attack, TargetType::Enemy,
+    recipe("ember_strike", "捧腹大笑", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<DamageEffect>(8)}; }),
-    recipe("poison", "剧毒", 1, CardType::Skill, TargetType::Enemy,
+    recipe("poison", "施毒", 1, CardType::Skill, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<PoisonEffect>(5)}; }),
-    recipe("detonate", "引爆", 1, CardType::Skill, TargetType::Enemy,
+    recipe("detonate", "毒爆", 1, CardType::Skill, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<DetonateEffect>(3, 4)}; }),
-    recipe("heavy_strike", "重击", 2, CardType::Attack, TargetType::Enemy,
+    recipe("heavy_strike", "嘎嘎提拉赛", 2, CardType::Attack, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<DamageEffect>(14)}; }),
-    recipe("twin_strike", "双斩", 1, CardType::Attack, TargetType::Enemy,
+    recipe("twin_strike", "二连击", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(4), std::make_shared<DamageEffect>(4)};
            }),
-    recipe("iron_wall", "铁壁", 2, CardType::Skill, TargetType::Self,
+    recipe("iron_wall", "坚壁", 2, CardType::Skill, TargetType::Self,
            []() -> Effects { return {std::make_shared<BlockEffect>(12)}; }),
-    recipe("venom_blade", "毒刃", 1, CardType::Attack, TargetType::Enemy,
+    recipe("venom_blade", "淬毒斩", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(3), std::make_shared<PoisonEffect>(3)};
            }),
-    recipe("bandage", "包扎", 1, CardType::Skill, TargetType::Self,
+    recipe("bandage", "急救", 1, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<BlockEffect>(4), std::make_shared<HealEffect>(4)};
            }),
-    recipe("ember_veil", "灯焰", 1, CardType::Skill, TargetType::Self,
+    recipe("ember_veil", "稳守", 1, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<BlockEffect>(6), std::make_shared<HealEffect>(2)};
            }),
-    recipe("poison_cloud", "毒雾", 2, CardType::Skill, TargetType::Enemy,
+    recipe("poison_cloud", "剧毒扩散", 2, CardType::Skill, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<PoisonEffect>(8)}; }),
-    recipe("quick_step", "疾行", 0, CardType::Skill, TargetType::Self,
+    recipe("quick_step", "疾步", 0, CardType::Skill, TargetType::Self,
            []() -> Effects { return {std::make_shared<DrawEffect>(2)}; }),
-    recipe("spark", "星火", 0, CardType::Attack, TargetType::Enemy,
+    recipe("spark", "安迪", 0, CardType::Attack, TargetType::Enemy,
            []() -> Effects { return {std::make_shared<DamageEffect>(3)}; }),
-    recipe("feint", "虚步", 0, CardType::Skill, TargetType::Self,
+    recipe("feint", "闪身", 0, CardType::Skill, TargetType::Self,
            []() -> Effects { return {std::make_shared<BlockEffect>(2)}; }),
-    recipe("flurry", "连斩", 1, CardType::Attack, TargetType::Enemy,
+    recipe("flurry", "三连击", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(3), std::make_shared<DamageEffect>(3),
                        std::make_shared<DamageEffect>(3)};
            }),
-    recipe("shield_bash", "盾击", 1, CardType::Attack, TargetType::Enemy,
+    recipe("shield_bash", "顶撞", 1, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(5), std::make_shared<BlockEffect>(4)};
            }),
-    recipe("forge_guard", "锻护", 1, CardType::Skill, TargetType::Self,
+    recipe("forge_guard", "整备", 1, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<BlockEffect>(5), std::make_shared<DrawEffect>(1)};
            }),
-    recipe("lantern_flare", "灯焰迸发", 2, CardType::Attack, TargetType::Enemy,
+    recipe("lantern_flare", "猛击", 2, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(10), std::make_shared<DrawEffect>(1)};
            }),
-    recipe("last_light", "最后灯火", 2, CardType::Attack, TargetType::Enemy,
+    recipe("last_light", "全力冲撞", 2, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(8), std::make_shared<BlockEffect>(8)};
            }),
-    recipe("rekindle", "复燃", 1, CardType::Skill, TargetType::Self,
+    recipe("rekindle", "休整", 1, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<HealEffect>(5), std::make_shared<DrawEffect>(1)};
            }),
-    recipe("ash_barrier", "灰烬壁垒", 2, CardType::Skill, TargetType::Self,
+    recipe("ash_barrier", "固守", 2, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<BlockEffect>(10), std::make_shared<HealEffect>(3)};
            }),
-    recipe("dance_step", "舞步", 0, CardType::Attack, TargetType::Enemy,
+    recipe("dance_step", "轻击", 0, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(2), std::make_shared<DrawEffect>(1)};
            }),
-    recipe("encore", "返场", 1, CardType::Skill, TargetType::Self,
+    recipe("encore", "回防", 1, CardType::Skill, TargetType::Self,
            []() -> Effects {
                return {std::make_shared<DrawEffect>(1), std::make_shared<BlockEffect>(3)};
            }),
-    recipe("finisher", "终舞", 2, CardType::Attack, TargetType::Enemy,
+    recipe("finisher", "终结连击", 2, CardType::Attack, TargetType::Enemy,
            []() -> Effects {
                return {std::make_shared<DamageEffect>(5), std::make_shared<DamageEffect>(5),
                        std::make_shared<DrawEffect>(1)};

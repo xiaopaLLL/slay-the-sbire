@@ -48,7 +48,7 @@ void BattleBoardView::drawParallelogramBoard() {
         outerGlow.emplace_back(centerScreen.x + 460 * std::cos(angle), centerScreen.y + 156 * std::sin(angle));
     }
     draw->drawSolidPoly(outerGlow.data(), static_cast<unsigned int>(outerGlow.size()),
-                        cocos2d::Color4F(0.26f, 0.21f, 0.36f, 0.24f));
+                        cocos2d::Color4F(0.36f, 0.28f, 0.16f, 0.28f));
 
     // 绘制宽横幅 60°/120° 平行四边形（斜向菱形）棋盘地格。
     // 世界坐标基向量 e1 = (+step, +step) 与 e2 = (-step, +step)，
@@ -94,9 +94,9 @@ void BattleBoardView::drawParallelogramBoard() {
 
             const bool checker = ((u + v) & 1) == 0;
             const cocos2d::Color4F fillColor =
-                checker ? cocos2d::Color4F(0.18f, 0.15f, 0.24f, 0.46f * fade)
-                        : cocos2d::Color4F(0.14f, 0.12f, 0.19f, 0.36f * fade);
-            const cocos2d::Color4F lineColor(0.56f, 0.48f, 0.68f, 0.28f * fade);
+                checker ? cocos2d::Color4F(0.16f, 0.12f, 0.22f, 0.42f * fade)
+                        : cocos2d::Color4F(0.11f, 0.09f, 0.17f, 0.32f * fade);
+            const cocos2d::Color4F lineColor(0.95f, 0.82f, 0.32f, 0.28f * fade);
 
             draw->drawSolidPoly(verts, 4, fillColor);
             draw->drawPoly(verts, 4, true, lineColor);
@@ -137,10 +137,10 @@ void BattleBoardView::refresh(const std::vector<UnitViewData>& units) {
         // 双方分居左右，给头顶意图和队友预览各留出位置。阵亡后其他棋子不移动。
         const float x = unit.isAlly ? (allies == 1 ? 0.245f : 0.155f + 0.26f * index)
                                    : (count == 1 ? 0.765f : 0.65f + 0.23f * index);
-        const float y = unit.isAlly ? 0.265f : 0.38f;
+        const float y = unit.isAlly ? 0.26f : 0.34f;
         auto* piece = UnitWidget::create(unit);
         piece->setPosition(getContentSize().width * x, getContentSize().height * y);
-        piece->setScale(unit.isAlly ? 1.06f : 0.92f);
+        piece->setScale(unit.isAlly ? 1.04f : 0.94f);
         addChild(piece, unit.isAlly ? 20 : 10);
         pieces_.push_back(piece);
     }

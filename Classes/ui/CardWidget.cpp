@@ -20,22 +20,22 @@ namespace {
 
 constexpr float kCardWidth = 118.0f;
 constexpr float kCardHeight = 168.0f;
-constexpr float kArtWidth = 104.0f;
-constexpr float kArtHeight = 60.0f;
+constexpr float kArtWidth = 108.0f;
+constexpr float kArtHeight = 70.0f;
 constexpr float kArtX = (kCardWidth - kArtWidth) / 2.0f;
-constexpr float kArtY = 74.0f;
+constexpr float kArtY = 66.0f;
 
 cocos2d::Color4B cardColor(sbire::CardType type, bool playable) {
     if (!playable) {
-        return cocos2d::Color4B(58, 54, 64, 255);
+        return cocos2d::Color4B(54, 48, 64, 255);
     }
     switch (type) {
         case sbire::CardType::Attack:
-            return cocos2d::Color4B(142, 62, 62, 255);
+            return cocos2d::Color4B(176, 56, 58, 255);
         case sbire::CardType::Skill:
-            return cocos2d::Color4B(52, 92, 138, 255);
+            return cocos2d::Color4B(44, 108, 166, 255);
         case sbire::CardType::Power:
-            return cocos2d::Color4B(108, 70, 148, 255);
+            return cocos2d::Color4B(126, 68, 174, 255);
     }
     return kPanel;
 }
@@ -156,28 +156,28 @@ bool CardWidget::initWith(const sbire::CardInfo& card, bool playable, Callback o
 
     // 插画框下方类型标签条。
     auto* typeStrip =
-        cocos2d::LayerColor::create(cocos2d::Color4B(24, 20, 32, 220), 46.0f, 15.0f);
+        cocos2d::LayerColor::create(cocos2d::Color4B(24, 18, 36, 232), 48.0f, 13.0f);
     typeStrip->setIgnoreAnchorPointForPosition(false);
     typeStrip->setAnchorPoint(cocos2d::Vec2(0.5f, 0.5f));
-    typeStrip->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 64.0f));
+    typeStrip->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 57.5f));
     addChild(typeStrip);
 
-    auto* typeLabel = makeLabel(card.typeName(), 10, kMuted);
-    typeLabel->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 64.0f));
+    auto* typeLabel = makeLabel(card.typeName(), 10, kAccent);
+    typeLabel->setPosition(cocos2d::Vec2(kCardWidth * 0.5f, 57.5f));
     addChild(typeLabel);
 
     // 底部效果说明框（深色底板保证文字清晰）。
     auto* descBox =
-        cocos2d::LayerColor::create(cocos2d::Color4B(18, 16, 24, 195), kCardWidth - 12.0f, 48.0f);
+        cocos2d::LayerColor::create(cocos2d::Color4B(16, 13, 24, 218), kCardWidth - 10.0f, 44.0f);
     descBox->setAnchorPoint(cocos2d::Vec2(0.0f, 0.0f));
-    descBox->setPosition(cocos2d::Vec2(6.0f, 6.0f));
+    descBox->setPosition(cocos2d::Vec2(5.0f, 5.0f));
     addChild(descBox);
 
-    descriptionLabel_ = makeLabel(card.description, 11, playable ? kText : kMuted);
-    descriptionLabel_->setWidth(kCardWidth - 20.0f);
+    descriptionLabel_ = makeLabel(card.description, 10, playable ? kText : kMuted);
+    descriptionLabel_->setWidth(kCardWidth - 18.0f);
     descriptionLabel_->setAlignment(cocos2d::TextHAlignment::LEFT);
     descriptionLabel_->setAnchorPoint(cocos2d::Vec2(0.0f, 1.0f));
-    descriptionLabel_->setPosition(cocos2d::Vec2(10.0f, 51.0f));
+    descriptionLabel_->setPosition(cocos2d::Vec2(9.0f, 47.0f));
     addChild(descriptionLabel_);
 
     disabledOverlay_ =

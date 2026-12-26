@@ -4,6 +4,7 @@
 
 #include "data/CharacterLibrary.h"
 #include "data/RelicLibrary.h"
+#include "services/AudioService.h"
 #include "services/ResourcePackManager.h"
 
 namespace sbireui::widgets {
@@ -40,15 +41,22 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
         auto* node = Node::create();
         node->setContentSize(Size(width, height));
         const auto& border = click ? color : kCardBorder;
+        // 底部立体阴影条
+        panel(node, width / 2, height / 2 - 2.0f, width, height, Color4B(8, 6, 14, 165));
         panel(node, width / 2, height / 2, width, height, border);
         if (!highlighted) {
-            panel(node, width / 2, height / 2, width - 3, height - 3, click ? kPanelLight : kPanel);
+            panel(node, width / 2, height / 2, width - 4, height - 4,
+                  click ? kPanelLight : Color4B(30, 26, 42, 210));
+            if (click) {
+                panel(node, width / 2, height - 4.0f, width - 8, 2.0f,
+                      Color4B(color.r, color.g, color.b, 140));
+            }
         }
         line(node, width / 2, height / 2, title, size,
              highlighted ? kBackground
              : click     ? color
                          : kMuted,
-             width - 12);
+             width - 14);
         return node;
     };
     auto* normal = image(false);
@@ -57,7 +65,10 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
         parent->addChild(normal);
         return;
     }
-    auto* item = MenuItemSprite::create(normal, image(true), [click](Ref*) { click(); });
+    auto* item = MenuItemSprite::create(normal, image(true), [click](Ref*) {
+        AudioService::instance().playSound("audio/sfx/click.wav");
+        click();
+    });
     item->setPosition(x, y);
     auto* menu = Menu::create(item, nullptr);
     menu->setPosition(Vec2::ZERO);
@@ -65,21 +76,22 @@ void button(Node* parent, float x, float y, float width, const std::string& titl
 }
 
 void roleCard(Node* parent, float x, float y, const RoleCardSpec& spec) {
-    panel(parent, x, y, 552, 248);
-    panel(parent, x, y + 123, 552, 3, spec.highlight ? kAccent : kCardBorder);
+    panel(parent, x, y, 558, 254, spec.highlight ? kAccent : kCardBorder);
+    panel(parent, x, y, 552, 248, kPanel);
+    panel(parent, x, y + 122, 552, 4, spec.highlight ? kAccent : kCardBorder);
     line(parent, x - 46, y + 92, spec.header, 20, spec.highlight ? kAccent : kText, 412);
     line(parent, x + 207, y + 92, spec.status, 16, spec.ready ? kHeal : kMuted);
-    panel(parent, x, y + 66, 496, 1, kCardBorder);
+    panel(parent, x, y + 66, 496, 1, Color4B(140, 122, 178, 160));
     if (spec.role < 0) {
         line(parent, x, y - 26, spec.emptyText, 23, kMuted);
         return;
     }
     const auto& role = sbire::characterDef(static_cast<sbire::CharacterId>(spec.role));
-    portrait(parent, x - 184, y - 30, spec.role, 148);
-    line(parent, x + 62, y + 30, role.name + "  ·  " + std::to_string(role.maxHp) + " 生命", 22,
-         kText);
-    line(parent, x + 62, y - 8, "初始遗物  " + sbire::relicName(role.startingRelic), 17, kBlock);
-    paragraph(parent, x + 62, y - 63, 343, role.mechanicText, 16);
+    portrait(parent, x - 184, y - 30, spec.role, 164);
+    line(parent, x + 62, y + 32, role.name + "  ·  " + std::to_string(role.maxHp) + " 生命", 24,
+         kAccent);
+    line(parent, x + 62, y - 6, "初始遗物：" + sbire::relicName(role.startingRelic), 17, kBlock);
+    paragraph(parent, x + 62, y - 62, 343, role.mechanicText, 16, kText);
 }
 
 void rolePicker(Node* parent, float y, int selectedRole, bool disabled,

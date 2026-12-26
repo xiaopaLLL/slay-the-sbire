@@ -7,6 +7,7 @@
 #include "data/RelicLibrary.h"
 #include "scenes/GameScene.h"
 #include "scenes/MainMenuScene.h"
+#include "services/AudioService.h"
 #include "ui/DeckDialog.h"
 #include "ui/GameWidgets.h"
 
@@ -17,7 +18,7 @@ using namespace sbireui::widgets;
 bool SoloSelectScene::init() {
     if (!Scene::init())
         return false;
-    addBackground(this);
+    addBackground(this, "select", 68);
     content_ = Node::create();
     addChild(content_);
 
@@ -45,32 +46,33 @@ void SoloSelectScene::selectRole(int role) {
     if (leaving_ || deckOpen_ || selectedRole_ == role)
         return;
     selectedRole_ = role;
-    dirty_ = true;  // 下一帧再重建按钮，避免在点击回调中销毁当前 Menu。
+    AudioService::instance().playSound(
+        role == static_cast<int>(sbire::CharacterId::AshDancer) ? "audio/sfx/kakatte.mp3"
+                                                                : "audio/sfx/laugh_short.wav");
+    dirty_ = true;
 }
 
 void SoloSelectScene::rebuild() {
     dirty_ = false;
     content_->removeAllChildren();
 
-    button(content_, 100, 673, 150, "返回主菜单", [this] { returnToMenu(); }, kMuted, 38, 17);
-    addTitle(content_, "单人冒险 · 选择角色", 660);
-    line(content_, 640, 604, "选择一名角色开始探索灰烬回廊", 20, kBlock, 1140);
-    line(content_, 640, 569, "各角色拥有独立的生命、专属机制、初始遗物与奖励牌池。", 17, kMuted);
+    button(content_, 100, 673, 140, "返回", [this] { returnToMenu(); }, kMuted, 38, 18);
+    addTitle(content_, "选择角色", 648);
 
     RoleCardSpec spec;
-    spec.header = "单人冒险  ·  出战角色";
-    spec.status = selectedRole_ >= 0 ? "已选定" : "未选角";
+    spec.header = "出战角色";
+    spec.status = selectedRole_ >= 0 ? "已选" : "未选";
     spec.role = selectedRole_;
     spec.highlight = true;
     spec.ready = selectedRole_ >= 0;
-    roleCard(content_, 640.0f, 408.0f, spec);
+    roleCard(content_, 640.0f, 434.0f, spec);
 
-    rolePicker(content_, 235.0f, selectedRole_, deckOpen_, [this](int role) { selectRole(role); });
+    rolePicker(content_, 256.0f, selectedRole_, deckOpen_, [this](int role) { selectRole(role); });
 
     const bool ready = selectedRole_ >= 0 && !deckOpen_;
-    button(content_, 499, 166, 255, "查看初始牌组", ready ? Click([this] { showDeck(); }) : Click{},
+    button(content_, 499, 180, 255, "查看牌组", ready ? Click([this] { showDeck(); }) : Click{},
            kBlock);
-    button(content_, 781, 166, 255, "开始冒险", ready ? Click([this] { startRun(); }) : Click{},
+    button(content_, 781, 180, 255, "开始游戏", ready ? Click([this] { startRun(); }) : Click{},
            kAccent);
 
     if (selectedRole_ >= 0) {
@@ -78,10 +80,9 @@ void SoloSelectScene::rebuild() {
         const std::string detail = "初始牌组 " + std::to_string(role.startingDeck.size()) +
                                    " 张   ·   " + sbire::relicName(role.startingRelic) + "：" +
                                    sbire::relicDescription(role.startingRelic);
-        line(content_, 640, 103, detail, 17, kText, 1120);
+        panel(content_, 640, 102, 820, 44, Color4B(20, 15, 34, 195));
+        line(content_, 640, 102, detail, 17, kText, 790);
     }
-    line(content_, 640, 53, "在回合制战斗中使用卡牌与遗物，战后调整牌组，最终击败本章首领。", 17,
-         kMuted);
 }
 
 void SoloSelectScene::showDeck() {
@@ -104,6 +105,10 @@ void SoloSelectScene::startRun() {
     if (leaving_ || deckOpen_ || selectedRole_ < 0)
         return;
     leaving_ = true;
+    AudioService::instance().playSound(
+        selectedRole_ == static_cast<int>(sbire::CharacterId::AshDancer)
+            ? "audio/sfx/andy.mp3"
+            : "audio/sfx/laugh_short.wav");
     const auto id = static_cast<sbire::CharacterId>(selectedRole_);
     Director::getInstance()->replaceScene(GameScene::solo(id));
 }

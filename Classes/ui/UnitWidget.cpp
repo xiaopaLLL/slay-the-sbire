@@ -76,7 +76,7 @@ void UnitWidget::createCharacter() {
     character_->setCascadeOpacityEnabled(true);
     body_->addChild(character_);
 
-    float height = data_.isBoss ? 154.0f : 134.0f;
+    float height = data_.isBoss ? 174.0f : 148.0f;
     auto* art = data_.standeeImagePath.empty() ? nullptr : Sprite::create(data_.standeeImagePath);
     if (!art) {
         const char* fallback = data_.isAlly ? "images/characters/default.png" : "images/enemies/default.png";
@@ -84,15 +84,15 @@ void UnitWidget::createCharacter() {
         if (!path.empty()) art = Sprite::create(path);
     }
     if (art) {
-        fitSprite(art, 122, height);
+        fitSprite(art, 142, height);
         art->setAnchorPoint(Vec2(0.5f, 0));
         character_->addChild(art);
-        // 呼吸缩放图片，旋转和抖动作用在外层节点，两者互不干扰。
+        // 卡通弹性呼吸缩放，让奶蛙和奶家族成员看起来活蹦乱跳。
         float scale = art->getScale();
         height = art->getContentSize().height * scale;
         art->runAction(RepeatForever::create(Sequence::create(
-            ScaleTo::create(1.3f, scale, scale * 1.012f),
-            ScaleTo::create(1.3f, scale, scale * 0.988f), nullptr)));
+            ScaleTo::create(0.85f, scale * 1.035f, scale * 0.965f),
+            ScaleTo::create(0.85f, scale * 0.985f, scale * 1.035f), nullptr)));
     } else {
         auto* label = makeLabel(data_.name, 18);
         label->setPosition(0, height / 2);
@@ -100,7 +100,7 @@ void UnitWidget::createCharacter() {
     }
 
     // 点击范围只覆盖底座和立绘，头顶信息栏在矩形外。
-    setContentSize(Size(122, kFeet.y + height));
+    setContentSize(Size(134, kFeet.y + height));
     setAnchorPoint(Vec2(0.5f, kBaseCenter.y / getContentSize().height));
 }
 

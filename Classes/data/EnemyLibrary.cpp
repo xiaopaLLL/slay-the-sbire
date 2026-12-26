@@ -22,7 +22,7 @@ namespace {
 class AshWolf final : public Enemy {
 public:
     AshWolf(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "灰烬狼", 44 + hpBonus, -1, "ash_wolf") {
+        : Enemy(std::move(actorId), "奶狗", 44 + hpBonus, -1, "ash_wolf") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -34,15 +34,13 @@ public:
         if (phase == 2) {
             intent.kind = IntentKind::Defend;
             intent.block = 6;
-            intent.label = "蜷缩";
+            intent.label = "趴下";
         } else {
             intent.kind = IntentKind::Attack;
             intent.damage = 7;
             intent.label = "撕咬";
         }
 
-        // 玩家护盾至少为 6 时，用基础伤害 9 的「破甲」替换当前动作，轮到「蜷缩」时也一样。
-        // 清掉原动作的护盾值。「破甲」结算伤害时仍会由玩家护盾抵扣。
         if (state.highestBlock() >= 6) {
             intent.kind = IntentKind::Attack;
             intent.damage = 9;
@@ -58,7 +56,7 @@ public:
 class CorruptVine final : public Enemy {
 public:
     CorruptVine(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "腐化藤蔓", 52 + hpBonus, -1, "corrupt_vine") {
+        : Enemy(std::move(actorId), "豆奶", 52 + hpBonus, -1, "corrupt_vine") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -71,19 +69,18 @@ public:
         if (phase == 0) {
             intent.kind = IntentKind::Debuff;
             intent.poison = 3;
-            intent.label = "喷毒";
+            intent.label = "泼奶";
         } else {
             intent.kind = IntentKind::Attack;
             intent.damage = 6;
-            intent.label = "鞭打";
+            intent.label = "抽打";
         }
 
-        // 生命恰好一半或更低，且循环走到「喷毒」时，改为「再生」，回复 8 点生命并获得 4 点护盾。
         if (hp() * 2 <= maxHp() && phase == 0) {
             intent.kind = IntentKind::Heal;
             intent.heal = 8;
             intent.block = 4;
-            intent.label = "再生";
+            intent.label = "续杯";
         }
         setIntent(intent);
     }
@@ -93,7 +90,7 @@ public:
 class EmberKnight final : public Enemy {
 public:
     EmberKnight(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "余烬骑士", 120 + hpBonus, -1, "ember_knight") {
+        : Enemy(std::move(actorId), "彩虹奶蛙", 120 + hpBonus, -1, "ember_knight") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -108,20 +105,19 @@ public:
         switch (phase) {
             case 0:
             case 2:
-                // 生命恰好一半或更低时，把两个攻击位置的「重斩」换成基础伤害 16 的「烈焰斩」。
                 intent.kind = IntentKind::Attack;
                 intent.damage = enraged ? 16 : 12;
-                intent.label = enraged ? "烈焰斩" : "重斩";
+                intent.label = enraged ? "彩虹重拳" : "重拳";
                 break;
             case 1:
                 intent.kind = IntentKind::Buff;
                 intent.strength = 3;
-                intent.label = "战意";
+                intent.label = "捧腹大笑";
                 break;
             default:
                 intent.kind = IntentKind::Defend;
                 intent.block = 10;
-                intent.label = "举盾";
+                intent.label = "护肚";
                 break;
         }
         setIntent(intent);
@@ -132,7 +128,7 @@ public:
 class CinderHound final : public Enemy {
 public:
     CinderHound(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "烬猎犬", 38 + hpBonus, -1, "cinder_hound") {
+        : Enemy(std::move(actorId), "奶鼠", 38 + hpBonus, -1, "cinder_hound") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -147,7 +143,7 @@ public:
             intent.kind = IntentKind::Attack;
             intent.damage = 4;
             intent.hits = 2;
-            intent.label = "撕咬";
+            intent.label = "连咬";
         } else if (phase == 1) {
             intent.kind = IntentKind::Attack;
             intent.damage = 7;
@@ -156,11 +152,11 @@ public:
             intent.kind = IntentKind::Attack;
             intent.damage = 5;
             intent.hits = 2;
-            intent.label = "狂吠";
+            intent.label = "乱啃";
         } else {
             intent.kind = IntentKind::Defend;
             intent.block = 4;
-            intent.label = "低吼";
+            intent.label = "缩壳";
         }
 
         if (!enraged && state.highestBlock() >= 8) {
@@ -178,7 +174,7 @@ public:
 class AshMoth final : public Enemy {
 public:
     AshMoth(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "灰蛾", 34 + hpBonus, -1, "ash_moth") {
+        : Enemy(std::move(actorId), "奶豆", 34 + hpBonus, -1, "ash_moth") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -192,22 +188,22 @@ public:
         if (phase == 0) {
             intent.kind = IntentKind::Debuff;
             intent.poison = enraged ? 4 : 2;
-            intent.label = enraged ? "爆粉" : "磷粉";
+            intent.label = enraged ? "浓味" : "散味";
         } else if (phase == 1) {
             intent.kind = IntentKind::Defend;
             intent.block = 6;
-            intent.label = "振翅";
+            intent.label = "翻滚";
         } else {
             intent.kind = IntentKind::Attack;
             intent.damage = 5;
-            intent.label = "叮咬";
+            intent.label = "撞击";
         }
 
         if (phase == 2 && state.highestPoison() >= 4) {
             intent.kind = IntentKind::Defend;
             intent.block = 6;
             intent.damage = 0;
-            intent.label = "振翅";
+            intent.label = "翻滚";
         }
         setIntent(intent);
     }
@@ -217,7 +213,7 @@ public:
 class SlagSentinel final : public Enemy {
 public:
     SlagSentinel(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "熔渣哨兵", 58 + hpBonus, -1, "slag_sentinel") {
+        : Enemy(std::move(actorId), "奶蛋", 58 + hpBonus, -1, "slag_sentinel") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -232,18 +228,18 @@ public:
             case 3:
                 intent.kind = IntentKind::Defend;
                 intent.block = 12;
-                intent.label = "铸壁";
+                intent.label = "硬壳";
                 break;
             case 1:
                 intent.kind = IntentKind::Attack;
                 intent.damage = state.highestBlock() >= 10 ? 11 : 9;
-                intent.label = state.highestBlock() >= 10 ? "碎盾" : "重锤";
+                intent.label = state.highestBlock() >= 10 ? "碎盾" : "头槌";
                 break;
             default:
                 intent.kind = IntentKind::AttackDefend;
                 intent.damage = 7;
                 intent.block = 6;
-                intent.label = "熔火";
+                intent.label = "滚压";
                 break;
         }
         setIntent(intent);
@@ -254,7 +250,7 @@ public:
 class EmberStoker final : public Enemy {
 public:
     EmberStoker(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "余烬司炉", 92 + hpBonus, -1, "ember_stoker") {
+        : Enemy(std::move(actorId), "奶鸡", 92 + hpBonus, -1, "ember_stoker") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -269,15 +265,15 @@ public:
         if (phase == 0) {
             intent.kind = IntentKind::Buff;
             intent.strength = enraged ? 3 : 2;
-            intent.label = enraged ? "过燃" : "鼓风";
+            intent.label = enraged ? "暴躁" : "蓄力";
         } else if (phase == 1) {
             intent.kind = IntentKind::Attack;
             intent.damage = enraged ? 8 : 6;
-            intent.label = enraged ? "爆燃" : "火星";
+            intent.label = enraged ? "冲锋" : "爪击";
         } else {
             intent.kind = IntentKind::Attack;
             intent.damage = enraged ? 12 : 10;
-            intent.label = "炉火";
+            intent.label = "重啄";
         }
         setIntent(intent);
     }
@@ -287,7 +283,7 @@ public:
 class ChainPenitent final : public Enemy {
 public:
     ChainPenitent(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "锁链忏悔者", 105 + hpBonus, -1, "chain_penitent") {
+        : Enemy(std::move(actorId), "奶猫", 105 + hpBonus, -1, "chain_penitent") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -303,24 +299,24 @@ public:
             case 0:
                 intent.kind = IntentKind::Attack;
                 intent.damage = 11;
-                intent.label = "鞭笞";
+                intent.label = "拍打";
                 break;
             case 1:
                 intent.kind = IntentKind::Heal;
                 intent.heal = desperate ? 12 : 8;
                 intent.block = desperate ? 8 : 6;
-                intent.label = desperate ? "苦修" : "祷告";
+                intent.label = desperate ? "干饭" : "舔毛";
                 break;
             case 2:
                 intent.kind = IntentKind::Attack;
                 intent.damage = 5;
                 intent.hits = 2;
-                intent.label = "锁链";
+                intent.label = "连抓";
                 break;
             default:
                 intent.kind = IntentKind::Debuff;
                 intent.poison = 3;
-                intent.label = "赎罪";
+                intent.label = "埋雷";
                 break;
         }
         setIntent(intent);
@@ -331,7 +327,7 @@ public:
 class MirrorWraith final : public Enemy {
 public:
     MirrorWraith(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "镜影幽魂", 84 + hpBonus, -1, "mirror_wraith") {
+        : Enemy(std::move(actorId), "奶屎", 84 + hpBonus, -1, "mirror_wraith") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -346,23 +342,23 @@ public:
             case 0:
                 intent.kind = IntentKind::Defend;
                 intent.block = 10;
-                intent.label = "镜面";
+                intent.label = "护体";
                 break;
             case 1:
                 intent.kind = IntentKind::Attack;
                 intent.damage = 7;
                 intent.hits = 2;
-                intent.label = "碎镜";
+                intent.label = "双倍冲击";
                 break;
             case 2:
                 intent.kind = IntentKind::Attack;
                 intent.damage = std::max(6, state.highestBlock());
-                intent.label = "反照";
+                intent.label = "反弹";
                 break;
             default:
                 intent.kind = IntentKind::Debuff;
                 intent.poison = enraged ? 5 : 3;
-                intent.label = enraged ? "悲鸣" : "低语";
+                intent.label = enraged ? "剧熏" : "熏人";
                 break;
         }
 
@@ -371,7 +367,7 @@ public:
             intent.damage = std::max(6, state.highestBlock());
             intent.hits = 1;
             intent.block = 0;
-            intent.label = "反照";
+            intent.label = "反弹";
         }
         setIntent(intent);
     }
@@ -381,7 +377,7 @@ public:
 class LampEater final : public Enemy {
 public:
     LampEater(std::string actorId, int hpBonus, int strengthBonus)
-        : Enemy(std::move(actorId), "噬灯者", 155 + hpBonus, -1, "lamp_eater") {
+        : Enemy(std::move(actorId), "吼啦奶蛙", 155 + hpBonus, -1, "lamp_eater") {
         if (strengthBonus > 0) {
             addStatus(StatusType::Strength, strengthBonus);
         }
@@ -399,17 +395,17 @@ public:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 8;
                     intent.hits = 2;
-                    intent.label = "熄灯";
+                    intent.label = "嘎嘎提拉赛";
                     break;
                 case 1:
                     intent.kind = IntentKind::Debuff;
                     intent.poison = 4;
-                    intent.label = "灰烬雨";
+                    intent.label = "安迪";
                     break;
                 case 2:
                     intent.kind = IntentKind::Buff;
                     intent.strength = 2;
-                    intent.label = "重燃";
+                    intent.label = "蓄劲";
                     break;
                 default:
                     intent.kind = IntentKind::AttackDefend;
@@ -424,7 +420,7 @@ public:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 10;
                     intent.hits = 2;
-                    intent.label = "熄灯";
+                    intent.label = "嘎嘎提拉赛";
                     break;
                 case 1:
                     intent.kind = IntentKind::AttackDefend;
@@ -435,12 +431,12 @@ public:
                 case 2:
                     intent.kind = IntentKind::Debuff;
                     intent.poison = 5;
-                    intent.label = "灰烬雨";
+                    intent.label = "安迪";
                     break;
                 default:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 16;
-                    intent.label = "终焉";
+                    intent.label = "捧腹大笑";
                     break;
             }
         } else {
@@ -449,22 +445,22 @@ public:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 12;
                     intent.hits = 2;
-                    intent.label = "熄灯";
+                    intent.label = "嘎嘎提拉赛";
                     break;
                 case 1:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 18;
-                    intent.label = "终焉";
+                    intent.label = "捧腹大笑";
                     break;
                 case 2:
                     intent.kind = IntentKind::Debuff;
                     intent.poison = 6;
-                    intent.label = "灰烬雨";
+                    intent.label = "安迪";
                     break;
                 default:
                     intent.kind = IntentKind::Attack;
                     intent.damage = 18;
-                    intent.label = "终焉";
+                    intent.label = "捧腹大笑";
                     break;
             }
         }
@@ -515,34 +511,34 @@ std::unique_ptr<Enemy> createEnemy(const std::string& templateId, const std::str
 // 模板 ID → 显示名；日志/地图/遭遇名使用。
 std::string enemyName(const std::string& id) {
     if (id == "ash_wolf") {
-        return "灰烬狼";
+        return "奶狗";
     }
     if (id == "corrupt_vine") {
-        return "腐化藤蔓";
+        return "豆奶";
     }
     if (id == "ember_knight") {
-        return "余烬骑士";
+        return "彩虹奶蛙";
     }
     if (id == "cinder_hound") {
-        return "烬猎犬";
+        return "奶鼠";
     }
     if (id == "ash_moth") {
-        return "灰蛾";
+        return "奶豆";
     }
     if (id == "slag_sentinel") {
-        return "熔渣哨兵";
+        return "奶蛋";
     }
     if (id == "ember_stoker") {
-        return "余烬司炉";
+        return "奶鸡";
     }
     if (id == "chain_penitent") {
-        return "锁链忏悔者";
+        return "奶猫";
     }
     if (id == "mirror_wraith") {
-        return "镜影幽魂";
+        return "奶屎";
     }
     if (id == "lamp_eater") {
-        return "噬灯者";
+        return "吼啦奶蛙";
     }
     return "未知敌人";
 }

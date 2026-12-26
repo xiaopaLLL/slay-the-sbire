@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "2d/CCClippingRectangleNode.h"
 #include "ui/GameWidgets.h"
 
 USING_NS_CC;
@@ -40,16 +41,31 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
     int lastRow = 0;
     for (const auto& node : v.map) lastRow = std::max(lastRow, node.row);
     const int columns = v.columns;
-    // 可视区域由上下两块遮罩限定。遮罩只负责显示，点击范围另由 节点回调 判断。
     const float viewportHeight = kViewportTop - kViewportBottom;
     const float contentHeight = kBaseY + lastRow * kRowGap + 50.0f;
     maxScroll_ = std::max(0.0f, contentHeight - viewportHeight);
 
-    // 地图层直接挂在场景上；顶部/底部用不透明遮罩挡住滚动出界的节点。
-    mapLayer_ = Node::create();
-    addChild(mapLayer_, 0);
+    // 轻透视暗底框，让《自由引导奶蛙》背景隐约可见，同时保持路线清晰锐利。
+    auto* mapBackdrop = makeBar(1160.0f, viewportHeight, Color4B(18, 14, 30, 148));
+    mapBackdrop->setPosition(Vec2(60.0f, kViewportBottom));
+    addChild(mapBackdrop, -1);
 
-    // 初始滚动位置：第一次进入看底部起点；从已走过节点返回时，聚焦当前节点。
+    auto* topBorder = makeBar(1160.0f, 2.0f, Color4B(255, 222, 68, 125));
+    topBorder->setPosition(Vec2(60.0f, kViewportTop));
+    addChild(topBorder, 2);
+
+    auto* bottomBorder = makeBar(1160.0f, 2.0f, Color4B(132, 112, 168, 130));
+    bottomBorder->setPosition(Vec2(60.0f, kViewportBottom));
+    addChild(bottomBorder, 2);
+
+    // 使用 ClippingRectangleNode 裁剪滚动地图，不再用实心黑条遮挡精美背景图。
+    auto* viewport =
+        ClippingRectangleNode::create(Rect(0.0f, kViewportBottom, sbireui::kWidth, viewportHeight));
+    addChild(viewport, 0);
+
+    mapLayer_ = Node::create();
+    viewport->addChild(mapLayer_, 0);
+
     int focusRow = 0;
     if (v.node >= 0) {
         focusRow = v.map[v.node].row;
@@ -57,7 +73,6 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
     scrollOffset_ =
         std::min(maxScroll_, std::max(0.0f, focusRow * kRowGap - viewportHeight * 0.40f));
 
-    // 先画连线，再放节点按钮。
     auto* lines = DrawNode::create();
     lines->setPosition(Vec2::ZERO);
     mapLayer_->addChild(lines, -1);
@@ -65,7 +80,7 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
     for (int row = 0; row <= lastRow; ++row) {
         const float y = nodeY(row);
         lines->drawLine(Vec2(kMapLeft - 20.0f, y), Vec2(kMapLeft + kMapWidth + 20.0f, y),
-                        Color4F(0.45f, 0.42f, 0.52f, 0.18f));
+                        Color4F(0.65f, 0.58f, 0.78f, 0.20f));
     }
 
     for (const auto& node : v.map) {
@@ -75,7 +90,7 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
                             Vec2(nodeX(next.column, columns), nodeY(next.row)),
                             node.id == v.node              ? Color4F(sbireui::kAccent)
                             : node.visited && next.visited ? Color4F(sbireui::kBlock)
-                                                           : Color4F(sbireui::kCardBorder));
+                                                           : Color4F(0.70f, 0.62f, 0.84f, 0.78f));
         }
     }
 
@@ -86,9 +101,9 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
         const bool current = v.node == node.id;
 
         const bool selected = v.me().ready && node.id == v.selection;
-        std::string text = (current        ? "◆ "
+        std::string text = (current        ? "[当前] "
                             : selected     ? "已投 "
-                            : node.visited ? "✓ "
+                            : node.visited ? "[已过] "
                                            : "") +
                            sbire::RunMap::nodeTypeName(node.type);
         if (v.team())
@@ -97,13 +112,13 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
         const auto y = nodeY(node.row);
         if (available && enabled) {
             button(
-                mapLayer_, x, y, 132, text,
+                mapLayer_, x, y, 136, text,
                 [this, vote, y, id = node.id] {
                     const float screenY = kViewportBottom - scrollOffset_ + y;
                     if (screenY >= kViewportBottom && screenY <= kViewportTop)
                         vote(id);
                 },
-                kAccent, 40, 18);
+                kAccent, 40, 17);
             continue;
         }
         const auto border = current        ? kAccent
@@ -115,12 +130,11 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
             : node.type == sbire::NodeType::Elite || node.type == sbire::NodeType::Boss ? kDanger
             : node.type == sbire::NodeType::Treasure                                    ? kAccent
                                                                                         : kText;
-        panel(mapLayer_, x, y, 124, 34, border);
-        panel(mapLayer_, x, y, 121, 31, kPanel);
-        line(mapLayer_, x, y, text, 16, current || selected ? border : color, 115);
+        panel(mapLayer_, x, y, 126, 34, border);
+        panel(mapLayer_, x, y, 122, 30, Color4B(28, 22, 44, 232));
+        line(mapLayer_, x, y, text, 15, current || selected ? border : color, 116);
     }
 
-    // 滚动条轨道 + 滑块（固定在窗口右侧，不随地图移动）。
     auto* track = makeBar(6.0f, viewportHeight, Color4B(54, 48, 64, 220));
     track->setPosition(Vec2(1238.0f, kViewportBottom));
     addChild(track, 5);
@@ -130,19 +144,8 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
     scrollThumb_->setPosition(Vec2(1237.0f, kViewportBottom));
     addChild(scrollThumb_, 6);
 
-    // 遮住滚动到顶部/底部之外的节点，形成固定可视窗口。
-    auto* headerMask =
-        makeBar(sbireui::kWidth, sbireui::kHeight - kViewportTop, sbireui::kBackground);
-    headerMask->setPosition(Vec2(0.0f, kViewportTop));
-    addChild(headerMask, 9);
-
-    auto* footerMask = makeBar(sbireui::kWidth, kViewportBottom, sbireui::kBackground);
-    footerMask->setPosition(Vec2(0.0f, 0.0f));
-    addChild(footerMask, 9);
-
     updateScrollPosition();
 
-    // 鼠标滚轮：向上滚看更高层，向下滚回起点。
     auto* mouseListener_ = EventListenerMouse::create();
     mouseListener_->onMouseScroll = [this](EventMouse* event) {
         if (event == nullptr) {
@@ -157,7 +160,6 @@ void MapPage::render(const sbire::play::GameView& v, bool enabled, std::function
 
 void MapPage::updateScrollPosition() {
     if (mapLayer_ != nullptr) {
-        // 偏移量为 0 时显示底部起点。偏移越大，地图层向下移动，露出更高的行。
         mapLayer_->setPositionY(kViewportBottom - scrollOffset_);
     }
     if (scrollThumb_ != nullptr) {

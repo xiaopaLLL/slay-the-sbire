@@ -4,6 +4,7 @@
 
 #include "scenes/GameScene.h"
 #include "scenes/MainMenuScene.h"
+#include "services/AudioService.h"
 #include "ui/GameWidgets.h"
 #include "ui/UIEditBox/UIEditBox.h"
 
@@ -87,7 +88,7 @@ std::string startCaption(const sbire::coop::View& v) {
 bool CoopScene::init() {
     if (!Scene::init())
         return false;
-    addBackground(this);
+    addBackground(this, "coop", 66);
     content_ = Node::create();
     addChild(content_);
     peer_ = std::make_unique<sbire::net::CoopPeer>();
@@ -154,14 +155,12 @@ void CoopScene::selectEntry(Entry entry) {
 }
 
 void CoopScene::showEntry() {
-    button(content_, 102, 673, 150, "返回主菜单", [this] { returnToMenu(); }, kMuted, 38, 17);
-    addTitle(content_, "双人合作", 583);
-    line(content_, 640, 534, "和同一局域网内的队友一起探索灰烬回廊", 18, kMuted);
-    roomOption(content_, 438, "创建房间", "担任房主，将房间地址和端口分享给队友。", kAccent,
+    button(content_, 102, 673, 140, "返回", [this] { returnToMenu(); }, kMuted, 38, 18);
+    addTitle(content_, "双人联机", 583);
+    roomOption(content_, 438, "创建房间", "作为房主建房，将地址和端口发给队友。", kAccent,
                [this] { selectEntry(Entry::Host); });
-    roomOption(content_, 302, "加入房间", "使用房主发来的地址和端口加入队伍。", kBlock,
+    roomOption(content_, 302, "加入房间", "输入房主的 IPv4 地址和端口加入。", kBlock,
                [this] { selectEntry(Entry::Join); });
-    line(content_, 640, 152, "两人需使用同一版本。开局后一方退出或断线，本局将结束。", 17, kMuted);
 }
 
 void CoopScene::showConnect() {
@@ -233,11 +232,11 @@ void CoopScene::showConnect() {
 void CoopScene::showLobby(const View& v) {
     auto* root = content_;
     button(root, 100, 673, 150, "离开房间", [this] { returnToMenu(); }, kMuted, 38, 17);
-    addTitle(root, "等待集结", 660);
+    addTitle(root, "联机大厅", 660);
     const auto address = v.self == 0 ? peer_->localAddresses() : address_;
     line(root, 640, 604, "房主地址  " + address + "     端口  " + to_string(peer_->port()), 20,
          kBlock, 1140);
-    line(root, 640, 569, "双方可选择同一角色。换角色会取消本人的准备。", 17, kMuted);
+    line(root, 640, 569, "双方可选择同一角色。", 17, kMuted);
 
     for (int i = 0; i < sbire::coop::kSeats; ++i) {
         const auto& p = v.players[i];
@@ -251,7 +250,12 @@ void CoopScene::showLobby(const View& v) {
         spec.ready = p.ready;
         roleCard(root, x, 408.0f, spec);
     }
-    rolePicker(root, 235.0f, v.me().role, pending_, [this](int role) { send({Op::Select, role}); });
+    rolePicker(root, 235.0f, v.me().role, pending_, [this](int role) {
+        AudioService::instance().playSound(
+            role == static_cast<int>(sbire::CharacterId::AshDancer) ? "audio/sfx/andy.mp3"
+                                                                    : "audio/sfx/laugh_short.wav");
+        send({Op::Select, role});
+    });
     const bool ready = v.me().ready;
     button(root, 499, 166, 255, ready ? "取消准备" : "准备",
            v.me().role < 0 || pending_ ? Click{}

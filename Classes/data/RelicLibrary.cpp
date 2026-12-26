@@ -21,7 +21,7 @@ namespace {
 class EmberLamp final : public Relic {
 public:
     std::string name() const override {
-        return "余烬灯";
+        return "护肚贴";
     }
     std::string description() const override {
         return "战斗开始时获得 5 点护盾。";
@@ -29,17 +29,17 @@ public:
 
     void onBattleStart(BattleState& state, BattlePlayer& owner) override {
         owner.actor.gainBlock(5);
-        state.logFor(owner, "遗物「余烬灯」：获得 5 点护盾");
+        state.logFor(owner, "遗物「护肚贴」：获得 5 点护盾");
     }
 };
 
 class PoisonVial final : public Relic {
 public:
     std::string name() const override {
-        return "毒瓶";
+        return "过期豆奶";
     }
     std::string description() const override {
-        return "每打出一张技能牌，对目标额外施加 1 层中毒。";
+        return "每打出一张技能牌，对目标施加 1 层中毒。";
     }
 
     void onCardPlayed(BattleState& state, BattlePlayer& owner, const Card& card, const std::string& targetId) override {
@@ -47,8 +47,6 @@ public:
             return;
         }
 
-        // 牌效可能已击倒原目标，自身技能也可能没有传入目标。此时按列表顺序找活敌人。
-        // 若调用方为自身技能传了有效的敌人 ID，毒瓶仍会优先使用它。
         Actor* target = state.findActor(targetId);
         if (target == nullptr || !state.isEnemy(*target) || !target->alive()) {
             const auto alive = state.aliveEnemies();
@@ -59,14 +57,14 @@ public:
         }
 
         target->addStatus(StatusType::Poison, 1);
-        state.logFor(owner, "遗物「毒瓶」：对 " + state.actorName(*target) + " 施加 1 层中毒");
+        state.logFor(owner, "遗物「过期豆奶」：对 " + state.actorName(*target) + " 施加 1 层中毒");
     }
 };
 
 class ClockworkHeart final : public Relic {
 public:
     std::string name() const override {
-        return "发条心脏";
+        return "发声盒";
     }
     std::string description() const override {
         return "回合结束时抽 1 张牌。";
@@ -74,25 +72,24 @@ public:
 
     void onTurnEnd(BattleState& state, BattlePlayer& owner) override {
         const int drawn = owner.deck.draw(1, owner.rng);
-        state.logFor(owner, "遗物「发条心脏」：抽 " + std::to_string(drawn) + " 张牌");
+        state.logFor(owner, "遗物「发声盒」：抽 " + std::to_string(drawn) + " 张牌");
     }
 };
 
 class AshCharm final : public Relic {
 public:
     std::string name() const override {
-        return "灰烬护符";
+        return "特浓奶瓶";
     }
     std::string description() const override {
         return "获得时：最大生命 +8。";
     }
 };
 
-// 灰烬舞者的初始遗物：开战获得 1 层力量，强化低费多段攻击。
 class CinderBell final : public Relic {
 public:
     std::string name() const override {
-        return "余烬铃";
+        return "安迪写真";
     }
     std::string description() const override {
         return "战斗开始时获得 1 层力量。";
@@ -100,7 +97,7 @@ public:
 
     void onBattleStart(BattleState& state, BattlePlayer& owner) override {
         owner.actor.addStatus(StatusType::Strength, 1);
-        state.logFor(owner, "遗物「余烬铃」：获得 1 层力量");
+        state.logFor(owner, "遗物「安迪写真」：获得 1 层力量");
     }
 };
 

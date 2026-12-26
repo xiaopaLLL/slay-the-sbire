@@ -52,6 +52,7 @@ public:
     void setTexturePack(const std::string& packId);
 
     float effectiveSfxVolume() const;
+    float effectiveBgmVolume() const;
     float battleAnimationScale() const;
 
 private:

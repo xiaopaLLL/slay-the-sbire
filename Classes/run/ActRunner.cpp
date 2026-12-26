@@ -22,10 +22,9 @@ bool ActRunner::run() {
     const auto& character = characterDef(session_.run().character());
 
     out_ << "========================================\n";
-    out_ << " slay-the-sbire · 第一层：灰烬回廊\n";
+    out_ << " 杀避尖塔 · Slay-the-sBire\n";
     out_ << " 角色：" << character.name << "（" << character.mechanicName << "）\n";
     out_ << " 机制：" << character.mechanicText << "\n";
-    out_ << " 目标：沿分支路线击败本章首领\n";
     out_ << "========================================\n\n";
 
     while (true) {

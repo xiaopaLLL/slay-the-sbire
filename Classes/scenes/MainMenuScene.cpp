@@ -1,81 +1,224 @@
 // =============================================================================
 // 文件：Classes/scenes/MainMenuScene.cpp
-// 职责：主菜单场景实现。
-// 说明：显示标题与单人冒险/双人合作/设置/退出按钮，单人冒险进入选角色场景。
-// 调用关系：切到 SoloSelectScene 或 CoopScene；通过 Director::replaceScene 切场景。
+// 职责：《杀避尖塔 · Slay-the-sBire》主菜单场景实现。
 // =============================================================================
 
 #include "scenes/MainMenuScene.h"
 
+#include <string>
+
 #include "scenes/CoopScene.h"
 #include "scenes/SoloSelectScene.h"
+#include "services/AudioService.h"
+#include "services/ResourcePackManager.h"
+#include "ui/GameWidgets.h"
 #include "ui/SettingsDialog.h"
 #include "ui/Theme.h"
 
 USING_NS_CC;
 
+namespace {
+
+constexpr int kLaughFrames = 8;
+constexpr int kShiranuiFrames = 6;
+
+void fitSpriteHeight(Sprite* sprite, float targetHeight) {
+    if (!sprite)
+        return;
+    const auto s = sprite->getContentSize();
+    if (s.height > 0.0f) {
+        sprite->setScale(targetHeight / s.height);
+    }
+}
+
+}  // namespace
+
 Scene* MainMenuScene::createScene() {
     return MainMenuScene::create();
 }
 
-// 主菜单 UI：标题、说明、开始/退出按钮。
 bool MainMenuScene::init() {
     if (!Scene::init()) {
         return false;
     }
 
-    sbireui::addBackground(this);
+    content_ = Node::create();
+    addChild(content_);
+    rebuildScene();
 
-    auto* title = sbireui::makeLabel("slay-the-sbire", 58, sbireui::kAccent);
-    title->setPosition(Vec2(sbireui::kWidth / 2.0f, 575.0f));
-    addChild(title);
-
-    auto* subtitle =
-        sbireui::makeLabel("程序设计范式 · 选题三 · 卡牌构筑冒险", 22, sbireui::kMuted);
-    subtitle->setPosition(Vec2(sbireui::kWidth / 2.0f, 515.0f));
-    addChild(subtitle);
-
-    auto* description = sbireui::makeWrappedLabel(
-        "双角色分支冒险：守灯人保留护盾，灰烬舞者以连击节奏作战。"
-        "在回合制战斗中使用卡牌与遗物，战后调整牌组，最终击败本章首领。",
-        18, 720.0f, sbireui::kText);
-    description->setAlignment(TextHAlignment::CENTER);
-    description->setPosition(Vec2(sbireui::kWidth / 2.0f, 444.0f));
-    addChild(description);
-
-    auto* menu = Menu::create();
-    auto* soloItem = sbireui::makeButton(
-        "单人冒险", 26,
-        [this](Ref*) {
-            if (!settingsOpen_)
-                Director::getInstance()->replaceScene(SoloSelectScene::create());
+    schedule(
+        [this](float) {
+            auto& pm = sbireui::ResourcePackManager::instance();
+            if (leftMascot_ != nullptr) {
+                laughFrame_ = (laughFrame_ + 1) % kLaughFrames;
+                const auto path =
+                    pm.resolveImage("images/mascot/laugh_" + std::to_string(laughFrame_) + ".png");
+                if (!path.empty()) {
+                    if (auto* tex = Director::getInstance()->getTextureCache()->addImage(path)) {
+                        leftMascot_->setTexture(tex);
+                        leftMascot_->setTextureRect(
+                            Rect(0, 0, tex->getContentSize().width, tex->getContentSize().height));
+                    }
+                }
+            }
+            if (rightMascot_ != nullptr) {
+                shiranuiFrame_ = (shiranuiFrame_ + 1) % kShiranuiFrames;
+                const auto path = pm.resolveImage("images/mascot/shiranui_" +
+                                                  std::to_string(shiranuiFrame_) + ".png");
+                if (!path.empty()) {
+                    if (auto* tex = Director::getInstance()->getTextureCache()->addImage(path)) {
+                        rightMascot_->setTexture(tex);
+                        rightMascot_->setTextureRect(
+                            Rect(0, 0, tex->getContentSize().width, tex->getContentSize().height));
+                    }
+                }
+            }
         },
-        sbireui::kAccent);
-    auto* coopItem = sbireui::makeButton(
-        "双人合作 · 局域网", 26,
-        [this](Ref*) {
-            if (!settingsOpen_)
-                Director::getInstance()->replaceScene(CoopScene::create());
-        },
-        sbireui::kHeal);
-    auto* settingsItem = sbireui::makeButton(
-        "游戏设置", 24, CC_CALLBACK_1(MainMenuScene::onSettings, this), sbireui::kText);
-    auto* quitItem = sbireui::makeButton("退出游戏", 22, CC_CALLBACK_1(MainMenuScene::onQuit, this),
-                                         sbireui::kMuted);
-
-    menu->addChild(soloItem);
-    menu->addChild(coopItem);
-    menu->addChild(settingsItem);
-    menu->addChild(quitItem);
-    menu->alignItemsVerticallyWithPadding(18.0f);
-    menu->setPosition(Vec2(sbireui::kWidth / 2.0f, 255.0f));
-    addChild(menu);
-
-    auto* hint = sbireui::makeLabel("Cocos2d-x 3.17.2 · C++17 · 双角色分支地图版", 14, sbireui::kMuted);
-    hint->setPosition(Vec2(sbireui::kWidth / 2.0f, 36.0f));
-    addChild(hint);
+        0.13f, "mascot_anim");
 
     return true;
+}
+
+void MainMenuScene::rebuildScene() {
+    content_->removeAllChildren();
+    leftMascot_ = nullptr;
+    rightMascot_ = nullptr;
+
+    using namespace sbireui;
+    using namespace sbireui::widgets;
+    auto& pm = ResourcePackManager::instance();
+
+    addBackground(content_, "menu", 54);
+
+    // 标题牌
+    panel(content_, kWidth * 0.5f, 578.0f, 540.0f, 146.0f, Color4B(20, 14, 34, 178));
+    panel(content_, kWidth * 0.5f, 651.0f, 540.0f, 4.0f, kAccent);
+    panel(content_, kWidth * 0.5f, 505.0f, 540.0f, 2.0f, Color4B(255, 222, 68, 125));
+
+    auto* title = makeLabel("杀 避 尖 塔", 72, kAccent);
+    title->enableOutline(Color4B(46, 24, 10, 255), 3);
+    title->setPosition(Vec2(kWidth * 0.5f, 602.0f));
+    title->runAction(RepeatForever::create(
+        Sequence::create(ScaleTo::create(1.2f, 1.035f), ScaleTo::create(1.2f, 0.985f), nullptr)));
+    content_->addChild(title, 5);
+
+    auto* engTitle = makeLabel("Slay-the-sBire", 30, kHeal);
+    engTitle->enableOutline(Color4B(14, 28, 18, 255), 2);
+    engTitle->setPosition(Vec2(kWidth * 0.5f, 536.0f));
+    content_->addChild(engTitle, 5);
+
+    // 左侧动态捧腹奶蛙（点击发声，不弹窗文字）
+    const auto laughImg = pm.resolveImage("images/mascot/laugh_0.png");
+    if (!laughImg.empty()) {
+        leftMascot_ = Sprite::create(laughImg);
+        if (leftMascot_) {
+            fitSpriteHeight(leftMascot_, 255.0f);
+            leftMascot_->setPosition(Vec2(220.0f, 325.0f));
+            leftMascot_->runAction(RepeatForever::create(
+                Sequence::create(RotateTo::create(0.75f, -5.0f), RotateTo::create(0.75f, 5.0f),
+                                 nullptr)));
+            content_->addChild(leftMascot_, 6);
+
+            auto* touchLeft = EventListenerTouchOneByOne::create();
+            touchLeft->onTouchBegan = [this](Touch* t, Event*) {
+                if (settingsOpen_ || !leftMascot_)
+                    return false;
+                const auto p = content_->convertToNodeSpace(t->getLocation());
+                if (leftMascot_->getBoundingBox().containsPoint(p)) {
+                    playMascotVoice("audio/sfx/laugh.mp3", false);
+                    return true;
+                }
+                return false;
+            };
+            getEventDispatcher()->addEventListenerWithSceneGraphPriority(touchLeft, leftMascot_);
+        }
+    }
+
+    // 右侧动态不知火蛙（点击交替播放安迪 / 嘎嘎提拉赛，不弹窗文字）
+    const auto shiranuiImg = pm.resolveImage("images/mascot/shiranui_0.png");
+    if (!shiranuiImg.empty()) {
+        rightMascot_ = Sprite::create(shiranuiImg);
+        if (rightMascot_) {
+            fitSpriteHeight(rightMascot_, 265.0f);
+            rightMascot_->setPosition(Vec2(1060.0f, 328.0f));
+            rightMascot_->runAction(RepeatForever::create(
+                Sequence::create(MoveBy::create(0.85f, Vec2(0.0f, 8.0f)),
+                                 MoveBy::create(0.85f, Vec2(0.0f, -8.0f)), nullptr)));
+            content_->addChild(rightMascot_, 6);
+
+            auto* touchRight = EventListenerTouchOneByOne::create();
+            touchRight->onTouchBegan = [this](Touch* t, Event*) {
+                if (settingsOpen_ || !rightMascot_)
+                    return false;
+                const auto p = content_->convertToNodeSpace(t->getLocation());
+                if (rightMascot_->getBoundingBox().containsPoint(p)) {
+                    const bool andy = (voiceToggle_++ % 2) == 0;
+                    playMascotVoice(andy ? "audio/sfx/andy.mp3" : "audio/sfx/kakatte.mp3", true);
+                    return true;
+                }
+                return false;
+            };
+            getEventDispatcher()->addEventListenerWithSceneGraphPriority(touchRight, rightMascot_);
+        }
+    }
+
+    // 角落客串的奶狗、奶蛋、奶豆
+    auto addPeeker = [this, &pm](const std::string& rel, float x, float y, float h, float delay) {
+        const auto p = pm.resolveImage(rel);
+        if (p.empty())
+            return;
+        if (auto* sp = Sprite::create(p)) {
+            fitSpriteHeight(sp, h);
+            sp->setPosition(Vec2(x, y));
+            sp->runAction(RepeatForever::create(Sequence::create(
+                DelayTime::create(delay), MoveBy::create(1.1f, Vec2(0.0f, 9.0f)),
+                MoveBy::create(1.1f, Vec2(0.0f, -9.0f)), nullptr)));
+            content_->addChild(sp, 4);
+        }
+    };
+    addPeeker("images/mascot/peek_naigou.png", 98.0f, 96.0f, 122.0f, 0.0f);
+    addPeeker("images/mascot/peek_naidan.png", 1182.0f, 96.0f, 112.0f, 0.35f);
+    addPeeker("images/mascot/peek_naidou.png", 268.0f, 558.0f, 86.0f, 0.6f);
+    addPeeker("images/mascot/peek_top.png", 1018.0f, 556.0f, 88.0f, 0.2f);
+
+    // 中央主入口按钮
+    button(
+        content_, kWidth * 0.5f, 408.0f, 320.0f, "单人模式",
+        [this] {
+            if (!settingsOpen_) {
+                Director::getInstance()->replaceScene(SoloSelectScene::create());
+            }
+        },
+        kAccent, 54.0f, 26);
+
+    button(
+        content_, kWidth * 0.5f, 336.0f, 320.0f, "双人联机",
+        [this] {
+            if (!settingsOpen_) {
+                Director::getInstance()->replaceScene(CoopScene::create());
+            }
+        },
+        kHeal, 54.0f, 25);
+
+    button(
+        content_, kWidth * 0.5f, 264.0f, 320.0f, "设 置",
+        [this] { onSettings(nullptr); }, kBlock, 50.0f, 23);
+
+    button(
+        content_, kWidth * 0.5f, 196.0f, 320.0f, "退 出",
+        [this] { onQuit(nullptr); }, kMuted, 46.0f, 21);
+}
+
+void MainMenuScene::playMascotVoice(const std::string& soundPath, bool rightMascot) {
+    sbireui::AudioService::instance().playSound(soundPath);
+
+    if (auto* target = rightMascot ? rightMascot_ : leftMascot_) {
+        const float baseScale = target->getScale();
+        target->runAction(Sequence::create(
+            ScaleTo::create(0.08f, baseScale * 1.16f, baseScale * 0.88f),
+            ScaleTo::create(0.10f, baseScale * 0.94f, baseScale * 1.12f),
+            ScaleTo::create(0.10f, baseScale, baseScale), nullptr));
+    }
 }
 
 void MainMenuScene::onSettings(Ref* /*sender*/) {
@@ -83,7 +226,13 @@ void MainMenuScene::onSettings(Ref* /*sender*/) {
         return;
     }
     settingsOpen_ = true;
-    auto* dialog = sbireui::SettingsDialog::create([this]() { settingsOpen_ = false; });
+    const std::string packBefore = sbireui::ResourcePackManager::instance().activePackId();
+    auto* dialog = sbireui::SettingsDialog::create([this, packBefore]() {
+        settingsOpen_ = false;
+        if (sbireui::ResourcePackManager::instance().activePackId() != packBefore) {
+            rebuildScene();
+        }
+    });
     if (dialog != nullptr) {
         addChild(dialog, 100);
     } else {
@@ -91,7 +240,6 @@ void MainMenuScene::onSettings(Ref* /*sender*/) {
     }
 }
 
-// 退出：Director::end()。
 void MainMenuScene::onQuit(Ref* /*sender*/) {
     if (settingsOpen_) {
         return;
